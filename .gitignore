@@ -1,0 +1,40 @@
+# Python / FastAPI
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+alembic/versions/__pycache__/
+
+# Flutter / Dart
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+pubspec.lock.bak
+
+# SvelteKit / Node
+node_modules/
+.svelte-kit/
+dist/
+build/
+*.tsbuildinfo
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Tooling caches
+.turbo/
+.DS_Store
