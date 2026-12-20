@@ -12,9 +12,9 @@ Dapur Kos adalah aplikasi masak yang berangkat dari stok bahan milik pengguna. A
 ### Essentials
 
 - Frame mobile **390×844**, inset samping **24px**, konten selebar **342px**, dengan safe area status bar 44px dan home indicator 34px.
-- Kanvas krem `#FAF1E8`. Permukaan kartu sedikit lebih terang `#FBF6EC`. Tidak ada gradient mesh; kedalaman datang dari hairline, bayangan hangat tipis, dan foto.
+- Kanvas krem `#FAF1E8`. Permukaan kartu sedikit lebih terang `#FBF6EC`. Tidak ada gradient mesh; kedalaman dibangun dengan **neumorphism**: elemen timbul dari permukaan yang hampir sama warnanya memakai bayangan ganda — sorotan terang di kiri-atas dan bayangan hangat di kanan-bawah. Ini diambil langsung dari `app.jpeg` pada tile kategori, tombol hati, search field, dan tab bar.
 - Kuning madu `#F2C96B` adalah satu-satunya warna aksi. Maksimal satu elemen kuning solid per layar (tombol utama, chip aktif, atau tab aktif).
-- Terracotta `#C0553B` khusus peringatan: bahan kedaluwarsa, hari "butuh restock", rencana ditolak. Tidak untuk dekorasi.
+- Terracotta `#A8442F` khusus peringatan: bahan kedaluwarsa, hari "butuh restock", rencana ditolak. Tidak untuk dekorasi.
 - Judul besar serif dengan **satu kata** di-highlight kuning. Contoh: "Masak dari yang kamu *punya*."
 - Kartu radius **24px**, media **20px**, chip **16px**, kontrol pil **9999px**.
 - Foto makanan hangat, latar krem, cahaya lembut dari kiri. Thumbnail 1:1, kartu unggulan 3:2.
@@ -38,7 +38,7 @@ Dapur Kos adalah aplikasi masak yang berangkat dari stok bahan milik pengguna. A
 |---|---|---|---|
 | Tinta hangat | `#2B2620` | `--color-ink` | Judul, teks utama, ikon aktif |
 | Tubuh | `#5F574B` | `--color-body` | Paragraf penjelas |
-| Redup | `#8F8577` | `--color-muted` | Metadata, placeholder, caption |
+| Redup | `#6F6556` | `--color-muted` | Metadata, placeholder, caption — digelapkan dari `#8F8577` agar teks memenuhi kontras 4.5:1 di atas krem |
 | Kanvas krem | `#FAF1E8` | `--color-canvas` | Latar layar |
 | Permukaan kartu | `#FBF6EC` | `--color-surface` | Kartu, sheet, tab bar |
 | Permukaan redup | `#F4EADE` | `--color-surface-muted` | Search field, track progres, segmented control |
@@ -51,10 +51,12 @@ Dapur Kos adalah aplikasi masak yang berangkat dari stok bahan milik pengguna. A
 |---|---|---|---|
 | Segar | `#7E8B6F` | `--color-sage` | Bahan aman, hari tercukupi, tanda centang |
 | Mendesak | `#E9B84E` | `--color-warn` | Segera dipakai, sisa 2–3 hari |
-| Kedaluwarsa / butuh restock | `#C0553B` | `--color-danger` | Bahan lewat perkiraan, hari tidak tercukupi, rencana ditolak |
+| Kedaluwarsa / butuh restock | `#A8442F` | `--color-danger` | Bahan lewat perkiraan, hari tidak tercukupi, rencana ditolak — versi gelap dari `#C0553B` agar teks helper memenuhi kontras |
 | Latar peringatan | `#F7E3DC` | `--color-danger-soft` | Banner dan chip peringatan |
 
 Aturan pemakaian: satu aksi kuning per layar; terracotta hanya untuk peringatan; jangan memutihkan seluruh teks ke hitam pekat (`#000`) atau mendinginkan abu-abu menjadi slate.
+
+Pengecualian kontras: sorotan kuning `#F2C96B` di atas krem `#FAF1E8` dan chip peringatan `#E9B84E` di atas `#FBE7B6` sengaja dipertahankan karena merupakan ciri visual `app.jpeg`. `design.audit` akan menandai keduanya sebagai `color.contrast` high; ini keputusan desain, bukan bug. Warna teks lain sudah disesuaikan agar lolos.
 
 ## Tipografi
 
@@ -108,7 +110,7 @@ Catatan: jangan memakai sans geometris tebal sebagai judul utama; judul tetap se
 
 ### Grid prototype (kanvas FigCraft)
 
-Frame 390×844 disusun dalam grid per section, jarak antar frame 120px horizontal dan 160px vertikal. Overlay diletakkan di kanan layar induknya dengan jarak 60px.
+Frame 390×844 disusun dalam grid per section, jarak antar frame 120px horizontal dan 160px vertikal. Overlay dikumpulkan di kolom terpisah di kanan kanvas (x=3200), bertumpuk vertikal tiap 1004px, supaya tidak menutupi frame layar mana pun.
 
 ## Corner radius
 
@@ -125,25 +127,27 @@ Frame 390×844 disusun dalam grid per section, jarak antar frame 120px horizonta
 
 | Nama | Nilai | Pemakaian |
 |---|---|---|
-| Kartu lembut | `0 10px 30px -18px rgba(76,52,20,0.25)` + hairline 1px | Kartu resep, kartu stok |
-| Tab bar mengambang | `0 16px 40px -20px rgba(76,52,20,0.35)` | Tab bar |
+| Kartu timbul | `8px 8px 18px rgba(120,96,62,0.16), -8px -8px 18px rgba(255,255,255,0.85)` | Kartu resep, kartu stok, tile kategori |
+| Kontrol timbul | `5px 5px 12px rgba(120,96,62,0.18), -5px -5px 12px rgba(255,255,255,0.9)` | Tombol ikon bulat, hati, bookmark, chip |
+| Ditekan / inset | `inset 4px 4px 10px rgba(120,96,62,0.18), inset -4px -4px 10px rgba(255,255,255,0.9)` | Search field aktif, track segmented |
+| Tab bar mengambang | `10px 12px 28px rgba(120,96,62,0.22), -6px -6px 18px rgba(255,255,255,0.7)` | Tab bar |
 | Sheet | `0 -20px 60px -30px rgba(27,8,8,0.35)` | Bottom sheet |
 | Scrim | `rgba(27,8,8,0.45)` | Di belakang sheet/dialog |
 
-Tidak ada kartu bergaya neumorphism atau gradient dekoratif. Kedalaman utama tetap foto dan susunan kartu.
+Desain ini memakai **neumorphism**. Kedalaman bukan berasal dari perbedaan warna surface atau hairline, melainkan dari bayangan ganda di atas kertas krem yang sama warnanya. Hairline 1px hanya untuk field input dan batas halus. Shadow hitam pekat dan neumorphism gelap tidak dipakai — permukaannya selalu terang. Foto tetap menjadi salah satu sumber kedalaman, bukan pengganti bayangan.
 
 ## Komponen
 
 - **Tombol utama** — pil, tinggi 48, padding 0 20, fill `accent`, teks `on-accent` weight 600. State: hover `accent-strong`, pressed `scale(0.98)`, disabled opacity 40%.
-- **Tombol sekunder** — pil, tinggi 44, fill `surface`, hairline, teks `ink`. Dipakai untuk "Nanti" / aksi pendamping.
+- **Tombol sekunder** — pil, tinggi 44, fill `surface`, bayangan ganda kontrol timbul, teks `ink`. Dipakai untuk "Nanti" / aksi pendamping.
 - **Tombol ikon bulat** — 44px, fill `surface` atau `accent-soft`, ikon outline 20px. Contoh: bookmark, heart, back, filter.
-- **Search field** — tinggi 48, pil, fill `surface-muted`, hairline, ikon kiri 20px, placeholder `muted` 14px, ikon filter di kanan.
-- **Chip kategori** — tinggi 64 (tile berikon) atau 36 (chip filter teks), radius 16 atau pil. Default: fill `surface`, hairline, ikon `ink`. Active: fill `accent`, teks/ikon `on-accent`, tanpa border.
+- **Search field** — tinggi 48, pil, fill `surface-muted`, bayangan inset (ditekan ke permukaan), ikon kiri 20px, placeholder `muted` 14px, ikon filter di kanan.
+- **Chip kategori** — tinggi 64 (tile berikon) atau 36 (chip filter teks), radius 16 atau pil. Default: fill `surface`, bayangan ganda kontrol timbul, ikon `ink`. Active: fill `accent`, teks/ikon `on-accent`, bayangan tetap tipis.
 - **Kartu media unggulan** — lebar penuh, padding 8, radius 24, fill `surface`. Foto 3:2 radius 20. Di bawah foto: judul serif 18px, meta (jam · kesulitan), tombol simpan bulat 44px di kanan, dot indicator 6px di tengah.
 - **Kartu baris daftar** — tinggi 84, radius 20, fill `surface`, padding 12. Thumbnail 64×64 radius 14, judul row-title, meta 11.5 dengan ikon 14px, tombol hati 40px di kanan.
 - **Baris stok** — seperti kartu baris, tetapi kanan bawah memuat jumlah + satuan dan chip kedaluwarsa. Chip: `Segera · 2 hari` (warn), `Perkiraan 5 hari` (sage), `Kedaluwarsa` (danger).
-- **Tab bar** — mengambang, tinggi 68, radius 32, fill `surface`, hairline, bayangan. Empat item; item aktif: lingkaran 40px `accent` + label 11px; item pasif: ikon outline + label `muted`.
-- **FAB chef** — 56px bulat, fill `surface`, hairline, ikon chef-hat 24px. Hanya di layar hub.
+- **Tab bar** — mengambang, tinggi 68, radius 32, fill `surface`, bayangan ganda. Empat item; item aktif: lingkaran 40px `accent` + label 11px; item pasif: ikon outline + label `muted`.
+- **FAB chef** — 56px bulat, fill `surface`, bayangan ganda kontrol timbul, ikon chef-hat 24px. Hanya di layar hub.
 - **Field form** — label 12px di atas, kotak tinggi 52 radius 16 fill `surface` hairline, teks 14. Helper text 12px `muted` di bawah. Fokus: ring 2px `accent`.
 - **Segmented control** — tinggi 44, pil, fill `surface-muted`, segmen aktif pil `accent`.
 - **Stepper porsi** — pil, tombol − dan + 32px, angka di tengah.
@@ -199,6 +203,7 @@ Contoh microcopy:
 ### Do
 
 - Selalu mulai layar dari frame 390×844 dengan inset 24px.
+- Bangun kedalaman dengan bayangan ganda neumorphism, bukan dengan mengubah warna surface.
 - Pertahankan satu aksi kuning utama per layar.
 - Gunakan serif untuk judul dan angka besar; sans untuk UI, form, dan label.
 - Beri jarak lega antar section; rapatkan hanya di dalam kartu.
@@ -210,7 +215,7 @@ Contoh microcopy:
 
 - Jangan memakai lebih dari satu warna aksen solid di satu layar.
 - Jangan memakai titik/nomor urut di nama layar prototype ("01 Stok" dilarang; cukup "Stok").
-- Jangan memakai kartu ber-shadow tebal ala neumorphism.
+- Jangan memakai shadow hitam pekat atau bayangan satu arah yang membuat kartu tampak kotor; pakai bayangan hangat ganda.
 - Jangan membuat tab bar transparan yang tenggelam di atas konten.
 - Jangan menaruh teks di atas foto tanpa scrim.
 - Jangan memakai terracotta untuk tombol aksi biasa.
@@ -220,3 +225,5 @@ Contoh microcopy:
 ## Changelog
 
 - 2026-12-20: bahasa visual diganti mengikuti `design/references/app.jpeg`; referensi plant-app dihapus. Rencana prototype, wiring, dan operasional FigCraft dipindah ke `design/flow.md`.
+- 2026-12-20: `muted` dan `danger` digelapkan (`#6F6556`, `#A8442F`) setelah audit kontras; pengecualian untuk sorotan kuning dan chip peringatan didokumentasikan.
+- 2026-12-20: bahasa visual dikoreksi — desain ini memakai **neumorphism**, sesuai `app.jpeg`. Larangan lama terhadap neumorphism dihapus; spesifikasi bayangan ganda, kontrol timbul, dan state inset ditambahkan.

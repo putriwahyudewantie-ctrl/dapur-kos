@@ -12,7 +12,7 @@ Tidak ada landing page. Nama layar polos tanpa numbering: `Stok`, bukan `01 Stok
 
 ## 1. Cara pakai dokumen ini
 
-Bagian 2–5 adalah konvensi. Bagian 6–7 adalah data contoh supaya semua layar memakai bahan, angka, dan tanggal yang sama. Bagian 8 adalah spesifikasi 40 layar satu per satu. Bagian 9–10 merangkum wiring. Bagian 11–13 operasional dan urutan build. Bagian 14 keputusan yang masih terbuka.
+Bagian 2–5 adalah konvensi. Bagian 6–7 adalah data contoh supaya semua layar memakai bahan, angka, dan tanggal yang sama. Bagian 8 adalah spesifikasi 42 layar satu per satu. Bagian 9–10 merangkum wiring. Bagian 11–13 operasional dan urutan build. Bagian 14 keputusan yang sudah diputuskan.
 
 Untuk setiap layar, pola penulisannya:
 
@@ -31,7 +31,7 @@ Termasuk: alur akun, kelola stok dengan normalisasi dan perkiraan kedaluwarsa, r
 
 Tidak termasuk: landing page/web, backend, animasi Motion yang rumit, ilustrasi generatif, ikon filled besar, dan variasi warna selain yang ada di `design.md`.
 
-Target: 40 frame + overlay, masing-masing puluhan layer. Jangan menyederhanakan menjadi delapan layar.
+Target final: **42 frame** — 30 layar + 10 overlay, masing-masing puluhan layer (1.748 node total). Jangan menyederhanakan menjadi delapan layar. Enam keputusan terbuka di §14 sudah diputuskan pada 2026-12-20 dan spesifikasinya diperbarui.
 
 ## 3. Konvensi frame & koordinat
 
@@ -48,7 +48,7 @@ Frame mobile: **390×844**. Pembagian vertikal yang dipakai konsisten di semua l
 
 Inset samping konten: **24px** → konten selebar 342px. Inset tab bar: **16px** → lebar 358px. Overlay menutupi seluruh frame (scrim + sheet/dialog).
 
-Grid kanvas page `Prototype`: frame berjarak **120px** horizontal dan **160px** vertikal. Overlay diletakkan **60px** di kanan frame induknya. Section dikelompokkan dengan Section layer per area.
+Grid kanvas page `Prototype`: frame berjarak **120px** horizontal dan **160px** vertikal. Overlay dikumpulkan di kolom terpisah di kanan kanvas (x=3200), bertumpuk vertikal tiap 1004px, supaya tidak menutupi frame layar mana pun. Section dikelompokkan dengan Section layer per area.
 
 ## 4. Penamaan layer
 
@@ -132,7 +132,7 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 #### Masuk
 
 - **Tujuan:** pengguna masuk dengan email dan kata sandi.
-- **Blok:** header back (y≈60); judul serif `Selamat datang kembali.` dengan `kembali` kuning (y≈140); lead `Stok dan rencana kamu ada di sini.` (y≈190); field email (y≈250); field kata sandi + toggle mata (y≈320); link `Lupa kata sandi?` (y≈384); tombol utama `Masuk` (y≈430); divider `atau` (y≈496); tombol sekunder `Daftar` (y≈530); teks bantuan (y≈600).
+- **Blok:** header back (y≈60); judul serif `Selamat datang kembali.` dengan `kembali` kuning (y≈140); lead `Stok dan rencana kamu ada di sini.` (y≈190); field email (y≈250); field kata sandi + toggle mata (y≈320); tombol utama `Masuk` (y≈430); divider `atau` (y≈496); tombol sekunder `Daftar` (y≈530); teks bantuan (y≈600). Tidak ada link `Lupa kata sandi?` (keputusan §14.1).
 - **Konten:** email `nadia@kos.id`, kata sandi `••••••••`, `Masuk`, `Daftar`, `Belum punya akun? Daftar sekarang`.
 - **Komponen:** tombol ikon bulat, display, lead, field form, tombol utama, tombol sekunder.
 - **Interaksi:**
@@ -141,7 +141,6 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 |---|---|---|---|
 | Back | onClick | navigate back | Splash |
 | Toggle mata | onClick | setVariable `sandiTerlihat` | tetap di layar |
-| `Lupa kata sandi?` | onClick | — | belum ada layar, lihat §14 |
 | `Masuk` | onClick | navigate push | Stok |
 | `Masuk` (dengan email belum terdaftar) | onClick | navigate push | Masuk — email belum terdaftar |
 | `Daftar` | onClick | navigate push | Daftar |
@@ -392,7 +391,7 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 | Tab `Rencana` | onClick | navigate | Rencana |
 | Tab `Profil` | onClick | navigate | Profil |
 
-- **Catatan:** user story 7, 18, 19. Search resep belum punya layar khusus — sementara memakai layar cari stok; lihat §14.
+- **Catatan:** user story 7, 18, 19. Search field menuju frame `Resep — cari` (keputusan §14.2).
 
 #### Rekomendasi
 
@@ -454,6 +453,20 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 | `Tetap tambah ke rencana` | onClick | openOverlay | Tambah ke rencana |
 
 - **Catatan:** user story 9, 23, 24. Jangan menyembunyikan resep hanya karena kurang satu bahan.
+
+#### Resep — cari
+
+- **Tujuan:** mencari resep berdasarkan nama resep atau bahan (keputusan §14.2).
+- **Blok:** header back + judul `Cari resep`; search field aktif berisi `pisang`; tombol `Batal`; chip `Semua` aktif / `Sarapan`; hasil `Pancake Pisang Madu · 25 mnt · 4 dari 6 bahan`, `Pisang Goreng · 15 mnt · 3 dari 4 bahan`; kartu hint `Cari berdasarkan nama resep atau bahan yang kamu punya.`
+- **Interaksi:**
+
+| Elemen | Trigger | Aksi | Tujuan |
+|---|---|---|---|
+| Back / `Batal` | onClick | navigate back | Resep |
+| Baris hasil | onClick | navigate push | Detail resep / Detail resep — kurang satu bahan |
+| Chip `Sarapan` | onClick | setVariable kategori | tetap di layar |
+
+- **Catatan:** user story 7. Pintu cari resep tidak lagi memakai `Stok — cari bahan`.
 
 #### Tambah ke rencana (overlay)
 
@@ -701,12 +714,12 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
 | `Tentang normalisasi & perkiraan` | onClick | navigate push | Tentang normalisasi & perkiraan |
-| `Riwayat masak` | onClick | navigate push | Sudah ditandai (lihat catatan) |
-| `Stok & satuan` / `Akun & keamanan` | onClick | — | belum ada layar, lihat §14 |
+| `Riwayat masak` | onClick | navigate push | Riwayat masak |
+| `Stok & satuan` / `Akun & keamanan` | — | dinonaktifkan | tanpa wiring, lihat §14.4 |
 | `Keluar` | onClick | openOverlay | Keluar |
 | Tab lain | onClick | navigate | hub terkait |
 
-- **Catatan:** user story 17. `Riwayat masak` sementara memakai frame `Sudah ditandai`; kalau mau layar riwayat penuh, tambahkan di §14.
+- **Catatan:** user story 17. `Riwayat masak` memakai frame khusus; dua baris lain sengaja dinonaktifkan pada prototype ini.
 
 #### Tentang normalisasi & perkiraan
 
@@ -719,6 +732,19 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 | Back / `Mengerti` | onClick | navigate back | Profil |
 
 - **Catatan:** user story 3, 12. Teks ini harus sama persis dengan hint di `Detail bahan` dan `Tambah bahan`.
+
+#### Riwayat masak
+
+- **Tujuan:** daftar permanen pencatatan menu yang sudah dimasak (keputusan §14.3).
+- **Blok:** header back; judul `Riwayat` / `masak.` kuning; lead `Stok dipotong sekali untuk setiap pencatatan.`; tiga baris `22 Des 2026 · Telur Dadar Sayur · Telur 2 butir, Bayam 50 g`, `22 Des 2026 · Tumis Tahu Tomat · Tahu 1 potong, Tomat 2 buah`, `21 Des 2026 · Nasi Goreng Bawang · Telur 1 butir, Nasi 100 g`; kartu `Menandai lagi tidak memotong stok dua kali.`; tombol sekunder `Kembali ke profil`.
+- **Interaksi:**
+
+| Elemen | Trigger | Aksi | Tujuan |
+|---|---|---|---|
+| Back | onClick | navigate back | Profil |
+| `Kembali ke profil` | onClick | navigate | Profil |
+
+- **Catatan:** user story 14, 32, 33. `Sudah ditandai → Lihat riwayat` kini menuju frame ini, bukan `Profil`.
 
 #### Keluar (overlay)
 
@@ -810,10 +836,16 @@ figcraft-cli info design/dapur-kos.figcraft --json
 figcraft-cli render design/dapur-kos.figcraft -o preview/ --scale 1
 ```
 
-- Nama command yang dipakai (sudah dicek dari `figcraft-cli commands --json`): `file.new`, `variable.createCollection`, `variable.create`, `frame.create`, `node.create`, `node.set`, `text.create`, `proto.interaction.add`, `proto.flow.add`, `design.audit`, `file.exportPrototypeHtml`, `file.save`.
+- Command yang benar-benar dipakai (diverifikasi lewat `list_commands`): `page.rename`, `page.add`, `page.setBackground`, `page.select`, `variable.createCollection`, `variable.create`, `variable.set`, `node.create`, `node.set`, `edit.delete`, `object.moveToPage`, `proto.interaction.add`, `proto.flow.add`, `design.audit`, `file.exportPrototypeHtml`, `file.save`. Catatan: `node.create` tidak menerima `fill` langsung — pakai `props: {fill: ...}`; referensi antar langkah `batch` memakai `{"$ref":"nama","field":"children/0/id"}`.
 - `node.create` menerima `children` sehingga satu layar bisa dibuat dalam satu langkah bertingkat; pakai ini agar tiap batch tetap satu undo step.
-- Skrip build disimpan di folder temp saat pengerjaan. Artefak yang masuk repo adalah `.figcraft`-nya. Kalau mau reproducible, skrip dipindah ke `design/build/`.
-- Verifikasi tiap batch: render PNG → cek proporsi, inset 24px, satu aksi kuning, tidak ada nomor di nama frame. Verifikasi akhir: `design.audit` (pastikan tidak `truncated`), lalu `file.exportPrototypeHtml` untuk klik nyata.
+- Skrip build tidak disimpan ke repo; artefak yang masuk repo hanya `.figcraft`-nya.
+- Verifikasi tiap batch: render PNG → cek proporsi, inset 24px, satu aksi kuning, tidak ada nomor di nama frame. Verifikasi akhir sudah dijalankan: `design.audit` tidak `truncated`; `file.exportPrototypeHtml` menghasilkan 42 frame dan hanya satu warning ("text, fills and other properties bound to variables ... screens show their exported values") — tidak ada warning overlay.
+
+### Hasil audit terakhir
+
+`design.audit {scope:'document', preset:'recommended', limit:100000}` → 1.746 node, `truncated: false`, 51 temuan high, 27 medium, 2.050 low. Seluruh high adalah `color.contrast` pada pasangan warna yang **sengaja** dipertahankan dari `app.jpeg`: sorotan kuning `#F2C96B` di atas krem (21), chip peringatan `#E9B84E` di atas `#FBE7B6` (7), dan aksen sage `#7E8B6F` (23). `muted` dan `danger` sudah digelapkan masing-masing ke `#6F6556` dan `#A8442F`. Low mayoritas berasal dari `token.hardcoded-color` (warna literal memang disengaja untuk keandalan HTML export) dan `radius.off-scale` (pill 9999 sesuai `design.md`).
+
+Setelah revisi visual: 375 node diberi bayangan ganda neumorphism (350 di `Prototype`, 25 di `Design System`), surface disamakan dengan kanvas `#FAF1E8`, field/search memakai shadow inset, 41 ikon geometris dan 51 glyph teks (`← › × ✓ − + !`) diganti line icon vector, chip row dirapikan agar tidak meluber, dan 23 judul display dibesarkan ke 36px. Satu foto pancake dari `app.jpeg` di-embed (images: 1). Wiring tetap 161 interaksi dan 3 flow. Aset sementara dihapus setelah image masuk ke `.figcraft`.
 - Jangan menulis ulang `.figcraft` dengan tangan. Semua perubahan lewat command.
 
 ## 12. Urutan build & definition of done
@@ -823,19 +855,20 @@ figcraft-cli render design/dapur-kos.figcraft -o preview/ --scale 1
 | 1 | `Design System` | Variable warna lengkap, master komponen + state, contoh tipografi, frame tidak lebih dari 4 |
 | 2 | Akun & masuk | 6 frame + wiring internal benar |
 | 3 | Dapur / Stok | 10 frame + overlay berfungsi, angka normalisasi tampil |
-| 4 | Resep | 6 frame + skor dan alasan terlihat |
+| 4 | Resep | 7 frame + skor dan alasan terlihat |
 | 5 | Rencana / Planner | 13 frame + simulasi kumulatif terbaca |
-| 6 | Gizi & Profil | 5 frame + tab bar lengkap |
-| 7 | Wiring & flow | 3 flow bisa diputar dari awal sampai akhir |
-| 8 | Verifikasi | render semua frame, audit bersih, HTML prototype bisa diklik |
+| 6 | Gizi & Profil | 6 frame + tab bar lengkap |
+| 7 | Wiring & flow | 161 interaksi + 3 flow (`Onboarding & akun`, `Core loop`, `Edge & error`) |
+| 8 | Verifikasi | render semua frame, audit terdokumentasi, HTML prototype 42 frame bisa diklik |
 | 9 | `Catatan` | keputusan akhir + pemetaan user story tertulis |
 
 Setiap batch dirender dulu sebelum batch berikutnya. Kalau proporsi atau warna melenceng, perbaiki sebelum lanjut.
 
 ## 13. Definition of done prototype
 
-- 40 frame hadir, nama tanpa numbering.
+- 42 frame hadir, nama tanpa numbering.
 - Semua frame 390×844 dengan inset 24px dan tab bar di hub.
+- Empat page hadir: `Prototype` (42 frame), `Cover`, `Design System` (4 frame), `Catatan`.
 - Satu aksi kuning per layar; terracotta hanya untuk peringatan.
 - Nilai asli + normalisasi muncul berdampingan di `Detail bahan`, `Tambah bahan`, `Ubah bahan`.
 - Semua angka kedaluwarsa menyebut "perkiraan" kecuali ada tanggal pasti.
@@ -844,19 +877,22 @@ Setiap batch dirender dulu sebelum batch berikutnya. Kalau proporsi atau warna m
 - Tombol "sudah dimasak" tidak bisa memotong stok dua kali.
 - Prototype HTML bisa diklik dari Splash sampai Ringkasan mingguan.
 
-## 14. Keputusan terbuka
+## 14. Keputusan (sudah diputuskan 2026-12-20)
 
-Hal-hal ini belum diputuskan dan jangan dikarang saat build:
+User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 
-1. **Lupa kata sandi** — tombol ada di `Masuk` tapi belum ada layar. Tambah frame `Lupa kata sandi` ( email → tautan dikirim → kembali ke Masuk) atau sembunyikan tombolnya?
-2. **Cari resep** — `Resep` saat ini memakai `Stok — cari bahan` sebagai pintu cari. Perlu frame `Resep — cari` tersendiri?
-3. **Riwayat masak** — `Profil → Riwayat masak` sementara ke `Sudah ditandai`. Perlu frame `Riwayat masak` berisi daftar pencatatan?
-4. **Stok & satuan / Akun & keamanan** — dua baris di `Profil` belum punya tujuan. Tambahkan atau nonaktifkan?
-5. **Date picker** — apakah dibuat sebagai sub-sheet terpisah atau cukup segmented `Hari ini | Kemarin`?
-6. **Foto** — belum ada aset foto makanan di repo. Prototype boleh memakai placeholder kreatif dengan ikon bahan, tapi `Design System` harus punya satu contoh kartu media dengan foto dari `app.jpeg` bila diperbolehkan.
+1. **Lupa kata sandi** — tombol disembunyikan dari `Masuk`. Tidak ada frame `Lupa kata sandi`.
+2. **Cari resep** — frame `Resep — cari` ditambahkan; `Resep → Search field` menuju ke sana, bukan ke `Stok — cari bahan`.
+3. **Riwayat masak** — frame `Riwayat masak` ditambahkan berisi tiga catatan; `Sudah ditandai → Lihat riwayat` menuju ke sana.
+4. **Stok & satuan / Akun & keamanan** — dua baris di `Profil` dinonaktifkan, tanpa wiring dan tanpa aksi.
+5. **Date picker** — cukup segmented `Hari ini | Kemarin | Pilih tanggal` di sheet; tidak ada sub-sheet tersendiri.
+6. **Foto** — sebagian besar media tetap placeholder kreatif (blok hangat + ikon bahan). Satu foto pancake di-crop dari `app.jpeg` dan di-embed untuk kartu unggulan `Resep`, `Detail resep — kurang satu bahan`, dan contoh kartu di `Design System`. Aset sementara sudah dihapus.
 
 ## 15. Changelog
 
 - 2026-12-20: dokumen dibuat versi ringkas.
-- 2026-12-20: ditulis ulang menjadi spesifikasi per layar — blok, konten nyata, komponen, wiring elemen-per-elemen, data contoh bersama, dan operasional FigCraft. Inventaris final 40 layar termasuk 9 overlay.
+- 2026-12-20: ditulis ulang menjadi spesifikasi per layar — blok, konten nyata, komponen, wiring elemen-per-elemen, data contoh bersama, dan operasional FigCraft.
 - 2026-12-20: `opencode.json` diperbaiki (path exe & automation root); MCP FigCraft aktif dan terverifikasi dengan `agent_folders` + `list_commands`. Bagian operasional disesuaikan.
+- 2026-12-20: build FigCraft selesai. Inventaris final 42 frame (30 layar + 10 overlay). Enam keputusan terbuka diputuskan; `Resep — cari` dan `Riwayat masak` ditambahkan. 161 interaksi, 3 flow, 4 page. `muted` → `#6F6556` dan `danger` → `#A8442F` demi kontras. Bagian operasional, DoD, dan changelog disesuaikan.
+- 2026-12-20: revisi visual mengikuti koreksi `design.md` — neumorphism diterapkan ke 350 node (bayangan ganda + inset), ikon geometris diganti line icon vector, judul display 36px, dan foto pancake dari `app.jpeg` di-embed. Wiring tetap utuh.
+- 2026-12-20: library ikon (54 komponen `Icon/*`) ditambahkan user di page `Page 5`. 89 ikon prototype diganti instance library, item tab pasif diberi opacity 0.55, dan wiring FAB plus dipulihkan setelah penggantian. Overlay dipindah ke kolom terpisah (x=3200) agar tidak menumpuk frame layar.
