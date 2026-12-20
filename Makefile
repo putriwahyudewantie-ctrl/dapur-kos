@@ -13,7 +13,7 @@ server-test:
 	cd server && uv run pytest
 
 server-dev:
-	cd server && uv run fastapi dev main.py
+	cd server && uv run fastapi dev app/main.py
 
 mobile-get:
 	cd mobile && flutter pub get
