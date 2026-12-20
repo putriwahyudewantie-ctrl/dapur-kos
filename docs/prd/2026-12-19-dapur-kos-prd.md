@@ -4,7 +4,7 @@
 
 **Problem Statement:** Mahasiswa dan anak kos yang memasak sendiri sering membiarkan bahan terbuang karena tidak tahu harus memasak apa dari stok yang sedang ada; aplikasi resep yang ada berangkat dari nama masakan, bukan dari bahan yang dimiliki.
 
-**Proposed Solution:** Aplikasi mobile yang menjadikan stok pribadi per akun sebagai pusat, lalu memberi rekomendasi resep berdasarkan seberapa banyak bahan di stok yang kepakai, estimasi kalori dari takaran bahan, dan perencana menu 3/5/7 hari yang menyimulasikan konsumsi stok serta menolak rencana yang tidak realistis.
+**Proposed Solution:** Aplikasi mobile yang menjadikan stok pribadi per akun sebagai pusat, lalu memberi rekomendasi resep berdasarkan seberapa banyak bahan di stok yang kepakai, dan perencana menu 3/5/7 hari yang menyimulasikan konsumsi stok serta menolak rencana yang tidak realistis.
 
 **Success Criteria:**
 
@@ -53,8 +53,8 @@
    - Bahan diberi label "belum ada resep yang pakai ini".
    - Bahan pribadi tidak menaikkan skor resep mana pun.
 
-7. **Sebagai pengguna, saya ingin melihat katalog resep kurasi bersama bahan, takaran, porsi, dan estimasi kalori, agar saya punya inspirasi tanpa menginput resep sendiri.**
-   - Daftar resep menampilkan judul, bahan, takaran, jumlah porsi, dan estimasi kalori.
+7. **Sebagai pengguna, saya ingin melihat katalog resep kurasi bersama bahan, takaran, dan porsi, agar saya punya inspirasi tanpa menginput resep sendiri.**
+   - Daftar resep menampilkan judul, bahan, takaran, dan jumlah porsi.
    - Sumber referensi ditampilkan jika tersedia.
    - Katalog sudah tersedia saat aplikasi pertama dipakai.
 
@@ -90,19 +90,38 @@
     - Menandai menu dua kali tidak memotong stok dua kali.
     - Sisa stok yang ditampilkan sesuai dengan hasil pemotongan.
 
-15. **Sebagai pengguna, saya ingin melihat estimasi kalori harian dan mingguan, agar saya bisa menilai apakah menu saya seimbang.**
-    - Kalori per porsi dihitung dari takaran bahan yang dipakai.
-    - Ringkasan mingguan menampilkan total kalori dari seluruh rencana.
-
-16. **Sebagai pengguna, saya ingin nama bahan yang berbeda tetap dikenali sebagai satu bahan, agar stok dan resep tetap cocok.**
+15. **Sebagai pengguna, saya ingin nama bahan yang berbeda tetap dikenali sebagai satu bahan, agar stok dan resep tetap cocok.**
     - "Tomat merah" dan "tomato" dikenali sebagai "tomat".
     - Alias berlaku baik saat menginput stok maupun saat mencocokkan resep.
 
-17. **Sebagai pengguna, saya ingin data saya terpisah dari pengguna lain, agar privasi stok saya terjaga.**
+16. **Sebagai pengguna, saya ingin data saya terpisah dari pengguna lain, agar privasi stok saya terjaga.**
     - Stok dan rencana akun lain tidak bisa diakses.
     - Token yang sudah kedaluwarsa ditolak dengan pesan yang jelas.
 
-18. **Sebagai pengembang, saya ingin skema bisa dijalankan ulang dan katalog bisa di-seed, agar fondasi data dapat berubah tanpa kehilangan data.**
+18. **Sebagai pengguna, saya ingin menghapus atau membatalkan rencana, agar jadwal yang salah tidak mengganggu.**
+    - Menghapus rencana tidak mengubah stok dan tidak menghapus riwayat masak.
+    - Rencana kosong menjadi state setelah penghapusan.
+
+19. **Sebagai pengguna, saya ingin membatalkan catatan masak dari riwayat, agar kesalahan pencatatan bisa diperbaiki.**
+    - Pembatalan mengembalikan stok yang dipotong, hanya sekali per catatan.
+    - Catatan yang sudah dibatalkan tidak bisa dibatalkan ulang.
+
+20. **Sebagai pengguna, saya ingin melihat bahan yang habis, agar saya tahu apa yang perlu dibeli.**
+    - Bahan habis dibedakan dari akun yang belum punya stok.
+    - Bahan pribadi yang habis tetap terlihat oleh pemiliknya.
+
+21. **Sebagai pengguna, saya ingin mengubah nama dan email akun, agar data profil tetap akurat.**
+    - Perubahan profil tidak mengubah stok, rencana, atau riwayat.
+
+22. **Sebagai pengguna, saya ingin meminta tautan reset kata sandi, agar bisa masuk lagi saat lupa kata sandi.**
+    - Permintaan memberi konfirmasi tanpa membocorkan apakah email terdaftar.
+    - Tautan reset berlaku sekali dan kedaluwarsa.
+
+23. **Sebagai pengguna, saya ingin mengatur pengingat kedaluwarsa, agar bahan yang segera dipakai tidak terlewat.**
+    - Pengingat bisa aktif atau nonaktif dan memiliki jam pengingat.
+    - Pengingat memakai kata "perkiraan", bukan tanggal pasti.
+
+24. **Sebagai pengembang, saya ingin skema bisa dijalankan ulang dan katalog bisa di-seed, agar fondasi data dapat berubah tanpa kehilangan data.**
     - Migrasi berhasil dijalankan dari database kosong.
     - Seed katalog menghasilkan data yang sama di semua lingkungan.
 
@@ -112,6 +131,7 @@
 - Pemindaian foto kulkas atau struk belanja dengan visi komputer/CNN.
 - Peringkat berbasis embedding atau machine learning pada MVP.
 - Resep yang dibuat dan dipublikasikan oleh pengguna pada MVP.
+- Estimasi kalori dan ringkasan gizi harian/mingguan.
 - Sinkronisasi offline dan dukungan iOS pada MVP.
 
 ## 3. AI System Requirements
@@ -133,7 +153,7 @@ Aplikasi Flutter mengirim permintaan ke server FastAPI; server menyimpan dan mem
 
 ### Integration Points
 
-- **API:** register dan login; tambah/ubah/hapus dan lihat stok; lihat resep dan minta rekomendasi; pratinjau rencana; simpan dan ubah rencana; catat menu selesai; ringkasan gizi.
+- **API:** register dan login; tambah/ubah/hapus dan lihat stok; lihat resep dan minta rekomendasi; pratinjau rencana; simpan dan ubah rencana; catat menu selesai.
 - **Database:** tabel pengguna, master bahan, konversi satuan, resep, relasi resep-bahan, stok per akun, rencana, isi rencana, dan catatan menu selesai.
 - **Autentikasi:** native di Python; token disimpan di `flutter_secure_storage` pada perangkat.
 - **Konfigurasi awal:** seed katalog bahan, konversi satuan, dan resep kurasi melalui Alembic.
@@ -151,7 +171,7 @@ Aplikasi Flutter mengirim permintaan ke server FastAPI; server menyimpan dan mem
 ### Phased Rollout
 
 - **MVP:** fondasi data dan relasi lengkap, migrasi, seed katalog, serta satu jalur API tipis untuk rekomendasi dan simulasi planner. Sesuai keputusan pendekatan schema-first.
-- **v1.1:** aplikasi Flutter penuh — kelola stok, rekomendasi, planner, dan ringkasan gizi dengan antarmuka yang menampilkan hint normalisasi dan perkiraan kedaluwarsa.
+- **v1.1:** aplikasi Flutter penuh — kelola stok, rekomendasi, dan planner dengan antarmuka yang menampilkan hint normalisasi dan perkiraan kedaluwarsa.
 - **v2.0:** fitur sosial, pemindaian gambar, dan peringkat berbasis embedding/ML.
 
 ### Technical Risks

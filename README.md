@@ -9,9 +9,15 @@ dapur-kos/
 ├── docs/
 │   ├── prd/      PRD produk
 │   └── specs/    spesifikasi teknis
-├── server/       FastAPI + SQLAlchemy 2.0 async + Alembic + PostgreSQL
-├── mobile/       Flutter (Riverpod, Dio, go_router, flutter_secure_storage)
+├── design/       design system, prototype FigCraft (49 frame), referensi visual
+├── server/       FastAPI — saat ini masih scaffold health-check
+│                 target: SQLAlchemy 2.0 async + Alembic + PostgreSQL
+├── mobile/       Flutter — 49 layar MVVM memakai widget bawaan (tanpa paket tambahan)
+│                 Model + ViewModel (ChangeNotifier) + View (InheritedNotifier)
 └── web/          SvelteKit, landing page (rencana, belum dibuat)
+
+Catatan: `mobile/web/` adalah hasil `flutter create --platforms web .` untuk menjalankan
+aplikasi Flutter di browser; beda dengan folder `web/` di root yang masih rencana SvelteKit.
 ```
 
 Satu git untuk seluruh proyek. Tidak memakai Turborepo; setiap aplikasi memakai toolchain dan lockfile sendiri.
@@ -21,23 +27,18 @@ Satu git untuk seluruh proyek. Tidak memakai Turborepo; setiap aplikasi memakai 
 Prasyarat: Python 3.12+, uv, Flutter SDK, Node.js (untuk `web/`).
 
 ```bash
-make server-install    # uv sync di server/
-make server-migrate    # alembic upgrade head
-make server-seed       # isi katalog awal
-make server-test       # pytest
-make server-dev        # fastapi dev
-
+make server-install    # uv sync di server/ (tersedia)
+make server-dev        # fastapi dev (tersedia: GET /)
+# server-migrate, server-seed, server-test: target ada, modul Alembic/app.seed/pytest belum dibuat
 make mobile-get
-make mobile-test
-make mobile-analyze
-
-make web-dev           # setelah folder web/ dibuat
-make web-build
+make mobile-test       # 5 test lolos
+make mobile-analyze    # No issues found
+# web-dev / web-build menunggu folder web/ dibuat
 ```
 
 ## Konfigurasi server
 
-Salin `server/.env.example` ke `server/.env` dan isi:
+Saat backend diimplementasikan, salin `server/.env.example` (belum ada di repo saat ini) ke `server/.env` dan isi:
 
 - `DATABASE_URL` — connection string Neon (PostgreSQL).
 - `JWT_SECRET` — rahasia untuk menandatangani token.

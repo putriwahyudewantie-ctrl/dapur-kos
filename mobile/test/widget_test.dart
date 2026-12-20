@@ -1,30 +1,55 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
 import 'package:dapur_kos_mobile/main.dart';
+import 'package:dapur_kos_mobile/viewmodels/app_viewmodel.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Splash menampilkan wordmark dan tombol Mulai', (WidgetTester tester) async {
+    await tester.pumpWidget(const DapurKosApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Dapur Kos'), findsWidgets);
+    expect(find.text('Mulai'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back), findsNothing);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('Tombol Mulai membuka halaman Masuk', (WidgetTester tester) async {
+    await tester.pumpWidget(const DapurKosApp());
+    await tester.tap(find.text('Mulai'));
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Selamat datang'), findsOneWidget);
+    expect(find.text('Lupa kata sandi?'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+  });
+
+  testWidgets('Lupa kata sandi membuka toast terkirim', (WidgetTester tester) async {
+    await tester.pumpWidget(const DapurKosApp());
+    await tester.tap(find.text('Mulai'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lupa kata sandi?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim tautan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tautan reset dikirim ke emailmu.'), findsOneWidget);
+  });
+
+  test('ViewModel: tambah dan hapus stok', () {
+    final vm = AppViewModel();
+    final before = vm.pantry.length;
+    vm.addPantryItem('Bahan baru', 1, 'buah');
+    expect(vm.pantry.length, before + 1);
+    vm.deletePantryItem('Bahan baru');
+    expect(vm.pantry.length, before);
+  });
+
+  test('ViewModel: undo catatan masak dan hapus rencana', () {
+    final vm = AppViewModel();
+    expect(vm.plan, isNotNull);
+    vm.undoCook('1');
+    expect(vm.cookedLogs.first.undone, isTrue);
+    vm.deletePlan();
+    expect(vm.plan, isNull);
   });
 }
