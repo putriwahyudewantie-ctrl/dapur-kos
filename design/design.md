@@ -1,0 +1,222 @@
+# Dapur Kos — Design System
+
+Status: acuan utama untuk seluruh UI aplikasi mobile. Diturunkan dari `design/references/app.jpeg`.
+Rencana prototype, wiring, dan operasional FigCraft ada di `design/flow.md`.
+
+Bahasa visual editorial lama ("Aboard", kertas hangat + cokelat + oranye) sudah tidak dipakai. Yang dipertahankan darinya hanya disiplin penulisan: kalimat pendek, jujur, tanpa hype.
+
+## Overview
+
+Dapur Kos adalah aplikasi masak yang berangkat dari stok bahan milik pengguna. Antarmukanya terasa seperti buku resep rumahan yang hangat: kertas krem mentega, sorotan kuning madu, kartu membulat lembut, foto makanan, dan tab bar mengambang. Judul serif membawa kehangatan; sans humanis yang membulat menjaga form, angka, dan label tetap jelas.
+
+### Essentials
+
+- Frame mobile **390×844**, inset samping **24px**, konten selebar **342px**, dengan safe area status bar 44px dan home indicator 34px.
+- Kanvas krem `#FAF1E8`. Permukaan kartu sedikit lebih terang `#FBF6EC`. Tidak ada gradient mesh; kedalaman datang dari hairline, bayangan hangat tipis, dan foto.
+- Kuning madu `#F2C96B` adalah satu-satunya warna aksi. Maksimal satu elemen kuning solid per layar (tombol utama, chip aktif, atau tab aktif).
+- Terracotta `#C0553B` khusus peringatan: bahan kedaluwarsa, hari "butuh restock", rencana ditolak. Tidak untuk dekorasi.
+- Judul besar serif dengan **satu kata** di-highlight kuning. Contoh: "Masak dari yang kamu *punya*."
+- Kartu radius **24px**, media **20px**, chip **16px**, kontrol pil **9999px**.
+- Foto makanan hangat, latar krem, cahaya lembut dari kiri. Thumbnail 1:1, kartu unggulan 3:2.
+- Tab bar mengambang di bawah: `Dapur · Resep · Rencana · Profil`, item aktif berupa lingkaran kuning.
+- Label kecil uppercase hanya untuk eyebrow dan metadata, dengan tracking 0.12em.
+
+## Warna
+
+### Brand
+
+| Nama | Nilai | Token | Peran |
+|---|---|---|---|
+| Kuning madu | `#F2C96B` | `--color-accent` | Aksi utama, chip/tab aktif, highlight kata di judul, tombol simpan |
+| Kuning madu kuat | `#E9B84E` | `--color-accent-strong` | Hover/pressed aksi, garis progres |
+| Kuning lembut | `#FBE7B6` | `--color-accent-soft` | Latar chip aktif sekunder, lingkaran ikon, badge |
+| Tinta di atas madu | `#3B2C0E` | `--color-on-accent` | Teks dan ikon di atas kuning |
+
+### Netral
+
+| Nama | Nilai | Token | Peran |
+|---|---|---|---|
+| Tinta hangat | `#2B2620` | `--color-ink` | Judul, teks utama, ikon aktif |
+| Tubuh | `#5F574B` | `--color-body` | Paragraf penjelas |
+| Redup | `#8F8577` | `--color-muted` | Metadata, placeholder, caption |
+| Kanvas krem | `#FAF1E8` | `--color-canvas` | Latar layar |
+| Permukaan kartu | `#FBF6EC` | `--color-surface` | Kartu, sheet, tab bar |
+| Permukaan redup | `#F4EADE` | `--color-surface-muted` | Search field, track progres, segmented control |
+| Hairline | `rgba(43,38,32,0.08)` | `--color-rule` | Garis pemisah dan border kartu |
+| Scrim | `rgba(27,8,8,0.45)` | `--color-scrim` | Latar di belakang sheet/dialog |
+
+### Status
+
+| Nama | Nilai | Token | Peran |
+|---|---|---|---|
+| Segar | `#7E8B6F` | `--color-sage` | Bahan aman, hari tercukupi, tanda centang |
+| Mendesak | `#E9B84E` | `--color-warn` | Segera dipakai, sisa 2–3 hari |
+| Kedaluwarsa / butuh restock | `#C0553B` | `--color-danger` | Bahan lewat perkiraan, hari tidak tercukupi, rencana ditolak |
+| Latar peringatan | `#F7E3DC` | `--color-danger-soft` | Banner dan chip peringatan |
+
+Aturan pemakaian: satu aksi kuning per layar; terracotta hanya untuk peringatan; jangan memutihkan seluruh teks ke hitam pekat (`#000`) atau mendinginkan abu-abu menjadi slate.
+
+## Tipografi
+
+Font:
+
+- **Display serif** — target `Fraunces` (atau `Recoleta`). Di prototype gunakan **Georgia** sebagai fallback yang tersedia.
+- **Sans UI** — target `Plus Jakarta Sans` (atau `Nunito` untuk kesan lebih membulat). Di prototype gunakan **Figtree** (font bawaan FigCraft), fallback `Segoe UI`.
+
+| Resep | Font | Weight | Size / line | Tracking | Pemakaian |
+|---|---|---|---|---|---|
+| display | serif | 400 | 32 / 1.08 | -0.02em | Sapaan utama di beranda, satu kata di-highlight kuning |
+| heading | serif | 400 | 22 / 1.15 | -0.015em | Judul section ("Resep populer", "Stok dapur") |
+| card-title | serif | 400 | 18 / 1.2 | -0.01em | Judul resep di kartu unggulan |
+| row-title | serif | 400 | 16.5 / 1.25 | -0.01em | Judul baris daftar |
+| stat | serif | 400 | 28 / 1 | -0.02em | Angka kalori, jumlah bahan |
+| lead | sans | 400 | 15 / 1.5 | normal | Paragraf pembuka, deskripsi |
+| body | sans | 400 | 14 / 1.5 | normal | Teks isi, penjelasan |
+| button | sans | 600 | 14 / 1.4 | normal | Label tombol |
+| label | sans | 500 | 12 / 1.4 | normal | Label field, chip, tab |
+| metadata | sans | 500 | 11.5 / 1.4 | normal | Waktu masak, kesulitan, tanggal |
+| eyebrow | sans | 700 | 10.5 / 1.4 | 0.12em, uppercase | Label section kecil, kategori |
+
+Catatan: jangan memakai sans geometris tebal sebagai judul utama; judul tetap serif. Jangan menebalkan serif melebihi weight 500. Untuk angka di kartu ringkasan pakai serif `stat`, bukan sans.
+
+## Layout
+
+**Kepadatan:** lapang di antara kartu, rapat di dalam kartu. Jarak antar kartu 16px, antar section 32px.
+
+### Spacing
+
+| Nilai | Pemakaian |
+|---|---|
+| 4 | Jarak ikon ke teks kecil, padding di dalam chip |
+| 8 | Stack metadata, jarak item tab |
+| 12 | Jarak label ke field, jarak antar chip |
+| 16 | Gap antar kartu, padding kartu daftar |
+| 20 | Padding kartu unggulan, gap di dalam baris |
+| 24 | Inset samping layar, padding sheet, jarak section ke konten |
+| 32 | Jarak antar section |
+| 40 | Atas konten setelah header |
+| 48 | Tinggi kontrol utama (tombol, search) |
+| 56 | Ruang bawah sebelum tab bar |
+
+### Struktur layar
+
+- Header layar: judul serif + aksi kanan (ikon bulat), tinggi minimal 56px setelah status bar.
+- Konten: satu kolom penuh, boleh ada baris chip yang di-scroll horizontal.
+- Tab bar mengambang: inset 16px dari kiri/kanan dan 12px dari bawah, tinggi 68px, radius 32px.
+- Sheet: menempel bawah, radius atas 28px, tinggi maksimal 86% layar, handle 36×4px di tengah atas.
+- Dialog: lebar maksimal 320px, radius 24px, dua tombol di baris bawah.
+
+### Grid prototype (kanvas FigCraft)
+
+Frame 390×844 disusun dalam grid per section, jarak antar frame 120px horizontal dan 160px vertikal. Overlay diletakkan di kanan layar induknya dengan jarak 60px.
+
+## Corner radius
+
+| Elemen | Radius |
+|---|---|
+| Kartu, dialog | 24px |
+| Media, thumbnail besar | 20px |
+| Chip kategori, field kecil | 16px |
+| Tombol, search, tab bar, badge | 9999px (pil) |
+| Sheet | 28px di sudut atas |
+| Tab bar mengambang | 32px |
+
+## Permukaan & kedalaman
+
+| Nama | Nilai | Pemakaian |
+|---|---|---|
+| Kartu lembut | `0 10px 30px -18px rgba(76,52,20,0.25)` + hairline 1px | Kartu resep, kartu stok |
+| Tab bar mengambang | `0 16px 40px -20px rgba(76,52,20,0.35)` | Tab bar |
+| Sheet | `0 -20px 60px -30px rgba(27,8,8,0.35)` | Bottom sheet |
+| Scrim | `rgba(27,8,8,0.45)` | Di belakang sheet/dialog |
+
+Tidak ada kartu bergaya neumorphism atau gradient dekoratif. Kedalaman utama tetap foto dan susunan kartu.
+
+## Komponen
+
+- **Tombol utama** — pil, tinggi 48, padding 0 20, fill `accent`, teks `on-accent` weight 600. State: hover `accent-strong`, pressed `scale(0.98)`, disabled opacity 40%.
+- **Tombol sekunder** — pil, tinggi 44, fill `surface`, hairline, teks `ink`. Dipakai untuk "Nanti" / aksi pendamping.
+- **Tombol ikon bulat** — 44px, fill `surface` atau `accent-soft`, ikon outline 20px. Contoh: bookmark, heart, back, filter.
+- **Search field** — tinggi 48, pil, fill `surface-muted`, hairline, ikon kiri 20px, placeholder `muted` 14px, ikon filter di kanan.
+- **Chip kategori** — tinggi 64 (tile berikon) atau 36 (chip filter teks), radius 16 atau pil. Default: fill `surface`, hairline, ikon `ink`. Active: fill `accent`, teks/ikon `on-accent`, tanpa border.
+- **Kartu media unggulan** — lebar penuh, padding 8, radius 24, fill `surface`. Foto 3:2 radius 20. Di bawah foto: judul serif 18px, meta (jam · kesulitan), tombol simpan bulat 44px di kanan, dot indicator 6px di tengah.
+- **Kartu baris daftar** — tinggi 84, radius 20, fill `surface`, padding 12. Thumbnail 64×64 radius 14, judul row-title, meta 11.5 dengan ikon 14px, tombol hati 40px di kanan.
+- **Baris stok** — seperti kartu baris, tetapi kanan bawah memuat jumlah + satuan dan chip kedaluwarsa. Chip: `Segera · 2 hari` (warn), `Perkiraan 5 hari` (sage), `Kedaluwarsa` (danger).
+- **Tab bar** — mengambang, tinggi 68, radius 32, fill `surface`, hairline, bayangan. Empat item; item aktif: lingkaran 40px `accent` + label 11px; item pasif: ikon outline + label `muted`.
+- **FAB chef** — 56px bulat, fill `surface`, hairline, ikon chef-hat 24px. Hanya di layar hub.
+- **Field form** — label 12px di atas, kotak tinggi 52 radius 16 fill `surface` hairline, teks 14. Helper text 12px `muted` di bawah. Fokus: ring 2px `accent`.
+- **Segmented control** — tinggi 44, pil, fill `surface-muted`, segmen aktif pil `accent`.
+- **Stepper porsi** — pil, tombol − dan + 32px, angka di tengah.
+- **Bottom sheet** — lihat Layout. Header: judul serif 20px + tombol tutup bulat.
+- **Dialog** — judul serif 20px, body 14px, dua tombol.
+- **Banner peringatan** — radius 16, fill `danger-soft`, ikon `danger`, teks 12.5, aksi teks.
+- **Toast** — pil tinta gelap di atas tab bar, teks krem 13px, durasi 2.5 detik.
+- **Empty state** — lingkaran ilustrasi 120px `accent-soft`, judul serif 20px, body 14px, tombol utama.
+- **Progress** — track 6px `surface-muted`, fill `accent`; untuk kalori boleh cincin 8px.
+- **Kartu hari planner** — radius 24, fill `surface`, header hari/tanggal + jumlah kalori, daftar menu mini, chip `Butuh restock` bila kurang.
+
+## Ikon & imagery
+
+- Ikon outline membulat, stroke 1.75px, ukuran 20/24px. Set bergaya Lucide: `cooking-pot`, `book-open`, `calendar-days`, `user-round`, `search`, `sliders-horizontal`, `bookmark`, `heart`, `clock`, `flame`, `chef-hat`, `arrow-left`, `plus`, `minus`, `check`, `alert-triangle`, `shopping-basket`, `leaf`.
+- Ikon aktif boleh terisi penuh; ikon pasif selalu outline.
+- Fotografi makanan: hangat, natural, piring keramik krem, latar kayu terang atau kain linen, cahaya jendela lembut. Hindari foto stok gelap atau glossy.
+- Thumbnail bahan: potongan sayur/bumbu di talenan kayu, 1:1.
+- Daun dekoratif di tepi layar boleh ada, opacity maksimal 12%, tidak pernah menutupi teks atau tombol.
+- Kalau foto tidak tersedia, pakai blok warna hangat dengan ikon bahan outline — bukan blob abstrak.
+
+## Motion
+
+- Durasi standar 240ms, easing `cubic-bezier(0.2, 0.7, 0.2, 1)`.
+- Tekan kartu/tombol: `scale(0.98)` 120ms.
+- Sheet naik/turun: 320ms, easing yang sama; scrim fade 200ms.
+- Pindah tab: 200ms cross-fade konten, tab aktif bergerak dengan 260ms.
+- Dot indicator kartu unggulan: 180ms.
+- Hormati reduced motion: hilangkan slide, sisakan fade.
+
+## Writing
+
+Nada: hangat, jujur, ringkas, seperti teman yang paham dapur kos. Bahasa Indonesia sehari-hari, tanpa jargon pemasaran.
+
+- Gunakan "kamu" untuk pengguna, "kami" untuk pembuat.
+- Judul 3–8 kata. Contoh: "Masak dari yang kamu punya", "Stok aman, rencana jalan".
+- Jelaskan keputusan sulit, bukan hanya kecepatan.
+- Kata yang dipakai: stok, rencana, hemat, segar, perkiraan, ternormalisasi, cukup, restock.
+- Hindari: revolusioner, mulus tanpa batas, ekosistem menyeluruh, sihir, 10x.
+- Semua angka kedaluwarsa selalu menyebut "perkiraan" kecuali diisi tanggal pasti.
+- Satuan yang dinormalisasi selalu menampilkan nilai asli di samping hasil konversi.
+
+Contoh microcopy:
+
+- Empty stok: "Dapur masih kosong. Tambahkan bahan pertamamu, nanti kami carikan resep yang cocok."
+- Hint normalisasi: "300 g terigu · disimpan sebagai 300 g (satuan dasar)"
+- Kedaluwarsa: "Perkiraan habis 3 hari lagi" / "Kedaluwarsa 24 Des (pasti)"
+- Butuh restock: "Hari ini kurang 2 bahan. Lihat daftar belanja."
+- Rencana ditolak: "Rencana 7 hari ini butuh lebih banyak stok daripada yang ada. Coba 3 hari dulu, atau lihat daftar belanja."
+- Sudah masak: "Stok sudah dipotong sesuai porsi. Bisa dibatalkan dari riwayat."
+
+## Do's & Don'ts
+
+### Do
+
+- Selalu mulai layar dari frame 390×844 dengan inset 24px.
+- Pertahankan satu aksi kuning utama per layar.
+- Gunakan serif untuk judul dan angka besar; sans untuk UI, form, dan label.
+- Beri jarak lega antar section; rapatkan hanya di dalam kartu.
+- Tampilkan foto makanan bila ada; kartu tanpa foto tetap harus terasa lengkap.
+- Selalu tampilkan nilai asli + hasil normalisasi berdampingan.
+- Tandai hari yang tidak tercukupi dengan terracotta dan daftar bahan kurang.
+
+### Don't
+
+- Jangan memakai lebih dari satu warna aksen solid di satu layar.
+- Jangan memakai titik/nomor urut di nama layar prototype ("01 Stok" dilarang; cukup "Stok").
+- Jangan memakai kartu ber-shadow tebal ala neumorphism.
+- Jangan membuat tab bar transparan yang tenggelam di atas konten.
+- Jangan menaruh teks di atas foto tanpa scrim.
+- Jangan memakai terracotta untuk tombol aksi biasa.
+- Jangan memadatkan seluruh form stok ke satu layar tanpa hierarki.
+- Jangan mengubah angka kedaluwarsa perkiraan menjadi tanggal pasti tanpa label.
+
+## Changelog
+
+- 2026-12-20: bahasa visual diganti mengikuti `design/references/app.jpeg`; referensi plant-app dihapus. Rencana prototype, wiring, dan operasional FigCraft dipindah ke `design/flow.md`.
