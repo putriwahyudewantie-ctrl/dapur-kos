@@ -4,125 +4,230 @@ import '../../core/theme.dart';
 import '../common.dart';
 import '../screen_spec.dart';
 
+String _d(BuildContext c, String key, String fallback) {
+  final v = AppScope.of(c).draft(key);
+  return v.isEmpty ? fallback : v;
+}
+
 final Map<String, ScreenSpec> recipeScreens = {
   'Resep': ScreenSpec(
-    'Resep untuk',
-    highlight: 'kamu.',
-    header: 'Dapur Kos',
+    wordmark: true,
+    chef: true,
     tabs: true,
-    tab: 'Resep',
-    blocks: [
-      (c) => fieldBlock('Cari resep', ''),
-      (c) => cardBlock('Pancake Pisang Madu', '3 porsi', 'Detail resep — kurang satu bahan'),
-      (c) => chipsBlock([
-        (label: 'Sarapan', route: 'Resep — cari'),
-        (label: 'Makan siang', route: 'Resep — cari'),
-        (label: 'Makan malam', route: 'Resep — cari'),
-        (label: 'Dessert', route: 'Resep — cari'),
-      ]),
-      (c) => textBlock('Resep populer', size: 16, serif: true, color: cInk),
-      (c) => Column(
-            children: AppScope.of(c)
-                .recipes
-                .take(2)
-                .map((r) => cardBlock(r.name, r.scoreLabel, 'Detail resep'))
-                .toList(),
+    activeTab: 'Resep',
+    body: (c) {
+      final vm = AppScope.of(c);
+      return [
+        const DisplayTitle('Resep untuk', highlight: 'kamu.'),
+        gap(16),
+        SearchBox(hint: 'Cari resep', onChanged: (v) => vm.setDraft('recipeQuery', v)),
+        gap(16),
+        GestureDetector(
+          onTap: () => Navigator.of(c).pushNamed('Detail resep — kurang satu bahan'),
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: neuDecoration(radius: radiusCard),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(radiusRow),
+                  child: Image.asset('assets/images/pancake.png', height: 154, width: double.infinity, fit: BoxFit.cover),
+                ),
+                gap(8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Pancake Pisang Madu', style: AppTheme.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      Icon(Icons.bookmark_border, size: 20, color: cInk),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-      (c) => linkBlock('Lihat semua ›', 'Resep — cari'),
-    ],
+        ),
+        gap(16),
+        FilterChips(
+          labels: const ['Sarapan', 'Makan siang', 'Makan malam', 'Dessert'],
+          active: _d(c, 'category', 'Sarapan'),
+          onTap: (v) => vm.setDraft('category', v),
+        ),
+        gap(16),
+        Row(
+          children: [
+            sectionTitle('Resep populer'),
+            const Spacer(),
+            GestureDetector(
+              onTap: () => Navigator.of(c).pushNamed('Resep — cari'),
+              child: metaText('Lihat semua ›', color: cBody),
+            ),
+          ],
+        ),
+        gap(10),
+        ...vm.recipes.take(3).map(
+          (r) => ListRow(
+            title: r.name,
+            meta: r.scoreLabel,
+            icon: Icons.favorite_border,
+            onTap: () => Navigator.of(c).pushNamed(r.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan'),
+          ),
+        ),
+      ];
+    },
   ),
   'Rekomendasi': ScreenSpec(
-    'Masak dari yang',
-    highlight: 'punya.',
-    back: 'Stok',
-    blocks: [
-      (c) => bannerBlock('5 dari 5 bahan ada di stok'),
-      (c) => bannerBlock('Bayam segera dipakai — resep ini naik peringkat.'),
-      (c) => Column(
-            children: AppScope.of(c)
-                .recipes
-                .map(
-                  (r) => cardBlock(
-                    r.name,
-                    r.scoreLabel,
-                    r.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan',
-                  ),
-                )
-                .toList(),
+    title: 'Rekomendasi',
+    back: true,
+    body: (c) {
+      final vm = AppScope.of(c);
+      return [
+        const DisplayTitle('Masak dari yang', highlight: 'punya.'),
+        gap(16),
+        const SoftBanner('5 dari 5 bahan ada di stok', kind: SoftBannerKind.sage),
+        gap(8),
+        const SoftBanner('Bayam segera dipakai — resep ini naik peringkat.', kind: SoftBannerKind.sage),
+        gap(14),
+        ...vm.recipes.map(
+          (r) => ListRow(
+            title: r.name,
+            meta: r.scoreLabel,
+            icon: Icons.arrow_forward_ios,
+            iconColor: cMuted,
+            onTap: () => Navigator.of(c).pushNamed(r.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan'),
           ),
-      (c) => linkBlock('Lihat semua resep', 'Resep'),
-    ],
+        ),
+        gap(10),
+        NeuLink('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Resep')),
+      ];
+    },
   ),
   'Rekomendasi kosong': ScreenSpec(
-    'Belum ada resep',
-    highlight: 'cocok.',
-    back: 'Stok',
-    blocks: [
-      (c) => textBlock('Tambah dua bahan lagi untuk membuka enam resep.'),
-      (c) => bannerBlock('Bahan yang sering dipakai: telur, bawang, garam'),
-      (c) => buttonBlock('Tambah bahan', 'Tambah bahan'),
-      (c) => buttonBlock('Lihat semua resep', 'Resep', primary: false),
+    title: 'Rekomendasi kosong',
+    back: true,
+    body: (c) => [
+      gap(90),
+      Center(child: emptyIllustration(Icons.soup_kitchen)),
+      gap(60),
+      const Center(child: Text('Belum ada resep yang cocok.', style: TextStyle(fontFamily: 'Georgia', fontSize: 26, color: cInk))),
+      gap(14),
+      const Center(child: Text('Tambah dua bahan lagi untuk membuka enam resep.', textAlign: TextAlign.center, style: AppTheme.sub)),
+      gap(12),
+      const SoftBanner('Bahan yang sering dipakai: telur, bawang, garam'),
+      gap(20),
+      NeuButton('Tambah bahan', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
+      gap(8),
+      NeuButton('Lihat semua resep', primary: false, onTap: () => Navigator.of(c).pushNamed('Resep')),
     ],
   ),
   'Resep — cari': ScreenSpec(
-    'Cari resep',
-    back: 'Resep',
-    blocks: [
-      (c) => fieldBlock('Pencarian', 'pisang'),
-      (c) => chipsBlock([
-        (label: 'Semua', route: 'Resep'),
-        (label: 'Sarapan', route: 'Resep'),
-      ]),
-      (c) => cardBlock('Pancake Pisang Madu', '4 dari 6 bahan', 'Detail resep — kurang satu bahan'),
-      (c) => cardBlock('Pisang Goreng', '3 dari 4 bahan', 'Detail resep'),
-      (c) => linkBlock('Batal', 'Resep'),
+    title: 'Cari resep',
+    back: true,
+    body: (c) => [
+      SearchBox(value: 'pisang', hint: 'Cari', onChanged: (v) => AppScope.of(c).setDraft('searchResep', v)),
+      gap(12),
+      const FilterChips(labels: ['Semua', 'Sarapan'], active: 'Semua'),
+      gap(16),
+      ListRow(title: 'Pancake Pisang Madu', meta: '4 dari 6 bahan', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Detail resep — kurang satu bahan')),
+      ListRow(title: 'Pisang Goreng', meta: '3 dari 4 bahan', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Detail resep')),
+      gap(10),
+      NeuLink('Batal', onTap: () => Navigator.of(c).pop()),
     ],
   ),
   'Detail resep': ScreenSpec(
-    'Telur Dadar Sayur',
-    back: 'Rekomendasi',
-    blocks: [
-      (c) => bannerBlock('5 dari 5 bahan ada di stok'),
-      (c) => segmentedBlock(['Ada di stok (5)', 'Perlu beli (0)'], 'Ada di stok (5)', 'Detail resep'),
-      (c) => Builder(
-            builder: (context) {
-              final recipe = AppScope.of(context).recipes.first;
-              return tableBlock(
-                ['Bahan', 'Takaran'],
-                recipe.ingredients.map((i) => [i.name, i.amount]).toList(),
-              );
-            },
-          ),
-      (c) => textBlock('Langkah', size: 16, serif: true, color: cInk),
-      (c) => textBlock('1. Kocok telur dan garam. 2. Tambah bayam dan wortel. 3. Tumis dengan minyak.'),
-      (c) => buttonBlock('Tambah ke rencana', 'Tambah ke rencana'),
-      (c) => buttonBlock('Ubah resep', 'Ubah resep', primary: false),
-    ],
+    title: 'Telur Dadar Sayur',
+    back: true,
+    body: (c) {
+      final vm = AppScope.of(c);
+      final recipe = vm.recipes.first;
+      final tab = _d(c, 'recipeTab', 'Ada di stok (5)');
+      return [
+        const SoftBanner('5 dari 5 bahan ada di stok', kind: SoftBannerKind.sage),
+        gap(12),
+        Segmented(
+          options: const ['Ada di stok (5)', 'Perlu beli (0)'],
+          active: tab,
+          onChanged: (v) => vm.setDraft('recipeTab', v),
+        ),
+        gap(16),
+        DataTableBlock(
+          headers: const ['Bahan', 'Takaran'],
+          rows: recipe.ingredients.map((i) => [i.name, i.amount]).toList(),
+        ),
+        gap(16),
+        sectionTitle('Langkah'),
+        gap(8),
+        ...recipe.steps.asMap().entries.map((e) => metaText('${e.key + 1}. ${e.value}', color: cBody)),
+        gap(18),
+        NeuButton('Tambah ke rencana', onTap: () => Navigator.of(c).pushNamed('Tambah ke rencana')),
+        gap(8),
+        NeuButton('Ubah resep', primary: false, onTap: () => Navigator.of(c).pushNamed('Ubah resep')),
+      ];
+    },
   ),
   'Detail resep — kurang satu bahan': ScreenSpec(
-    'Pancake Pisang Madu',
-    back: 'Rekomendasi',
-    blocks: [
-      (c) => bannerBlock('Kurang 1 bahan: madu 2 sdm', danger: true),
-      (c) => segmentedBlock(['Ada di stok (4)', 'Perlu beli (1)'], 'Perlu beli (1)', 'Detail resep — kurang satu bahan'),
-      (c) => tableBlock(['Bahan', 'Takaran'], [
-        ['Terigu', '100 g'],
-        ['Pisang', '2 buah'],
-        ['Telur', '1 butir'],
-        ['Madu', '2 sdm'],
-      ]),
-      (c) => buttonBlock('Lihat daftar belanja', 'Daftar belanja'),
-      (c) => buttonBlock('Tetap tambah', 'Tambah ke rencana', primary: false),
-      (c) => buttonBlock('Ubah resep', 'Ubah resep', primary: false),
-    ],
+    title: 'Pancake Pisang Madu',
+    back: true,
+    body: (c) {
+      final vm = AppScope.of(c);
+      final tab = _d(c, 'missingTab', 'Perlu beli (1)');
+      return [
+        const SoftBanner('Kurang 1 bahan: madu 2 sdm', kind: SoftBannerKind.danger),
+        gap(12),
+        Segmented(
+          options: const ['Ada di stok (4)', 'Perlu beli (1)'],
+          active: tab,
+          onChanged: (v) => vm.setDraft('missingTab', v),
+        ),
+        gap(16),
+        const DataTableBlock(
+          headers: ['Bahan', 'Takaran'],
+          rows: [
+            ['Terigu', '100 g'],
+            ['Pisang', '2 buah'],
+            ['Telur', '1 butir'],
+            ['Madu', '2 sdm'],
+          ],
+        ),
+        gap(18),
+        NeuButton('Lihat daftar belanja', onTap: () => Navigator.of(c).pushNamed('Daftar belanja')),
+        gap(8),
+        NeuButton('Tetap tambah', primary: false, onTap: () => Navigator.of(c).pushNamed('Tambah ke rencana')),
+        gap(8),
+        NeuButton('Ubah resep', primary: false, onTap: () => Navigator.of(c).pushNamed('Ubah resep')),
+      ];
+    },
   ),
   'Ubah resep': ScreenSpec(
-    'Ubah resep',
-    blocks: [
-      (c) => fieldBlock('Nama resep', AppScope.of(c).recipes.first.name),
-      (c) => fieldBlock('Langkah', '1. Kocok telur dan garam.\n2. Tambah bayam dan wortel.'),
-      (c) => bannerBlock('Perubahan tidak menghapus riwayat masak.'),
-      (c) => buttonBlock('Simpan perubahan', 'Detail resep'),
-    ],
+    overlay: OverlayKind.sheet,
+    body: (c) {
+      final vm = AppScope.of(c);
+      return [
+        SheetScaffold(
+          title: 'Ubah resep',
+          height: 640,
+          children: [
+            FormBox(label: 'Nama resep', value: _d(c, 'recipeName', 'Telur Dadar Sayur'), error: vm.error('recipeName'), onChanged: (v) => vm.setDraft('recipeName', v)),
+            gap(14),
+            FormBox(
+              label: 'Langkah',
+              value: _d(c, 'recipeSteps', '1. Kocok telur dan garam.\n2. Tambah bayam dan wortel.'),
+              error: vm.error('recipeSteps'),
+              onChanged: (v) => vm.setDraft('recipeSteps', v),
+            ),
+            gap(12),
+            const SoftBanner('Perubahan tidak menghapus riwayat masak.'),
+            gap(16),
+            NeuButton('Simpan perubahan', onTap: () {
+              vm.saveRecipe('Telur Dadar Sayur');
+              if (vm.error('recipeName').isEmpty && vm.error('recipeSteps').isEmpty) Navigator.of(c).pushNamed('Detail resep');
+            }),
+          ],
+        ),
+      ];
+    },
   ),
 };

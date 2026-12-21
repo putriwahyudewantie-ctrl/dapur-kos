@@ -4,117 +4,146 @@ import '../../core/theme.dart';
 import '../common.dart';
 import '../screen_spec.dart';
 
-List<Widget> _historyCards(BuildContext context) => AppScope.of(context)
-    .cookedLogs
-    .map(
-      (log) => cardBlock(
-        log.undone ? '${log.recipeName} (dibatalkan)' : log.recipeName,
-        '${log.date} · ${log.detail}',
-        'Batalkan catatan',
-      ),
-    )
-    .toList();
+String _d(BuildContext c, String key, String fallback) {
+  final v = AppScope.of(c).draft(key);
+  return v.isEmpty ? fallback : v;
+}
 
 final Map<String, ScreenSpec> profileScreens = {
   'Profil': ScreenSpec(
-    'Profil',
-    header: 'Profil',
+    title: 'Profil',
+    wordmark: false,
     tabs: true,
-    tab: 'Profil',
-    blocks: [
-      (c) => Builder(
-            builder: (context) {
-              final p = AppScope.of(context).profile;
-              return cardBlock(p.name, p.email, 'Ubah profil');
-            },
-          ),
-      (c) => cardBlock('Stok & satuan', 'Normalisasi dan perkiraan', 'Tentang normalisasi & perkiraan'),
-      (c) => cardBlock('Tentang normalisasi & perkiraan', 'Angka yang jujur', 'Tentang normalisasi & perkiraan'),
-      (c) => cardBlock('Riwayat masak', 'Catatan pemotongan stok', 'Riwayat masak'),
-      (c) => cardBlock('Akun & keamanan', 'Nama, email, kata sandi', 'Ubah profil'),
-      (c) => cardBlock('Ubah profil', 'Nama dan email', 'Ubah profil'),
-      (c) => Builder(
-            builder: (context) {
-              final r = AppScope.of(context).reminder;
-              return cardBlock(
-                'Pengingat kedaluwarsa',
-                '${r.active ? 'Aktif' : 'Nonaktif'} · ${r.time}',
-                'Pengingat kedaluwarsa',
-              );
-            },
-          ),
-      (c) => buttonBlock('Keluar', 'Keluar', primary: false, action: () {
-            AppScope.of(c).logout();
-            Navigator.of(c).pushNamed('Keluar');
-          }),
-    ],
+    activeTab: 'Profil',
+    chef: false,
+    body: (c) {
+      final vm = AppScope.of(c);
+      return [
+        ListRow(title: vm.profile.name, meta: vm.profile.email, icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Ubah profil')),
+        gap(6),
+        ListRow(title: 'Stok & satuan', meta: 'Normalisasi dan perkiraan', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi & perkiraan')),
+        ListRow(title: 'Tentang normalisasi & perkiraan', meta: 'Angka yang jujur', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi & perkiraan')),
+        ListRow(title: 'Riwayat masak', meta: 'Catatan pemotongan stok', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Riwayat masak')),
+        ListRow(title: 'Akun & keamanan', meta: 'Nama, email, kata sandi', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Ubah profil')),
+        ListRow(title: 'Ubah profil', meta: 'Nama dan email', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Ubah profil')),
+        ListRow(
+          title: 'Pengingat kedaluwarsa',
+          meta: '${vm.reminder.active ? 'Aktif' : 'Nonaktif'} · ${vm.reminder.time}',
+          icon: Icons.arrow_forward_ios,
+          iconColor: cMuted,
+          onTap: () => Navigator.of(c).pushNamed('Pengingat kedaluwarsa'),
+        ),
+        gap(16),
+        NeuButton('Keluar', primary: false, dangerText: true, height: 44, onTap: () {
+          vm.logout();
+          Navigator.of(c).pushNamed('Keluar');
+        }),
+      ];
+    },
   ),
   'Ubah profil': ScreenSpec(
-    'Ubah',
-    highlight: 'profil.',
-    back: 'Profil',
-    blocks: [
-      (c) => fieldBlock('Nama', AppScope.of(c).profile.name),
-      (c) => fieldBlock('Email', AppScope.of(c).profile.email),
-      (c) => buttonBlock('Simpan perubahan', 'Profil', action: () {
-            final vm = AppScope.of(c);
-            vm.updateProfile(name: vm.profile.name, email: vm.profile.email);
-            Navigator.of(c).pushNamed('Profil');
-          }),
-    ],
+    title: 'Ubah profil',
+    back: true,
+    body: (c) {
+      final vm = AppScope.of(c);
+      return [
+        const DisplayTitle('Ubah', highlight: 'profil.'),
+        gap(16),
+        FormBox(label: 'Nama', value: _d(c, 'name', vm.profile.name), error: vm.error('name'), onChanged: (v) => vm.setDraft('name', v)),
+        gap(14),
+        FormBox(label: 'Email', value: _d(c, 'email', vm.profile.email), error: vm.error('email'), onChanged: (v) => vm.setDraft('email', v)),
+        gap(22),
+        NeuButton('Simpan perubahan', onTap: () {
+          vm.updateProfile();
+          if (vm.error('name').isEmpty && vm.error('email').isEmpty) Navigator.of(c).pushNamed('Profil');
+        }),
+      ];
+    },
   ),
   'Pengingat kedaluwarsa': ScreenSpec(
-    'Pengingat',
-    highlight: 'kedaluwarsa.',
-    back: 'Profil',
-    blocks: [
-      (c) => Builder(
-            builder: (context) {
-              final r = AppScope.of(context).reminder;
-              return segmentedBlock(
-                ['Aktif', 'Nonaktif'],
-                r.active ? 'Aktif' : 'Nonaktif',
-                'Pengingat kedaluwarsa',
-              );
-            },
-          ),
-      (c) => Builder(builder: (context) => fieldBlock('Jam pengingat', AppScope.of(context).reminder.time)),
-      (c) => bannerBlock('Kami mengingatkan bahan yang mendekati perkiraan kedaluwarsa.'),
-      (c) => buttonBlock('Simpan', 'Profil', action: () {
-            AppScope.of(c).setReminder(active: true, time: '08.00');
-            Navigator.of(c).pushNamed('Profil');
-          }),
-    ],
+    title: 'Pengingat kedaluwarsa',
+    back: true,
+    body: (c) {
+      final vm = AppScope.of(c);
+      return [
+        const DisplayTitle('Pengingat', highlight: 'kedaluwarsa.'),
+        gap(16),
+        Segmented(
+          options: const ['Aktif', 'Nonaktif'],
+          active: vm.reminder.active ? 'Aktif' : 'Nonaktif',
+          onChanged: (v) => vm.setReminder(active: v == 'Aktif'),
+        ),
+        gap(18),
+        FormBox(label: 'Jam pengingat', value: _d(c, 'reminderTime', vm.reminder.time), onChanged: (v) => vm.setDraft('reminderTime', v)),
+        gap(14),
+        const SoftBanner('Kami mengingatkan bahan yang mendekati perkiraan kedaluwarsa.'),
+        gap(22),
+        NeuButton('Simpan', onTap: () {
+          vm.setReminder(time: _d(c, 'reminderTime', vm.reminder.time));
+          Navigator.of(c).pushNamed('Profil');
+        }),
+      ];
+    },
   ),
   'Tentang normalisasi & perkiraan': ScreenSpec(
-    'Angka yang',
-    highlight: 'jujur.',
-    back: 'Profil',
-    blocks: [
-      (c) => textBlock('Normalisasi', size: 16, serif: true, color: cInk),
-      (c) => textBlock('3 buah tomat = 300 g. Tabel konversi yang sama dipakai stok, resep, dan planner.'),
-      (c) => textBlock('Perkiraan kedaluwarsa', size: 16, serif: true, color: cInk),
-      (c) => textBlock('Ini perkiraan. Tanggal pasti dari label kemasan bisa meng-overwrite.'),
-      (c) => buttonBlock('Mengerti', 'Profil', primary: false),
+    title: 'Tentang normalisasi & perkiraan',
+    back: true,
+    body: (c) => [
+      const DisplayTitle('Angka yang', highlight: 'jujur.'),
+      gap(16),
+      sectionTitle('Normalisasi'),
+      gap(8),
+      metaText('3 buah tomat = 300 g. Tabel konversi yang sama dipakai stok, resep, dan planner.', color: cBody),
+      gap(20),
+      sectionTitle('Perkiraan kedaluwarsa'),
+      gap(8),
+      metaText('Ini perkiraan. Tanggal pasti dari label kemasan bisa meng-overwrite.', color: cBody),
+      gap(20),
+      sectionTitle('Bahan pribadi'),
+      gap(8),
+      metaText('Tidak menaikkan skor resep mana pun.', color: cBody),
+      gap(24),
+      NeuButton('Mengerti', primary: false, onTap: () => Navigator.of(c).pushNamed('Profil')),
     ],
   ),
   'Riwayat masak': ScreenSpec(
-    'Riwayat',
-    highlight: 'masak.',
-    back: 'Profil',
-    blocks: [
-      (c) => textBlock('Stok dipotong sekali untuk setiap pencatatan.', size: 12.5),
-      (c) => Column(children: _historyCards(c)),
-      (c) => bannerBlock('Menandai lagi tidak memotong stok dua kali.'),
-      (c) => buttonBlock('Kembali ke profil', 'Profil', primary: false),
-    ],
+    title: 'Riwayat masak',
+    back: true,
+    body: (c) {
+      final vm = AppScope.of(c);
+      return [
+        const DisplayTitle('Riwayat', highlight: 'masak.'),
+        gap(16),
+        metaText('Stok dipotong sekali untuk setiap pencatatan.'),
+        gap(14),
+        ...vm.cookedLogs.map(
+          (log) => ListRow(
+            title: log.undone ? '${log.recipeName} (dibatalkan)' : log.recipeName,
+            meta: '${log.date} · ${log.detail}',
+            icon: Icons.undo,
+            iconColor: cMuted,
+            onTap: () => Navigator.of(c).pushNamed('Batalkan catatan'),
+          ),
+        ),
+        gap(12),
+        const SoftBanner('Menandai lagi tidak memotong stok dua kali.', kind: SoftBannerKind.sage),
+        gap(18),
+        NeuButton('Kembali ke profil', primary: false, height: 44, onTap: () => Navigator.of(c).pushNamed('Profil')),
+      ];
+    },
   ),
   'Keluar': ScreenSpec(
-    'Keluar dari akun?',
-    lead: 'Stok dan rencana tetap tersimpan. Kamu bisa masuk lagi kapan saja.',
-    blocks: [
-      (c) => buttonBlock('Batal', 'Profil', primary: false),
-      (c) => buttonBlock('Keluar', 'Splash', primary: false),
+    overlay: OverlayKind.dialog,
+    body: (c) => [
+      ConfirmDialog(
+        title: 'Keluar dari akun?',
+        body: 'Stok dan rencana tetap tersimpan. Kamu bisa masuk lagi kapan saja.',
+        secondary: 'Batal',
+        primary: 'Keluar',
+        dangerPrimary: true,
+        onSecondary: () => Navigator.of(c).pop(),
+        onPrimary: () => Navigator.of(c).pushNamedAndRemoveUntil('Splash', (_) => false),
+      ),
     ],
   ),
 };

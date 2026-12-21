@@ -35,10 +35,20 @@ void main() {
     expect(find.text('Tautan reset dikirim ke emailmu.'), findsOneWidget);
   });
 
+  testWidgets('Kolom kosong memunculkan peringatan', (WidgetTester tester) async {
+    final vm = AppViewModel();
+    vm.setDraft('name', '');
+    expect(vm.validate(['name']), isFalse);
+    expect(vm.error('name'), 'Kolom ini belum diisi.');
+  });
+
   test('ViewModel: tambah dan hapus stok', () {
     final vm = AppViewModel();
     final before = vm.pantry.length;
-    vm.addPantryItem('Bahan baru', 1, 'buah');
+    vm.setDraft('name', 'Bahan baru');
+    vm.setDraft('amount', '1');
+    vm.setDraft('unit', 'buah');
+    vm.addPantryItem();
     expect(vm.pantry.length, before + 1);
     vm.deletePantryItem('Bahan baru');
     expect(vm.pantry.length, before);

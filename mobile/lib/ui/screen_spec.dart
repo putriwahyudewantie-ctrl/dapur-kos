@@ -1,26 +1,40 @@
 import 'package:flutter/material.dart';
 
-typedef BlockBuilder = Widget Function(BuildContext context);
+/// Satu spec = satu frame di design/dapur-kos.figcraft.
+/// View hanya merender; semua perubahan state lewat AppViewModel.
+enum OverlayKind { none, sheet, dialog, toast }
 
-/// Satu layar = satu frame di design/dapur-kos.figcraft.
 class ScreenSpec {
-  final String title;
-  final String? highlight;
-  final String? lead;
-  final String? header;
-  final String? back;
-  final bool tabs;
-  final String? tab;
-  final List<BlockBuilder> blocks;
+  /// Judul di header (Georgia 18). Kosong untuk Splash/frame tanpa header.
+  final String? title;
 
-  const ScreenSpec(
-    this.title, {
-    this.highlight,
-    this.lead,
-    this.header,
-    this.back,
+  /// Back arrow polos di header.
+  final bool back;
+
+  /// Wordmark "Dapur Kos" di kiri header (hub).
+  final bool wordmark;
+
+  /// Tombol FAB chef di kanan header.
+  final bool chef;
+
+  /// Tampilkan tab bar mengambang.
+  final bool tabs;
+  final String? activeTab;
+
+  /// Jenis overlay untuk frame sheet/dialog/toast.
+  final OverlayKind overlay;
+
+  /// Isi konten frame (tanpa chrome status bar/header/tab bar).
+  final List<Widget> Function(BuildContext context) body;
+
+  const ScreenSpec({
+    this.title,
+    this.back = false,
+    this.wordmark = false,
+    this.chef = false,
     this.tabs = false,
-    this.tab,
-    this.blocks = const [],
+    this.activeTab,
+    this.overlay = OverlayKind.none,
+    required this.body,
   });
 }

@@ -4,7 +4,8 @@ import '../core/theme.dart';
 import 'common.dart';
 import 'screen_spec.dart';
 
-/// View generik: satu layar = satu ScreenSpec. Mendengar AppViewModel.
+/// View generik: satu layar = satu frame FigCraft 390×844.
+/// Kanvas tetap dipakai supaya proporsi identik dengan prototype.
 class DapurKosScreen extends StatelessWidget {
   final String route;
   final ScreenSpec spec;
@@ -13,130 +14,69 @@ class DapurKosScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = AppScope.of(context);
+    final vm = AppScope.of(context);
     return ListenableBuilder(
-      listenable: viewModel,
+      listenable: vm,
       builder: (context, _) => Scaffold(
-        backgroundColor: cCanvas,
-        body: SafeArea(
-          child: Column(
-            children: [
-              _statusBar(),
-              _header(context),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: inset, vertical: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(spec.title, style: AppTheme.display),
-                      if (spec.highlight != null) Text(spec.highlight!, style: AppTheme.displayAccent),
-                      if (spec.lead != null) ...[const SizedBox(height: 10), textBlock(spec.lead!)],
-                      const SizedBox(height: 14),
-                      ...spec.blocks.map((b) => b(context)),
-                      const SizedBox(height: 100),
-                    ],
-                  ),
-                ),
-              ),
-              if (spec.tabs) _tabBar(context, spec.tab),
-              _homeIndicator(),
-            ],
+        backgroundColor: cScrim,
+        body: Center(
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: frameWidth,
+              height: frameHeight,
+              child: spec.overlay == OverlayKind.none ? _frame(context) : _overlay(context),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _statusBar() {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: inset, vertical: 8),
-      child: Row(
+  Widget _frame(BuildContext context) => Stack(
         children: [
-          Text('15:16', style: TextStyle(fontSize: 12, color: cInk)),
-          Spacer(),
-          Icon(Icons.signal_cellular_4_bar, size: 13, color: cInk),
-          SizedBox(width: 4),
-          Icon(Icons.wifi, size: 13, color: cInk),
-          SizedBox(width: 4),
-          Icon(Icons.battery_full, size: 15, color: cInk),
-        ],
-      ),
-    );
-  }
-
-  Widget _header(BuildContext context) {
-    final title = spec.header ?? (spec.back != null ? route : null);
-    if (title == null && spec.back == null) return const SizedBox(height: 12);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: SizedBox(
-        height: 48,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (spec.back != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: IconButton(
-                  icon: const Icon(Icons.arrow_back, size: 20),
-                  color: cInk,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ),
-            if (title != null) Text(title, style: AppTheme.header),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _tabBar(BuildContext context, String? active) {
-    const tabs = [
-      (label: 'Dapur', route: 'Stok', icon: Icons.home),
-      (label: 'Resep', route: 'Resep', icon: Icons.menu_book),
-      (label: 'Rencana', route: 'Rencana', icon: Icons.calendar_month),
-      (label: 'Profil', route: 'Profil', icon: Icons.person),
-    ];
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      height: 68,
-      decoration: BoxDecoration(
-        color: cSurface,
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: const Color(0x142B2620)),
-      ),
-      child: Row(
-        children: tabs
-            .map(
-              (t) => Expanded(
-                child: InkWell(
-                  onTap: () => Navigator.of(context).pushNamedAndRemoveUntil(t.route, (_) => false),
+          Container(color: cCanvas),
+          Column(
+            children: [
+              const StatusBar(),
+              if (spec.title != null || spec.back || spec.wordmark || spec.chef)
+                AppHeader(
+                  title: spec.title,
+                  back: spec.back,
+                  wordmark: spec.wordmark,
+                  chef: spec.chef,
+                )
+              else
+                const SizedBox(height: 76),
+              SizedBox(
+                height: spec.tabs ? 638 : 690,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: inset, vertical: 10),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(t.icon, size: 20, color: active == t.label ? cInk : cMuted),
-                      const SizedBox(height: 3),
-                      Text(t.label, style: TextStyle(fontSize: 11, color: active == t.label ? cInk : cMuted)),
-                    ],
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: spec.body(context),
                   ),
                 ),
               ),
-            )
-            .toList(),
-      ),
-    );
-  }
+            ],
+          ),
+          if (spec.tabs) FloatingTabBar(active: spec.activeTab ?? 'Dapur', rootContext: context),
+          const HomeIndicator(),
+        ],
+      );
 
-  Widget _homeIndicator() {
-    return Container(
-      width: 120,
-      height: 4,
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        color: cInk.withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(radiusPill),
-      ),
-    );
-  }
+  Widget _overlay(BuildContext context) => Stack(
+        children: [
+          Container(color: cCanvas),
+          const StatusBar(),
+          Positioned(
+            top: 44,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: spec.body(context).first,
+          ),
+          const HomeIndicator(),
+        ],
+      );
 }

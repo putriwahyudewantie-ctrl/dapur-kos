@@ -118,7 +118,7 @@ Setelah masak: Telur 6→4 butir, Bayam 1→½ iket, Tahu 3→2 potong.
 
 - **Tujuan:** menyiapkan sesi dan memberi pintu masuk ke Masuk.
 - **Blok:** latar kreatif penuh; ilustrasi panci + daun 160px di tengah (y≈250); wordmark `Dapur Kos` serif 28px (y≈430); tagline `Masak dari yang kamu punya.` 15px (y≈470); tombol utama `Mulai` (y≈646, lebih menonjol); teks sekunder `Sudah punya akun? Masuk` (y≈714).
-- **Konten:** `Dapur Kos`, `Masak dari yang kamu punya.`, `Bahan di dapur, rencana di depan mata.`, `Mulai`, `Sudah punya akun? Masuk`.
+- **Konten:** `Dapur Kos`, `Masak dari yang kamu punya.`, `Mulai`, `Sudah punya akun? Masuk`.
 - **Komponen:** ilustrasi lingkaran `accent-soft`, display serif, lead, tombol utama, text link.
 - **Interaksi:**
 

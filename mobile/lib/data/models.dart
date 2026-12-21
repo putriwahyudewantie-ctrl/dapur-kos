@@ -1,33 +1,46 @@
-// Model — data contoh mengikuti design/flow.md §6–§7.
+// Model — data contoh mengikuti design/flow.md §6–§7 dan FigCraft.
 
 class PantryItem {
   final String name;
   final double amount;
   final String unit;
   final String status;
+  final String purchasedAt;
+  final String exactExpiry;
+  final bool personal;
 
   const PantryItem({
     required this.name,
     required this.amount,
     required this.unit,
     required this.status,
+    this.purchasedAt = '21 Des 2026',
+    this.exactExpiry = '',
+    this.personal = false,
   });
 
   String get amountLabel {
-    if (amount == amount.roundToDouble()) {
-      return '${amount.round()} $unit';
-    }
+    if (amount == amount.roundToDouble()) return '${amount.round()} $unit';
     return '$amount $unit';
   }
 
-  bool get isOutOfStock => status == 'Habis';
+  bool get isOutOfStock => amount <= 0 || status == 'Habis';
 
-  PantryItem copyWith({double? amount, String? status}) => PantryItem(
+  PantryItem copyWith({double? amount, String? status, String? purchasedAt, String? exactExpiry}) => PantryItem(
         name: name,
         amount: amount ?? this.amount,
         unit: unit,
         status: status ?? this.status,
+        purchasedAt: purchasedAt ?? this.purchasedAt,
+        exactExpiry: exactExpiry ?? this.exactExpiry,
+        personal: personal,
       );
+}
+
+class RecipeIngredient {
+  final String name;
+  final String amount;
+  const RecipeIngredient(this.name, this.amount);
 }
 
 class Recipe {
@@ -35,14 +48,18 @@ class Recipe {
   final int available;
   final int total;
   final String missing;
-  final List<({String name, String amount})> ingredients;
+  final int servings;
+  final List<RecipeIngredient> ingredients;
+  final List<String> steps;
 
   const Recipe({
     required this.name,
     required this.available,
     required this.total,
     required this.missing,
-    required this.ingredients,
+    this.servings = 2,
+    this.ingredients = const [],
+    this.steps = const [],
   });
 
   String get scoreLabel => missing.isEmpty ? '$available dari $total' : '$available dari $total · kurang $missing';
@@ -51,9 +68,17 @@ class Recipe {
 class MealDay {
   final String day;
   final String menu;
+  final int portions;
   final bool needsRestock;
 
-  const MealDay({required this.day, required this.menu, this.needsRestock = false});
+  const MealDay({required this.day, required this.menu, this.portions = 2, this.needsRestock = false});
+
+  MealDay copyWith({String? menu, int? portions, bool? needsRestock}) => MealDay(
+        day: day,
+        menu: menu ?? this.menu,
+        portions: portions ?? this.portions,
+        needsRestock: needsRestock ?? this.needsRestock,
+      );
 }
 
 class MealPlan {
@@ -73,12 +98,12 @@ class MealPlan {
 
   bool get needsRestock => days.any((d) => d.needsRestock);
 
-  MealPlan copyWith({int? daysBuilt}) => MealPlan(
-        name: name,
+  MealPlan copyWith({int? daysBuilt, List<MealDay>? days, String? name}) => MealPlan(
+        name: name ?? this.name,
         dateRange: dateRange,
         daysBuilt: daysBuilt ?? this.daysBuilt,
         totalDays: totalDays,
-        days: days,
+        days: days ?? this.days,
       );
 }
 

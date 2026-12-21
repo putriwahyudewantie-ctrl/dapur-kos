@@ -4,157 +4,334 @@ import '../../core/theme.dart';
 import '../common.dart';
 import '../screen_spec.dart';
 
-List<Widget> _pantryCards(BuildContext context) => AppScope.of(context)
-    .pantry
-    .map((p) => cardBlock(p.name, '${p.amountLabel} · ${p.status}', 'Detail bahan'))
-    .toList();
+String _d(BuildContext c, String key, String fallback) {
+  final v = AppScope.of(c).draft(key);
+  return v.isEmpty ? fallback : v;
+}
 
-List<Widget> _outOfStockCards(BuildContext context) => AppScope.of(context)
-    .outOfStock
-    .map((p) => cardBlock(p.name, '${p.amountLabel} · tidak ada resep lain', 'Tambah bahan'))
+StatusKind _kind(String status) {
+  if (status.contains('1 hari') || status == 'Habis') return StatusKind.danger;
+  if (status.contains('Segera')) return StatusKind.soon;
+  return StatusKind.safe;
+}
+
+List<Widget> _pantryRows(BuildContext c) => AppScope.of(c)
+    .pantry
+    .where((p) => !p.isOutOfStock)
+    .map(
+      (p) => PantryRow(
+        name: p.name,
+        meta: p.amountLabel,
+        status: p.status == 'Aman' ? 'Aman' : p.status,
+        kind: _kind(p.status),
+        onTap: () => Navigator.of(c).pushNamed('Detail bahan'),
+      ),
+    )
     .toList();
 
 final Map<String, ScreenSpec> pantryScreens = {
   'Stok': ScreenSpec(
-    'Stok dapur.',
-    header: 'Dapur Kos',
+    wordmark: true,
+    chef: true,
     tabs: true,
-    tab: 'Dapur',
-    blocks: [
-      (c) => textBlock('7 bahan tersimpan · 3 segera dipakai', size: 12.5),
-      (c) => fieldBlock('Cari bahan di stok', ''),
-      (c) => chipsBlock([
-        (label: 'Semua', route: 'Stok'),
-        (label: 'Segera', route: 'Stok — segera dipakai'),
-        (label: 'Habis', route: 'Stok — habis'),
-        (label: 'Pribadi', route: 'Stok — cari bahan'),
-      ]),
-      (c) => bannerBlock('3 bahan perlu dipakai dulu · Mendekati perkiraan kedaluwarsa'),
-      (c) => Column(children: _pantryCards(c)),
-      (c) => buttonBlock('Tambah bahan', 'Tambah bahan'),
-    ],
+    activeTab: 'Dapur',
+    body: (c) {
+      final vm = AppScope.of(c);
+      final chip = _d(c, 'chip', 'Semua');
+      return [
+        const DisplayTitle('Stok dapur.'),
+        gap(6),
+        metaText('7 bahan tersimpan · 3 segera dipakai'),
+        gap(16),
+        SearchBox(hint: 'Cari bahan di stok', onChanged: (v) => vm.setDraft('pantryQuery', v)),
+        gap(12),
+        FilterChips(
+          labels: const ['Semua', 'Segera', 'Habis', 'Pribadi'],
+          active: chip,
+          onTap: (label) => vm.setDraft('chip', label),
+        ),
+        gap(16),
+        InfoCard(
+          title: '3 bahan perlu dipakai dulu',
+          subtitle: 'Mendekati perkiraan kedaluwarsa',
+          action: 'Lihat ›',
+          onTap: () => Navigator.of(c).pushNamed('Stok — segera dipakai'),
+        ),
+        gap(12),
+        ..._pantryRows(c),
+        gap(4),
+        NeuButton('Tambah bahan', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
+      ];
+    },
   ),
   'Stok kosong': ScreenSpec(
-    'Belum ada',
-    highlight: 'stok.',
-    header: 'Dapur Kos',
+    wordmark: true,
+    chef: true,
     tabs: true,
-    tab: 'Dapur',
-    blocks: [
-      (c) => buttonBlock('Tambah bahan', 'Tambah bahan'),
-      (c) => linkBlock('Lihat semua resep', 'Resep'),
+    activeTab: 'Dapur',
+    body: (c) => [
+      gap(100),
+      Center(child: emptyIllustration(Icons.soup_kitchen)),
+      gap(70),
+      const Center(child: Text('Belum ada stok.', style: TextStyle(fontFamily: 'Georgia', fontSize: 32, color: cInk))),
+      gap(24),
+      NeuButton('Tambah bahan', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
+      NeuLink('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Resep')),
     ],
   ),
   'Stok — segera dipakai': ScreenSpec(
-    'Segera',
-    highlight: 'dipakai.',
-    back: 'Stok',
-    blocks: [
-      (c) => chipsBlock([
-        (label: 'Semua', route: 'Stok'),
-        (label: 'Segera', route: 'Stok — segera dipakai'),
-        (label: 'Habis', route: 'Stok — habis'),
-        (label: 'Pribadi', route: 'Stok — cari bahan'),
-      ]),
-      (c) => bannerBlock('Perkiraan, bukan tanggal pasti. Cek label kemasan bila ada.'),
-      (c) => cardBlock('Ayam', '2 potong · 1 hari', 'Detail bahan'),
-      (c) => cardBlock('Tomat', '3 buah · 2 hari', 'Detail bahan'),
-      (c) => cardBlock('Tahu', '3 potong · 2 hari', 'Detail bahan'),
-      (c) => cardBlock('Bayam', '1 iket · 3 hari', 'Detail bahan'),
-    ],
+    title: 'Segera dipakai',
+    back: true,
+    body: (c) {
+      return [
+        FilterChips(
+          labels: const ['Semua', 'Segera', 'Habis', 'Pribadi'],
+          active: 'Segera',
+          onTap: (label) => Navigator.of(c).pushNamed(label == 'Semua' ? 'Stok' : label == 'Habis' ? 'Stok — habis' : 'Stok — cari bahan'),
+        ),
+        gap(12),
+        const SoftBanner('Perkiraan, bukan tanggal pasti. Cek label kemasan bila ada.'),
+        gap(12),
+        PantryRow(name: 'Ayam', meta: '2 potong', status: 'Segera · 1 hari', kind: StatusKind.danger, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
+        PantryRow(name: 'Tomat', meta: '3 buah', status: 'Segera · 2 hari', kind: StatusKind.soon, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
+        PantryRow(name: 'Bayam', meta: '1 iket', status: 'Segera · 3 hari', kind: StatusKind.soon, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
+        gap(4),
+        NeuButton('Tambah bahan', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
+      ];
+    },
   ),
   'Stok — cari bahan': ScreenSpec(
-    'Cari bahan',
-    back: 'Stok',
-    blocks: [
-      (c) => fieldBlock('Pencarian', 'tom'),
-      (c) => chipsBlock([
-        (label: 'Di stok', route: 'Stok'),
-        (label: 'Resep', route: 'Rekomendasi'),
-      ]),
-      (c) => cardBlock('Tomat', '3 buah · Segera 2 hari', 'Detail bahan'),
-      (c) => cardBlock('Tomat merah', 'Alias → Tomat', 'Detail bahan'),
-      (c) => bannerBlock('Nama yang berbeda tetap dikenali sebagai satu bahan.'),
-      (c) => buttonBlock('Tambah baru', 'Tambah bahan'),
+    title: 'Cari bahan',
+    back: true,
+    body: (c) => [
+      SearchBox(value: 'tom', hint: 'Cari', onChanged: (v) => AppScope.of(c).setDraft('searchBahan', v)),
+      gap(12),
+      FilterChips(labels: const ['Di stok', 'Resep'], active: 'Di stok', onTap: (l) => Navigator.of(c).pushNamed(l == 'Resep' ? 'Rekomendasi' : 'Stok')),
+      gap(16),
+      ListRow(title: 'Tomat', meta: '3 buah · Segera 2 hari', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
+      ListRow(title: 'Tomat merah', meta: 'Alias → Tomat', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
+      gap(8),
+      const SoftBanner('Nama yang berbeda tetap dikenali sebagai satu bahan.'),
+      gap(14),
+      NeuButton('Tambah baru', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
     ],
   ),
   'Stok — habis': ScreenSpec(
-    'Bahan',
-    highlight: 'habis.',
-    back: 'Stok',
-    blocks: [
-      (c) => textBlock('2 bahan sudah habis', size: 12.5),
-      (c) => Column(children: _outOfStockCards(c)),
-      (c) => buttonBlock('Tambah bahan', 'Tambah bahan'),
-    ],
+    title: 'Bahan habis.',
+    back: true,
+    body: (c) {
+      final vm = AppScope.of(c);
+      return [
+        metaText(vm.outOfStockLabel),
+        gap(14),
+        ...vm.outOfStock.map(
+          (p) => PantryRow(
+            name: p.name,
+            meta: '0 ${p.unit}',
+            status: p.personal ? 'bahan pribadi' : 'tidak ada resep lain',
+            kind: StatusKind.danger,
+            onTap: () => Navigator.of(c).pushNamed('Tambah bahan'),
+          ),
+        ),
+        gap(12),
+        NeuButton('Tambah bahan', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
+      ];
+    },
   ),
   'Detail bahan': ScreenSpec(
-    'Tomat',
-    back: 'Stok',
-    blocks: [
-      (c) => tableBlock(['Yang kamu input', 'Perkiraan berat'], [['3 buah', '≈ 300 g']]),
-      (c) => bannerBlock('Berat hanya perkiraan. Cukup pakai satuan yang kamu lihat di dapur, seperti 1 iket atau 1 buah.'),
-      (c) => cardBlock('Tanggal', 'Beli 21 Des 2026 (kemarin) · Perkiraan habis 26 Des 2026', 'Ubah bahan'),
-      (c) => textBlock('Perkiraan · 2 hari lagi', size: 11.5, color: cMuted),
-      (c) => cardBlock('Dipakai 3 resep', 'Lihat rekomendasi', 'Rekomendasi'),
-      (c) => buttonBlock('Ubah', 'Ubah bahan', primary: false),
-      (c) => buttonBlock('Hapus', 'Hapus bahan', primary: false),
-    ],
+    title: 'Tomat',
+    back: true,
+    body: (c) {
+      return [
+        Center(
+          child: Container(
+            width: 96,
+            height: 96,
+            decoration: neuDecoration(color: cSoft, radius: radiusPill),
+          ),
+        ),
+        gap(24),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: neuDecoration(radius: radiusCard, strong: true),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              sectionTitle('Jumlah kamu'),
+              gap(10),
+              Row(
+                children: [
+                  const Expanded(child: Text('3 buah', style: AppTheme.stat)),
+                  Container(width: 1, height: 56, color: const Color(0x142B2620)),
+                  const Expanded(child: Text('≈ 300 g', style: AppTheme.stat)),
+                ],
+              ),
+              gap(4),
+              Row(
+                children: [
+                  Expanded(child: metaText('Yang kamu input')),
+                  Expanded(child: metaText('Perkiraan berat')),
+                ],
+              ),
+            ],
+          ),
+        ),
+        gap(16),
+        const SoftBanner('Berat hanya perkiraan. Cukup pakai satuan yang kamu lihat di dapur, seperti 1 iket atau 1 buah.'),
+        gap(16),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: neuDecoration(radius: radiusCard, strong: true),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              sectionTitle('Tanggal'),
+              gap(12),
+              metaText('Tanggal beli  21 Des 2026 (kemarin)'),
+              gap(8),
+              metaText('Perkiraan habis 26 Des 2026 · perkiraan'),
+              gap(8),
+              metaText('Tanggal pasti dari label  —', color: cMuted),
+            ],
+          ),
+        ),
+        gap(16),
+        const SoftBadge('Perkiraan · 2 hari lagi'),
+        gap(16),
+        ListRow(title: 'Dipakai 3 resep', meta: 'Lihat rekomendasi', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Rekomendasi')),
+        gap(12),
+        Row(
+          children: [
+            Expanded(child: NeuButton('Ubah', primary: false, height: 44, onTap: () => Navigator.of(c).pushNamed('Ubah bahan'))),
+            const SizedBox(width: 10),
+            Expanded(child: NeuButton('Hapus', primary: false, height: 44, dangerText: true, onTap: () => Navigator.of(c).pushNamed('Hapus bahan'))),
+          ],
+        ),
+      ];
+    },
   ),
   'Tambah bahan': ScreenSpec(
-    'Tambah bahan',
-    blocks: [
-      (c) => fieldBlock('Cari resep', ''),
-      (c) => textBlock('✓ Tomat   ✓ Telur   ✓ Bayam'),
-      (c) => fieldBlock('Jumlah', '3'),
-      (c) => segmentedBlock(['buah', 'gram?'], 'buah', 'Tambah bahan'),
-      (c) => textBlock('Opsional: 3 buah ≈ 300 g (perkiraan)', size: 11.5),
-      (c) => textBlock('Tanggal beli', size: 12, bold: true, color: cInk),
-      (c) => segmentedBlock(['Hari ini', 'Kemarin', 'Pilih tanggal'], 'Kemarin', 'Tambah bahan'),
-      (c) => bannerBlock('Pakai satuan yang kamu lihat di dapur. Berat hanya perkiraan untuk menghitung.'),
-      (c) => textBlock('Perkiraan habis 26 Des 2026 · perkiraan', size: 12),
-      (c) => buttonBlock('Simpan ke stok', 'Stok tersimpan', action: () {
-            final vm = AppScope.of(c);
-            vm.addPantryItem('Bahan baru', 1, 'buah');
-            Navigator.of(c).pushNamed('Stok tersimpan');
-          }),
-      (c) => linkBlock('Bahan tidak ditemukan?', 'Tambah bahan pribadi'),
-    ],
+    overlay: OverlayKind.sheet,
+    body: (c) {
+      final vm = AppScope.of(c);
+      final unit = _d(c, 'unit', 'buah');
+      final date = _d(c, 'purchaseDate', 'Kemarin');
+      return [
+        SheetScaffold(
+          title: 'Tambah bahan',
+          height: 740,
+          children: [
+            SearchBox(hint: 'Cari resep', onChanged: (v) => vm.setDraft('catalogQuery', v)),
+            gap(12),
+            metaText('✓ Tomat     ✓ Telur     ✓ Bayam'),
+            gap(16),
+            FormBox(label: 'Jumlah', value: _d(c, 'amount', '3'), error: vm.error('amount'), onChanged: (v) => vm.setDraft('amount', v)),
+            gap(8),
+            Segmented(options: const ['buah', 'gram?'], active: unit, onChanged: (v) => vm.setDraft('unit', v)),
+            gap(4),
+            metaText('Opsional: 3 buah ≈ 300 g (perkiraan)', size: 11.5),
+            gap(14),
+            metaText('Tanggal beli', color: cInk),
+            gap(6),
+            Segmented(options: const ['Hari ini', 'Kemarin', 'Pilih tanggal'], active: date, onChanged: (v) => vm.setDraft('purchaseDate', v)),
+            gap(12),
+            const SoftBanner('Pakai satuan yang kamu lihat di dapur. Berat hanya perkiraan untuk menghitung.'),
+            gap(10),
+            metaText('Perkiraan habis 26 Des 2026 · perkiraan', size: 12),
+            gap(16),
+            NeuButton('Simpan ke stok', onTap: () {
+              vm.setDraft('name', 'Tomat');
+              vm.setDraft('amount', _d(c, 'amount', '3'));
+              vm.setDraft('unit', unit);
+              vm.addPantryItem();
+              if (vm.error('name').isEmpty && vm.error('amount').isEmpty && vm.error('unit').isEmpty) {
+                Navigator.of(c).pushNamed('Stok tersimpan');
+              }
+            }),
+            NeuLink('Bahan tidak ditemukan?', onTap: () => Navigator.of(c).pushNamed('Tambah bahan pribadi')),
+          ],
+        ),
+      ];
+    },
   ),
   'Tambah bahan pribadi': ScreenSpec(
-    'Tambah bahan pribadi',
-    blocks: [
-      (c) => fieldBlock('Nama bahan', 'Saus sambal botolan'),
-      (c) => fieldBlock('Jumlah', '1 botol'),
-      (c) => bannerBlock('Belum ada resep yang pakai ini. Bahan ini tidak menaikkan skor rekomendasi.', danger: true),
-      (c) => buttonBlock('Simpan', 'Stok tersimpan'),
-      (c) => linkBlock('Kembali ke daftar bahan', 'Tambah bahan'),
-    ],
+    overlay: OverlayKind.sheet,
+    body: (c) {
+      final vm = AppScope.of(c);
+      return [
+        SheetScaffold(
+          title: 'Tambah bahan pribadi',
+          height: 620,
+          children: [
+            FormBox(label: 'Nama bahan', value: _d(c, 'name', 'Saus sambal botolan'), error: vm.error('name'), onChanged: (v) => vm.setDraft('name', v)),
+            gap(12),
+            FormBox(label: 'Jumlah', value: _d(c, 'amount', '1 botol'), error: vm.error('amount'), onChanged: (v) => vm.setDraft('amount', v)),
+            gap(12),
+            const SoftBanner('Bahan ini hanya terlihat oleh akun kamu.'),
+            gap(10),
+            const SoftBanner('Belum ada resep yang pakai ini. Bahan ini tidak menaikkan skor rekomendasi.', kind: SoftBannerKind.danger),
+            gap(16),
+            NeuButton('Simpan', onTap: () {
+              vm.setDraft('unit', 'botol');
+              vm.setDraft('personal', 'true');
+              vm.addPantryItem();
+              if (vm.error('name').isEmpty && vm.error('amount').isEmpty) Navigator.of(c).pushNamed('Stok tersimpan');
+            }),
+            NeuLink('Kembali ke daftar bahan', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
+          ],
+        ),
+      ];
+    },
   ),
   'Ubah bahan': ScreenSpec(
-    'Ubah Tomat',
-    blocks: [
-      (c) => fieldBlock('Jumlah', '3'),
-      (c) => segmentedBlock(['buah', 'gram?'], 'buah', 'Ubah bahan'),
-      (c) => fieldBlock('Tanggal beli', '21 Des 2026'),
-      (c) => fieldBlock('Tanggal pasti (opsional)', '—'),
-      (c) => bannerBlock('Perubahan tidak menghapus riwayat masak. Nilai asli tetap ditampilkan.'),
-      (c) => buttonBlock('Simpan perubahan', 'Stok tersimpan'),
-    ],
+    overlay: OverlayKind.sheet,
+    body: (c) {
+      final vm = AppScope.of(c);
+      final unit = _d(c, 'unit', 'buah');
+      return [
+        SheetScaffold(
+          title: 'Ubah Tomat',
+          height: 620,
+          children: [
+            FormBox(label: 'Jumlah', value: _d(c, 'amount', '3'), error: vm.error('amount'), onChanged: (v) => vm.setDraft('amount', v)),
+            gap(8),
+            Segmented(options: const ['buah', 'gram?'], active: unit, onChanged: (v) => vm.setDraft('unit', v)),
+            gap(12),
+            FormBox(label: 'Tanggal beli', value: _d(c, 'purchaseDate', '21 Des 2026'), onChanged: (v) => vm.setDraft('purchaseDate', v)),
+            gap(12),
+            FormBox(label: 'Tanggal pasti (opsional)', value: _d(c, 'exactExpiry', '—'), onChanged: (v) => vm.setDraft('exactExpiry', v)),
+            gap(12),
+            const SoftBanner('Perubahan tidak menghapus riwayat masak. Nilai asli tetap ditampilkan.'),
+            gap(16),
+            NeuButton('Simpan perubahan', onTap: () {
+              vm.updatePantryItem('Tomat');
+              if (vm.error('amount').isEmpty) Navigator.of(c).pushNamed('Stok tersimpan');
+            }),
+          ],
+        ),
+      ];
+    },
   ),
   'Hapus bahan': ScreenSpec(
-    'Hapus Tomat dari stok?',
-    lead: 'Bahan ini dipakai 3 resep. Rencana yang sudah dibuat tidak berubah.',
-    blocks: [
-      (c) => buttonBlock('Batal', 'Detail bahan', primary: false),
-      (c) => buttonBlock('Hapus', 'Stok', primary: false, action: () {
-            AppScope.of(c).deletePantryItem('Tomat');
-            Navigator.of(c).pushNamed('Stok');
-          }),
+    overlay: OverlayKind.dialog,
+    body: (c) => [
+      ConfirmDialog(
+        title: 'Hapus Tomat dari stok?',
+        body: 'Bahan ini dipakai 3 resep. Rencana yang sudah dibuat tidak berubah.',
+        secondary: 'Batal',
+        primary: 'Hapus',
+        dangerPrimary: true,
+        onPrimary: () {
+          AppScope.of(c).deletePantryItem('Tomat');
+          Navigator.of(c).pushNamed('Stok');
+        },
+      ),
     ],
   ),
   'Stok tersimpan': ScreenSpec(
-    'Stok tersimpan',
-    blocks: [(c) => bannerBlock('Stok tersimpan · Tomat 3 buah')],
+    overlay: OverlayKind.toast,
+    body: (c) => [ToastPill(message: AppScope.of(c).toast.isEmpty ? 'Stok tersimpan · Tomat 3 buah' : AppScope.of(c).toast)],
   ),
 };
