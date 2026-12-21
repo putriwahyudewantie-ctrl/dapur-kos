@@ -12,10 +12,12 @@ from app.main import app
 
 class CapturingEmailSender:
     def __init__(self) -> None:
-        self.sent: list[dict[str, str]] = []
+        self.sent: list[dict[str, str | None]] = []
 
-    async def send(self, to: str, subject: str, text: str) -> None:
-        self.sent.append({"to": to, "subject": subject, "text": text})
+    async def send(
+        self, to: str, subject: str, text: str, html: str | None = None
+    ) -> None:
+        self.sent.append({"to": to, "subject": subject, "text": text, "html": html})
 
 
 @pytest_asyncio.fixture

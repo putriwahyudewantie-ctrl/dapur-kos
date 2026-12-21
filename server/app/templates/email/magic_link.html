@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% from "components.html" import button, fallback_link %}
+{% block title %}Masuk ke Dapur Kos{% endblock %}
+{% block content %}
+<p style="margin:0 0 12px;">Hai {{ user_name or "Sobat Dapur Kos" }},</p>
+<p style="margin:0 0 12px;">Klik tombol di bawah untuk masuk ke Dapur Kos. Tidak perlu mengingat password.</p>
+{{ button(action_url, "Masuk ke Dapur Kos") }}
+<p style="margin:0;font-size:13px;color:#6B5D4F;">Tautan ini berlaku {{ expires_minutes }} menit dan hanya bisa dipakai sekali.</p>
+{{ fallback_link(action_url) }}
+{% endblock %}

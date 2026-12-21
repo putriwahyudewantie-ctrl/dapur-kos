@@ -1,0 +1,16 @@
+{% macro button(url, label) -%}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;">
+  <tr>
+    <td style="border-radius:999px;background:#F2C96B;">
+      <a href="{{ url }}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:700;color:#2B2118;text-decoration:none;">{{ label }}</a>
+    </td>
+  </tr>
+</table>
+{%- endmacro %}
+
+{% macro fallback_link(url) -%}
+<p style="margin:16px 0 0;font-size:13px;line-height:1.5;color:#6B5D4F;">
+  Kalau tombol tidak bisa dibuka, salin tautan ini ke browser:<br />
+  <a href="{{ url }}" style="color:#A8442F;word-break:break-all;">{{ url }}</a>
+</p>
+{%- endmacro %}

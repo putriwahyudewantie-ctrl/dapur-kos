@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}Dapur Kos{% endblock %}</title>
+  </head>
+  <body style="margin:0;padding:0;background:#FAF1E8;color:#2B2118;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF1E8;">
+      <tr>
+        <td align="center" style="padding:32px 16px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:24px;">
+            <tr>
+              <td style="padding:32px 32px 0;font-size:20px;font-weight:700;letter-spacing:-0.2px;">Dapur Kos</td>
+            </tr>
+            <tr>
+              <td style="padding:16px 32px 32px;font-size:15px;line-height:1.6;">
+                {% block content %}{% endblock %}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:20px 32px 32px;border-top:1px solid #F0E6DA;font-size:12px;line-height:1.5;color:#8A7A6A;">
+                Email ini dikirim otomatis oleh Dapur Kos. Kalau kamu tidak memintanya, abaikan saja email ini.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

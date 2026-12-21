@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
-from app.core.email import EmailSender
+from app.core.email import EmailSender, render_email
 from app.core.exceptions import (
     AppError,
     EmailAlreadyRegisteredError,
@@ -176,7 +176,7 @@ async def register(
     )
     await session.commit()
     await session.refresh(user)
-    await send_verification_email(sender, email, verification_token)
+    await send_verification_email(sender, email, verification_token, user.name)
     return user, token, session_row
 
 
@@ -295,14 +295,23 @@ async def consume_verification(
     return row
 
 
-async def send_verification_email(sender: EmailSender, email: str, token: str) -> None:
+async def send_verification_email(
+    sender: EmailSender, email: str, token: str, user_name: str | None = None
+) -> None:
     settings = get_settings()
     link = f"{settings.mobile_deep_link_base}/verify-email?token={token}"
+    html = render_email(
+        "verify_email.html",
+        user_name=user_name,
+        action_url=link,
+        expires_minutes=settings.email_verification_expire_minutes,
+    )
     try:
         await sender.send(
             email,
             "Verifikasi email Dapur Kos",
             f"Buka tautan ini untuk memverifikasi email: {link}",
+            html,
         )
     except Exception:
         logger.exception("Gagal mengirim email verifikasi")
@@ -321,7 +330,7 @@ async def request_email_verification(
         settings.email_verification_expire_minutes,
     )
     await session.commit()
-    await send_verification_email(sender, user.email, token)
+    await send_verification_email(sender, user.email, token, user.name)
 
 
 async def verify_email(session: AsyncSession, token: str) -> User:
@@ -347,10 +356,17 @@ async def request_magic_link(
     )
     await session.commit()
     link = f"{settings.mobile_deep_link_base}/magic-link?token={token}"
+    html = render_email(
+        "magic_link.html",
+        user_name=name,
+        action_url=link,
+        expires_minutes=settings.magic_link_expire_minutes,
+    )
     await sender.send(
         email,
         "Masuk ke Dapur Kos",
         f"Buka tautan ini untuk masuk: {link}",
+        html,
     )
 
 
@@ -398,10 +414,16 @@ async def request_otp(
         )
     )
     await session.commit()
+    html = render_email(
+        "otp.html",
+        otp_code=code,
+        expires_minutes=settings.otp_expire_minutes,
+    )
     await sender.send(
         email,
         "Kode OTP Dapur Kos",
         f"Kode verifikasi kamu: {code}. Berlaku {settings.otp_expire_minutes} menit.",
+        html,
     )
 
 
@@ -469,10 +491,17 @@ async def request_password_reset(
     )
     await session.commit()
     link = f"{settings.mobile_deep_link_base}/reset-password?token={token}"
+    html = render_email(
+        "password_reset.html",
+        user_name=user.name,
+        action_url=link,
+        expires_minutes=settings.password_reset_expire_minutes,
+    )
     await sender.send(
         email,
         "Reset password Dapur Kos",
         f"Buka tautan ini untuk mengatur ulang password: {link}",
+        html,
     )
 
 

@@ -146,6 +146,8 @@ async def test_email_verification(client, sender):
     response = await register(client)
     token = response.json()["token"]
     verification_token = extract_token(sender.sent[-1]["text"])
+    assert sender.sent[-1]["html"] is not None
+    assert verification_token in sender.sent[-1]["html"]
 
     verified = await client.post(
         "/auth/email-verification/verify", json={"token": verification_token}
