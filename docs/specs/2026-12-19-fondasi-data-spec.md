@@ -61,15 +61,21 @@ Aplikasi mobile yang menjadikan **stok pribadi per akun** sebagai pusat. Rekomen
 - **Pendekatan build: schema-first.** Seluruh tabel, relasi, dan migrasi diselesaikan lebih dulu, lalu satu jalur API tipis ditambahkan di akhir untuk membuktikan scoring dan simulasi planner berjalan. Ini mengikuti arah "dibangun bertahap dari bawah, mulai dari fondasi data & relasi".
 - **Stack terkunci:** FastAPI + SQLAlchemy 2.0 async + Alembic + PostgreSQL di server; autentikasi native Python; Flutter dengan Riverpod, Dio, go_router, dan flutter_secure_storage di mobile.
 - **Entitas inti:**
-  - `users`: identitas akun dan kredensial.
-  - `ingredients`: master bahan bersama dengan nama, satuan dasar, `shelf_life_days`, dan daftar alias.
-  - `ingredient_conversions`: pasangan satuan dan faktor konversi ke satuan dasar.
-  - `recipes`: judul, langkah, jumlah porsi, dan `sumber_referensi` yang nullable untuk menampung referensi yang nanti dicari tim.
+  - `users`: identitas akun dan kredensial (schema `auth`).
+  - `ingredients`: master bahan dengan nama, `owner_id` nullable, `base_unit`, dan `shelf_life_days`. `owner_id = NULL` berarti katalog bersama; terisi berarti bahan pribadi milik satu akun.
+  - `ingredient_aliases`: alias bahan, unik per pasangan bahan-alias.
+  - `ingredient_conversions`: pasangan satuan dan faktor konversi ke satuan dasar. Baris dengan `ingredient_id = NULL` berlaku global; baris dengan `ingredient_id` terisi khusus untuk bahan itu.
+  - `ingredient_images`: gambar bahan 1:N, berisi `url`, `source`, `provider`, `storage_key`, metadata opsional, `position`, `is_primary`, dan `uploaded_by`.
+  - `recipes`: judul, jumlah porsi, dan `sumber_referensi` nullable. Langkah tidak disimpan di tabel ini.
   - `recipe_ingredients`: relasi resep-bahan dengan jumlah dan satuan.
-  - `pantry_items`: stok per akun dengan bahan, jumlah, satuan, `purchased_at`, `created_at`, `exact_expiry` nullable, dan penanda bahan pribadi.
+  - `recipe_steps`: langkah memasak 1:N per resep, diurutkan dengan `position`.
+  - `recipe_categories` + `recipe_category_links`: kategori resep many-to-many (misalnya Sarapan dan Makan siang).
+  - `recipe_images`: gambar resep dengan kolom yang sama seperti `ingredient_images`.
+  - `pantry_items`: stok per akun dengan jumlah asli dan ternormalisasi, `purchased_at`, `created_at`, `exact_expiry` nullable, dan relasi ke bahan. Satuan hasil normalisasi dibaca dari `ingredients.base_unit`, tidak diduplikat. Jumlah 0 menandakan bahan habis.
   - `meal_plans`: akun, tanggal mulai, dan jumlah hari horizon.
   - `meal_plan_entries`: tanggal, resep, dan porsi dalam sebuah rencana.
-  - `cooked_log`: catatan menu yang benar-benar dimasak beserta porsi dan waktunya.
+  - `cooked_log`: catatan menu yang benar-benar dimasak beserta porsi, waktu, `undone_at`, dan `reversal_of_id` untuk pembatalan idempoten.
+  - `user_preferences`: pengingat kedaluwarsa 1:1 per akun (status aktif dan jam).
 - **Normalisasi satuan:** konversi ke satuan dasar terjadi saat data disimpan, memakai tabel konversi. Input asli tetap ditampilkan berdampingan dengan nilai ternormalisasi. Antarmuka wajib menampilkan hint bahwa data dinormalisasi agar pengguna tidak mengira nilainya diubah secara keliru.
 - **Perkiraan kedaluwarsa:** dihitung dari `COALESCE(purchased_at, created_at) + shelf_life_days`. Form stok menyediakan `tanggal_beli` dengan default hari ini serta opsi "kemarin" dan pemilih tanggal. `exact_expiry` bisa meng-overwrite perkiraan. Semua tampilan menyebutnya sebagai perkiraan. Faktor kedaluwarsa hanya menjadi bobot halus dalam peringkat resep, bukan filter keras, agar bahan yang masih layak tidak dibuang karena estimasi meleset.
 - **Bahan pribadi:** bahan di luar katalog boleh disimpan untuk akun yang menginputnya, ditandai, dan diberi label bahwa tidak ada resep yang memakainya. Bahan ini tidak pernah menyumbang skor rekomendasi. Alias tetap berlaku untuk bahan yang sudah ada di master.
@@ -80,14 +86,21 @@ Aplikasi mobile yang menjadikan **stok pribadi per akun** sebagai pusat. Rekomen
 - **Autentikasi:** token disimpan di flutter_secure_storage — keputusan yang diambil untuk konsisten dengan stack yang sudah dikunci.
 - **Kontrak API (seam):** endpoint untuk register/login; lupa dan reset kata sandi; CRUD pantry items termasuk filter `status=habis`; daftar dan rekomendasi resep; pratinjau rencana yang tidak menulis data; simpan, ubah, dan hapus rencana; pencatatan menu selesai + undo; `GET/PATCH /users/me`; pengaturan pengingat. Semua respons memakai bentuk data yang sama antara pratinjau dan rencana tersimpan.
 - **Migrasi:** skema dibuat lewat Alembic agar perubahan fondasi dapat dijalankan ulang dan dilacak. Seed katalog memakai skrip idempoten `python -m app.seed` yang dipanggil terpisah dari migrasi.
+- **Gambar:** satu bahan atau resep dapat memiliki banyak gambar lewat tabel 1:N `ingredient_images` dan `recipe_images`. `source` bernilai `seed`, `link`, atau `upload`. Gambar seed berasal dari katalog, `link` diisi pengguna sebagai URL, dan `upload` disiapkan untuk Cloudinary. Kolom `provider` dan `storage_key` (public_id Cloudinary) sudah ada sejak skema pertama sehingga mengaktifkan upload kemudian tidak memerlukan migrasi.
+- **Tahapan gambar:** Tahap 1 hanya schema, model, dan docs. Tahap 2 mendukung gambar via link/seed tanpa storage. Tahap 3 menambah upload Cloudinary (implementasi `StorageService`, endpoint, dan test tiruan) bila benar-benar dibutuhkan. Tidak ada kode upload maupun env var Cloudinary pada tahap 1 dan 2.
+- **Konversi dua lapis:** pencarian konversi mengutamakan baris per-bahan, lalu jatuh ke baris global. Satuan universal (gram↔kilogram, mililiter↔liter) cukup satu baris global; satuan yang bergantung pada bahan (butir, buah) memakai baris per-bahan.
+- **`horizon_days`:** tidak ada check di database. Pratinjau boleh menerima horizon di luar 3/5/7 untuk dinilai dan disarankan memperpendek; validasi Pydantic membatasi nilai yang disimpan ke 3/5/7. Aturan ini mengikuti `AGENTS.md`: validasi input ada di Pydantic, bukan di constraint database.
+- **Tahapan implementasi:** (1) schema, model, docs, dan verifikasi hijau; (2) endpoint domain, CRUD gambar via link, dan seed katalog; (3) upload Cloudinary saat ada kebutuhan nyata.
+- **Sumber kebenaran:** PRD dan spec ini mengikat. Jika `AGENTS.md` bertentangan, misalnya catatan tentang kalori per 100g, PRD yang menang: estimasi kalori dan ringkasan gizi berada di luar MVP sehingga tidak ada kolom kalori di skema.
 
 ## Testing Decisions
 
 - **Definisi test baik:** menguji perilaku eksternal — status dan isi respons HTTP, serta efek samping yang teramati lewat API — bukan helper internal, rumus privat, atau detail implementasi.
-- **Satu seam utama:** batas HTTP server FastAPI. Tidak ada seam existing karena kedua repo masih berupa scaffold. Semua perilaku fondasi diuji melalui endpoint: normalisasi dan hint lewat respons pantry, perkiraan kedaluwarsa lewat field respons, scoring lewat endpoint rekomendasi, validasi dan konsumsi kumulatif lewat pratinjau rencana, serta pengurangan stok lewat pencatatan menu selesai.
+- **Satu seam utama:** batas HTTP server FastAPI. Seam auth sudah terbukti lewat test yang ada; perilaku domain menyusul lewat endpoint yang sama: normalisasi dan hint lewat respons pantry, perkiraan kedaluwarsa lewat field respons, scoring lewat endpoint rekomendasi, validasi dan konsumsi kumulatif lewat pratinjau rencana, serta pengurangan stok lewat pencatatan menu selesai.
 - **Infrastruktur baru:** klien HTTP asynchronous terhadap aplikasi dengan skema database terpisah untuk tes, fixture katalog bahan dan resep yang di-seed, serta pengujian bahwa migrasi dapat dijalankan dari kosong.
 - **Mobile menyusul:** seam boundary repository/Dio dipakai setelah seam server stabil; pengujian widget memakai repository tiruan, bukan server sungguhan. Ini sengaja ditunda agar jumlah seam tetap satu pada tahap ini.
-- **Prior art:** belum ada pola pengujian di repo; Flutter hanya memiliki test scaffold dan server belum memiliki test sama sekali.
+- **Batas seam tahap 1:** tahap schema hanya diverifikasi lewat `pytest`, `alembic check`, dan migrasi dari database kosong. Tidak ada test jaringan karena upload Cloudinary ditunda; saat diaktifkan pada tahap 3, test memakai `StorageService` tiruan.
+- **Prior art:** pola pengujian sudah ada di server untuk auth (test HTTP end-to-end dengan klien asynchronous dan fixture sesi); Flutter baru memiliki test scaffold.
 
 ## Out of Scope
 
@@ -95,7 +108,8 @@ Aplikasi mobile yang menjadikan **stok pribadi per akun** sebagai pusat. Rekomen
 - Fitur visi atau CNN: memindai foto kulkas atau struk belanja.
 - Peringkat berbasis embedding/ML dan pembelajaran dari riwayat pengguna.
 - Resep yang dibuat dan dipublikasikan pengguna pada MVP.
-- Estimasi kalori dan ringkasan gizi harian/mingguan.
+- Estimasi kalori, ringkasan gizi harian/mingguan, dan penyimpanan kalori per 100g.
+- Upload gambar ke penyedia eksternal pada MVP — ditunda ke tahap 3, kolomnya sudah disiapkan di skema.
 - Sinkronisasi offline dan dukungan multi-perangkat konkret.
 - Pembangunan aplikasi iOS (repo mobile saat ini baru memiliki scaffold Android).
 
@@ -104,4 +118,5 @@ Aplikasi mobile yang menjadikan **stok pribadi per akun** sebagai pusat. Rekomen
 - Spec ini disimpan sebagai file lokal di workspace. Tidak memakai papan tugas eksternal, tidak perlu dipublish atau diberi label.
 - Root workspace adalah git repo dengan remote `origin`; status dan branch mengikuti repo utama. Belum ada file ADR atau glosarium proyek yang ditemukan.
 - Keputusan yang diambil oleh asisten, bukan kesepakatan eksplisit pengguna: opsi bahan pribadi (B), penyimpanan token di flutter_secure_storage, dan pemilihan satu seam HTTP. Pengguna bisa mengganti salah satu tanpa mengubah arah keseluruhan.
+- Keputusan gambar, konversi dua lapis, `horizon_days`, dan penundaan upload disepakati pengguna pada 2026-12-21. Skema diwujudkan sebagai model SQLAlchemy di `server/app/models/` dan dikelola lewat migrasi Alembic di `server/migrations/versions/`.
 - Kata "perkiraan" pada kedaluwarsa dan "dinormalisasi" pada satuan adalah bagian dari pengalaman pengguna, bukan sekadar detail teknis, dan harus muncul di antarmuka.

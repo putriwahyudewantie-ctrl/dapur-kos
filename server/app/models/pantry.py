@@ -1,0 +1,32 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import DateTime, ForeignKey, Numeric, String, UniqueConstraint, Uuid
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base
+from app.core.ids import uuid7
+from app.models.base import TimestampMixin
+from app.models.ingredient import Ingredient
+from app.models.user import User
+
+
+class PantryItem(Base, TimestampMixin):
+    __tablename__ = "pantry_items"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "ingredient_id", name="uq_pantry_items_user_ingredient"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey(User.id, ondelete="CASCADE"))
+    ingredient_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(Ingredient.id, ondelete="CASCADE")
+    )
+    quantity_original: Mapped[Decimal] = mapped_column(Numeric(10, 3))
+    unit_original: Mapped[str] = mapped_column(String(16))
+    quantity_base: Mapped[Decimal] = mapped_column(Numeric(10, 3))
+    purchased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    exact_expiry: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

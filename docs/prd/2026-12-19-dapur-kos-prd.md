@@ -125,13 +125,19 @@
     - Migrasi berhasil dijalankan dari database kosong.
     - Seed katalog menghasilkan data yang sama di semua lingkungan.
 
+25. **Sebagai pengguna, saya ingin melihat foto bahan dan resep, agar lebih mudah mengenali stok dan masakan.**
+    - Bahan dan resep menampilkan satu foto utama dengan fallback blok warna dan ikon bila foto tidak ada.
+    - Beberapa foto per item bisa diurutkan dan ditandai sebagai foto utama.
+    - Sumber foto berasal dari katalog, tautan yang dimasukkan pengguna, atau unggahan yang menyusul.
+
 ### Non-Goals
 
 - Fitur sosial: upload, berbagi, dan komentar resep antar pengguna.
 - Pemindaian foto kulkas atau struk belanja dengan visi komputer/CNN.
 - Peringkat berbasis embedding atau machine learning pada MVP.
 - Resep yang dibuat dan dipublikasikan oleh pengguna pada MVP.
-- Estimasi kalori dan ringkasan gizi harian/mingguan.
+- Estimasi kalori, ringkasan gizi harian/mingguan, dan penyimpanan kalori per 100g.
+- Unggah gambar ke penyedia eksternal pada MVP — ditunda ke tahap 3; kolom `provider` dan `storage_key` sudah disiapkan di skema.
 - Sinkronisasi offline dan dukungan iOS pada MVP.
 
 ## 3. AI System Requirements
@@ -151,12 +157,15 @@ Pada MVP tidak ada sistem AI/ML — peringkat resep dihitung secara deterministi
 
 Aplikasi Flutter mengirim permintaan ke server FastAPI; server menyimpan dan membaca data melalui SQLAlchemy asynchronous ke PostgreSQL; perubahan skema dikelola dengan Alembic. Alur data utama: input stok dinormalisasi lalu disimpan; katalog resep dipakai untuk mencocokkan bahan; permintaan rekomendasi menghasilkan urutan resep; pratinjau planner mensimulasikan konsumsi tanpa menulis data; pencatatan "sudah dimasak" memotong stok secara transaksional.
 
+Pendekatan schema-first berarti tahap 1 hanya membangun fondasi data dan relasi: seluruh tabel domain, termasuk tabel gambar, sudah lengkap agar fase berikutnya tidak memerlukan migrasi tambahan. PRD ini dan `docs/specs/2026-12-19-fondasi-data-spec.md` menjadi sumber kebenaran bila ada catatan lain yang bertentangan, termasuk penyimpanan kalori yang memang dikecualikan dari MVP.
+
 ### Integration Points
 
 - **API:** register dan login; tambah/ubah/hapus dan lihat stok; lihat resep dan minta rekomendasi; pratinjau rencana; simpan dan ubah rencana; catat menu selesai.
-- **Database:** tabel pengguna, master bahan, konversi satuan, resep, relasi resep-bahan, stok per akun, rencana, isi rencana, dan catatan menu selesai.
+- **Database:** tabel pengguna, master bahan dan alias, konversi satuan, gambar bahan dan resep, resep, relasi resep-bahan, langkah dan kategori resep, stok per akun, rencana, isi rencana, catatan menu selesai, dan preferensi pengingat. Skema diwujudkan sebagai model SQLAlchemy di `server/app/models/` dan dikelola lewat migrasi Alembic di `server/migrations/versions/`.
+- **Gambar:** relasi 1:N `ingredient_images` dan `recipe_images` dengan `source` = `seed` | `link` | `upload`. Tahap 2 hanya memakai seed dan tautan; upload Cloudinary menyusul di tahap 3 tanpa perubahan skema.
 - **Autentikasi:** native di Python; token disimpan di `flutter_secure_storage` pada perangkat.
-- **Konfigurasi awal:** seed katalog bahan, konversi satuan, dan resep kurasi melalui Alembic.
+- **Konfigurasi awal:** seed katalog bahan, konversi satuan, dan resep kurasi memakai skrip idempoten yang dipanggil terpisah dari Alembic, menyusul pada tahap 2.
 
 ### Security & Privacy
 
@@ -170,7 +179,9 @@ Aplikasi Flutter mengirim permintaan ke server FastAPI; server menyimpan dan mem
 
 ### Phased Rollout
 
-- **MVP:** fondasi data dan relasi lengkap, migrasi, seed katalog, serta satu jalur API tipis untuk rekomendasi dan simulasi planner. Sesuai keputusan pendekatan schema-first.
+- **Tahap 1 — fondasi data:** seluruh tabel domain dan tabel gambar dibuat lewat Alembic, model SQLAlchemy didaftarkan, spec dan PRD diselaraskan, serta `pytest` dan `alembic check` hijau. Belum ada kode upload dan belum ada endpoint domain.
+- **Tahap 2 — API tipis dan seed:** endpoint stok, rekomendasi, planner, catatan masak, dan preferensi; gambar diisi via seed/tautan; seed katalog dipanggil terpisah dari migrasi; perilaku diuji lewat seam HTTP.
+- **Tahap 3 — upload gambar:** implementasi `StorageService` dengan Cloudinary, endpoint upload, validasi tipe dan ukuran, serta test tiruan — hanya saat ada kebutuhan nyata. Schema tidak berubah.
 - **v1.1:** aplikasi Flutter penuh — kelola stok, rekomendasi, dan planner dengan antarmuka yang menampilkan hint normalisasi dan perkiraan kedaluwarsa.
 - **v2.0:** fitur sosial, pemindaian gambar, dan peringkat berbasis embedding/ML.
 

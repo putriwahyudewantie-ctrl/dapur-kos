@@ -1,0 +1,59 @@
+import datetime
+import uuid
+
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, UniqueConstraint, Uuid
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base
+from app.core.ids import uuid7
+from app.models.base import TimestampMixin
+from app.models.recipe import Recipe
+from app.models.user import User
+
+
+class MealPlan(Base, TimestampMixin):
+    __tablename__ = "meal_plans"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey(User.id, ondelete="CASCADE"))
+    start_date: Mapped[datetime.date] = mapped_column(Date)
+    horizon_days: Mapped[int] = mapped_column(Integer)
+
+
+class MealPlanEntry(Base, TimestampMixin):
+    __tablename__ = "meal_plan_entries"
+    __table_args__ = (
+        UniqueConstraint(
+            "meal_plan_id",
+            "entry_date",
+            "recipe_id",
+            name="uq_meal_plan_entries_plan_date_recipe",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
+    meal_plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(MealPlan.id, ondelete="CASCADE")
+    )
+    entry_date: Mapped[datetime.date] = mapped_column(Date)
+    recipe_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(Recipe.id, ondelete="CASCADE")
+    )
+    servings: Mapped[int] = mapped_column(Integer)
+
+
+class CookedLog(Base, TimestampMixin):
+    __tablename__ = "cooked_log"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey(User.id, ondelete="CASCADE"))
+    meal_plan_entry_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(MealPlanEntry.id, ondelete="SET NULL"), unique=True
+    )
+    recipe_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(Recipe.id, ondelete="SET NULL")
+    )
+    servings: Mapped[int] = mapped_column(Integer)
+    cooked_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True))
+    undone_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
+    reversal_of_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("cooked_log.id", ondelete="SET NULL")
+    )
