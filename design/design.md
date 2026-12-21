@@ -11,7 +11,7 @@ Dapur Kos adalah aplikasi masak yang berangkat dari stok bahan milik pengguna. A
 
 ### Essentials
 
-- Frame mobile **390×844**, inset samping **24px**, konten selebar **342px**, dengan safe area status bar 44px dan home indicator 34px.
+- Frame mobile **390×844**, inset samping **24px**, konten selebar **342px**. Status bar (jam/sinyal/baterai) dan home indicator (garis bawah) **tidak digambar** — disediakan perangkat saat di-run; menggambarnya akan dobel.
 - Kanvas krem `#FAF1E8`. Permukaan kartu sedikit lebih terang `#FBF6EC`. Tidak ada gradient mesh; kedalaman dibangun dengan **neumorphism**: elemen timbul dari permukaan yang hampir sama warnanya memakai bayangan ganda — sorotan terang di kiri-atas dan bayangan hangat di kanan-bawah. Ini diambil langsung dari `app.jpeg` pada tile kategori, tombol hati, search field, dan tab bar.
 - Kuning madu `#F2C96B` adalah satu-satunya warna aksi. Maksimal satu elemen kuning solid per layar (tombol utama, chip aktif, atau tab aktif).
 - Terracotta `#A8442F` khusus peringatan: bahan kedaluwarsa, hari "butuh restock", rencana ditolak. Tidak untuk dekorasi.
@@ -102,7 +102,7 @@ Catatan: jangan memakai sans geometris tebal sebagai judul utama; judul tetap se
 
 ### Struktur layar
 
-- Header layar: judul serif + aksi kanan (ikon bulat), tinggi minimal 56px setelah status bar.
+- Header layar: judul serif + aksi kanan (ikon bulat), tinggi 76px diukur dari tepi atas frame.
 - Konten: satu kolom penuh, boleh ada baris chip yang di-scroll horizontal.
 - Tab bar mengambang: inset 16px dari kiri/kanan dan 12px dari bawah, tinggi 68px, radius 32px.
 - Sheet: menempel bawah, radius atas 28px, tinggi maksimal 86% layar, handle 36×4px di tengah atas.
@@ -141,9 +141,9 @@ Desain ini memakai **neumorphism**. Kedalaman bukan berasal dari perbedaan warna
 - **Tombol utama** — pil, tinggi 48, padding 0 20, fill `accent`, teks `on-accent` weight 600. State: hover `accent-strong`, pressed `scale(0.98)`, disabled opacity 40%.
 - **Tombol sekunder** — pil, tinggi 44, fill `surface`, bayangan ganda kontrol timbul, teks `ink`. Dipakai untuk "Nanti" / aksi pendamping.
 - **Tombol ikon bulat** — 44px, fill `surface`, ikon outline 20px. Contoh: back, tutup, filter. Tidak ada tombol bulat kuning; satu-satunya lingkaran aksen adalah tab aktif.
-- **Search field** — tinggi 48, pil, fill `surface-muted`, bayangan inset (ditekan ke permukaan), ikon kiri 20px, placeholder `muted` 14px, ikon filter di kanan.
+- **Search field** — tinggi 48, pil, fill `surface-muted`, bayangan inset (ditekan ke permukaan), ikon kiri 20px, placeholder `muted` 14px, ikon filter di kanan yang bisa diklik (buka filter/clear pencarian).
 - **Chip kategori** — tinggi 64 (tile berikon) atau 36 (chip filter teks), radius 16 atau pil. Default: fill `surface`, bayangan ganda kontrol timbul, ikon `ink`. Active: fill `accent`, teks/ikon `on-accent`, bayangan tetap tipis.
-- **Kartu media unggulan** — lebar penuh, padding 8, radius 24, fill `surface`. Foto 3:2 radius 20. Di bawah foto: judul serif 18px tanpa baris meta waktu; tombol simpan 44px di kanan. Lingkaran kuning dekoratif dan dot indicator dihapus.
+- **Kartu media unggulan** — lebar penuh, padding 8, radius 24, fill `surface`. Foto 3:2 radius 20 (sementara; tiap resep punya foto sendiri). Di bawah foto: judul serif 18px tanpa baris meta waktu; tombol bookmark di kanan harus bisa diklik dan mengubah status disimpan. Lingkaran kuning dekoratif dan dot indicator dihapus.
 - **Kartu baris daftar** — tinggi 84, radius 20, fill `surface`, padding 12. Thumbnail 64×64 radius 14, judul row-title, meta 11.5 dengan ikon 14px, tombol hati 40px di kanan.
 - **Baris stok** — seperti kartu baris, tetapi kanan bawah memuat jumlah + satuan dan chip kedaluwarsa. Chip: `Segera · 2 hari` (warn), `Perkiraan 5 hari` (sage), `Kedaluwarsa` (danger).
 - **Tab bar** — mengambang, tinggi 68, radius 32, fill `surface`, bayangan ganda. Empat item; item aktif: lingkaran 40px `accent` + label 11px; item pasif: ikon outline + label `muted`.
@@ -175,7 +175,7 @@ Desain ini memakai **neumorphism**. Kedalaman bukan berasal dari perbedaan warna
 - Tekan kartu/tombol: `scale(0.98)` 120ms.
 - Sheet naik/turun: 320ms, easing yang sama; scrim fade 200ms.
 - Pindah tab: 200ms cross-fade konten, tab aktif bergerak dengan 260ms.
-- Dot indicator kartu unggulan: 180ms.
+- Toggle bookmark/hati: 180ms.
 - Hormati reduced motion: hilangkan slide, sisakan fade.
 
 ## Writing
@@ -231,3 +231,4 @@ Contoh microcopy:
 - 2026-12-20: revisi alur — overlay memakai latar terang, tombol back tanpa lingkaran, bulatan kuning/FAB plus dihapus, baris meta waktu masak dan fitur kalori dihapus, teks "katalog" diganti "resep", panah Profil menghadap kanan, font dirapikan.
 - 2026-12-21: komponen baru — dialog konfirmasi dua tombol untuk hapus rencana/undo catatan, baris aksi "Batalkan" pada riwayat, field profil, segmented aktif/nonaktif, dan toast teks. Semua memakai latar terang dan satu aksi kuning per layar.
 - 2026-12-21: microcopy satuan diselaraskan dengan kode mobile — satuan dapur dipakai apa adanya, berat gram hanya perkiraan opsional yang ditampilkan di samping nilai asli.
+- 2026-12-22: status bar & home indicator dihapus (disiagakan perangkat); field akun jadi placeholder; chip filter lurus satu baris; ikon filter/search, bookmark, dan hati wajib interaktif; tiap resep punya foto sementara + langkah masak.

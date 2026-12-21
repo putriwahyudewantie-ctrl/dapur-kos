@@ -69,9 +69,20 @@ class ListRow extends StatelessWidget {
   final String meta;
   final IconData? icon;
   final Color? iconColor;
+  final bool iconFilled;
+  final VoidCallback? onIconTap;
   final VoidCallback? onTap;
 
-  const ListRow({super.key, required this.title, required this.meta, this.icon, this.iconColor, this.onTap});
+  const ListRow({
+    super.key,
+    required this.title,
+    required this.meta,
+    this.icon,
+    this.iconColor,
+    this.iconFilled = false,
+    this.onIconTap,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -104,7 +115,18 @@ class ListRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (icon != null) Icon(icon, size: 20, color: iconColor ?? cInk),
+                if (icon != null)
+                  GestureDetector(
+                    onTap: onIconTap,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(
+                        icon,
+                        size: 20,
+                        color: iconFilled ? cAccentStrong : (iconColor ?? cInk),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

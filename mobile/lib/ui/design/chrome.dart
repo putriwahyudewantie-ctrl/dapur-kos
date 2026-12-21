@@ -3,30 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import 'scope.dart';
 
-/// Status bar FigCraft: 44px, jam 15:16 di x24, ikon di kanan.
-class StatusBar extends StatelessWidget {
-  const StatusBar({super.key});
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-        height: 44,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: inset),
-          child: Row(
-            children: [
-              Text('15:16', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: cInk)),
-              Spacer(),
-              Icon(Icons.circle, size: 9, color: cInk),
-              SizedBox(width: 7),
-              Icon(Icons.wifi, size: 13, color: cInk),
-              SizedBox(width: 6),
-              Icon(Icons.battery_full, size: 18, color: cInk),
-            ],
-          ),
-        ),
-      );
-}
-
 /// Header 76px: judul Georgia 18 terpusat, back panah polos, opsional FAB chef.
 class AppHeader extends StatelessWidget {
   final String? title;
@@ -148,21 +124,4 @@ class FloatingTabBar extends StatelessWidget {
       ),
     );
   }
-}
-
-class HomeIndicator extends StatelessWidget {
-  const HomeIndicator({super.key});
-
-  @override
-  Widget build(BuildContext context) => const Positioned(
-        left: 135,
-        right: 135,
-        bottom: 14,
-        child: SizedBox(
-          height: 4,
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: cInk, borderRadius: BorderRadius.all(Radius.circular(radiusPill))),
-          ),
-        ),
-      );
 }

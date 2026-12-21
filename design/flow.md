@@ -39,14 +39,13 @@ Frame mobile: **390×844**. Pembagian vertikal yang dipakai konsisten di semua l
 
 | Region | y | Tinggi | Keterangan |
 |---|---|---|---|
-| Status bar | 0–44 | 44 | Jam `15:16`, ikon sinyal/baterai. Boleh digambar sebagai dekorasi teks + ikon. |
-| Header | 44–120 | 76 | Tombol back / judul kecil / aksi kanan |
-| Konten | 120–740 | 620 | Tempat judul besar, search, kartu, daftar |
-| Area tab | 740–830 | 90 | Ruang kosong sebelum tab bar; tombol utama mepet di y≈680–736 |
+| Header | 0–76 | 76 | Tombol back / judul kecil / aksi kanan |
+| Konten | 76–758 | 682 | Tempat judul besar, search, kartu, daftar |
 | Tab bar | 758–826 | 68 | Inset kiri/kanan 16, radius 32 |
-| Home indicator | 826–844 | 18 | Garis tipis 120×4 di tengah |
 
-Inset samping konten: **24px** → konten selebar 342px. Inset tab bar: **16px** → lebar 358px. Overlay menutupi seluruh frame (scrim + sheet/dialog).
+**Status bar (jam, sinyal, baterai) dan home indicator (garis bawah) tidak digambar di frame mana pun** — keduanya disediakan perangkat saat aplikasi di-run, jadi menggambarnya akan dobel. Layer tersebut sudah dihapus dari semua frame.
+
+Inset samping konten: **24px** → konten selebar 342px. Inset tab bar: **16px** → lebar 358px. Overlay menutupi seluruh frame (scrim + sheet/dialog). Baris chip lurus dalam satu baris, tidak menurun.
 
 Grid kanvas page `Prototype`: frame berjarak **120px** horizontal dan **160px** vertikal. Overlay dikumpulkan di kolom terpisah di kanan kanvas (x=3200), bertumpuk vertikal tiap 1004px, supaya tidak menutupi frame layar mana pun. Section dikelompokkan dengan Section layer per area.
 
@@ -78,14 +77,13 @@ Dipakai di semua layar supaya jumlah, satuan, dan tanggal konsisten. Tanggal acu
 | Bahan | Jumlah di stok | Satuan dasar | shelf_life | Status di mock |
 |---|---|---|---|---|
 | Tomat | 3 buah | gram (300 g) | 7 hari | Segera · 2 hari |
-| Bayam | 1 iket (≈100 g) | gram (perkiraan) | 3 hari | Segera · 3 hari |
+| Kangkung | 1 iket (≈100 g) | gram (perkiraan) | 3 hari | Segera · 3 hari |
 | Ayam | 2 potong (≈200 g) | gram (perkiraan) | 2 hari | Segera · 1 hari |
 | Telur | 6 butir | butir | 7 hari | Aman |
 | Terigu | 500 g | gram | 90 hari | Aman |
-| Bawang merah | 5 butir | butir | 14 hari | Aman |
+| Bawang putih | 5 siung | siung | 14 hari | Aman |
 | Wortel | 4 buah | buah | 14 hari | Aman |
 | Minyak | 250 ml | ml | 365 hari | Aman |
-| Garam | 200 g | gram | 365 hari | Aman |
 | Susu | 200 ml | ml | 7 hari | Aman |
 | Pisang | 4 buah | buah | 5 hari | Aman |
 | Mentega | 100 g | gram | 30 hari | Aman |
@@ -95,20 +93,24 @@ Dipakai di semua layar supaya jumlah, satuan, dan tanggal konsisten. Tanggal acu
 
 Bahan pribadi contoh: `Saus sambal botolan` — label "Belum ada resep yang pakai ini".
 
+Data contoh bersifat sementara; yang dipakai tetap fiturnya. Bahan inti: kangkung, cabe, bawang putih, tomat, telur, tahu, dll. Bahan dasar seperti garam tidak dipakai. Normalisasi nama berlaku untuk alias: `baput` → `Bawang putih`, `bamer` → `Bawang merah`, `cabai`/`cabe` → `Cabe`, `tomat merah`/`tomato` → `Tomat`, dan sejenisnya.
+
 ## 7. Data contoh — resep & rencana
 
 | Resep | Bahan | Stok | Porsi |
 |---|---|---|---|---|---|
-| Telur Dadar Sayur | Telur, bayam, wortel, bawang, garam | 5 dari 5 | 2 |
-| Tumis Tahu Tomat | Tahu, tomat, cabai, bawang, garam | 5 dari 5 | 2 |
-| Nasi Goreng Bawang | Nasi, telur, bawang, kecap, garam | 4 dari 5 | 2 |
+| Telur Dadar Sayur | Telur, kangkung, wortel, bawang putih, cabe | 5 dari 5 | 2 |
+| Tumis Tahu Tomat | Tahu, tomat, cabe, bawang putih, kangkung | 5 dari 5 | 2 |
+| Nasi Goreng Bawang | Nasi, telur, bawang putih, cabe, kecap | 4 dari 5 | 2 |
 | Pancake Pisang Madu | Terigu, pisang, telur, susu, mentega, madu | 4 dari 6 | 3 |
 
-Boost kedaluwarsa: `Telur Dadar Sayur` naik ke urutan pertama karena memakai bayam yang segera dipakai.
+Tiap resep punya foto sendiri (sementara) yang tampil di `Detail resep` bersama langkah memasak.
 
-Rencana contoh: `Rencana 5 hari`, 22–26 Des 2026, 3 dari 5 hari tersusun. Hari 1 `Telur Dadar Sayur` + `Tumis Tahu Tomat`; Hari 2 `Nasi Goreng Bawang`; Hari 3 kekurangan telur 1 butir dan bayam 50 g → butuh restock; Hari 4 `Tumis Tahu Tomat`; Hari 5 `Telur Dadar Sayur`.
+Boost kedaluwarsa: `Telur Dadar Sayur` naik ke urutan pertama karena memakai kangkung yang segera dipakai.
 
-Setelah masak: Telur 6→4 butir, Bayam 1→½ iket, Tahu 3→2 potong.
+Rencana contoh: `Rencana 5 hari`, 22–26 Des 2026, 3 dari 5 hari tersusun. Hari 1 `Telur Dadar Sayur` + `Tumis Tahu Tomat`; Hari 2 `Nasi Goreng Bawang`; Hari 3 kekurangan telur 1 butir dan kangkung ½ iket → butuh restock; Hari 4 `Tumis Tahu Tomat`; Hari 5 `Telur Dadar Sayur`.
+
+Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 
 ## 8. Spesifikasi per layar
 
@@ -923,6 +925,11 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 11. **Batalkan catatan masak** — tersedia per baris di `Riwayat masak`; stok dikembalikan sekali dan idempoten.
 12. **Stok habis** — dipisahkan dari `Stok kosong`; `Stok kosong` untuk akun baru, `Stok — habis` untuk bahan dengan jumlah 0.
 13. **Pengingat kedaluwarsa** — pengaturan aktif/nonaktif dan jam pengingat di `Profil`; notifikasi lokal diimplementasikan saat kode mobile dibuat.
+14. **Chrome perangkat** — status bar (jam/sinyal/baterai) dan home indicator (garis bawah) tidak digambar di frame mana pun; disediakan perangkat saat di-run. Layer terkait sudah dihapus dari FigCraft.
+15. **Field akun** — email dan kata sandi pada `Masuk`/`Daftar`/`Lupa kata sandi` hanya contoh: field dikosongkan dan contoh ditampilkan sebagai placeholder.
+16. **Bahan & resep sementara** — foto, resep, dan bahan adalah data contoh; fitur tetap dipakai. Bahan inti saja (kangkung, cabe, bawang putih, dll.), bahan dasar seperti garam tidak dipakai. Setiap resep punya foto sendiri dan langkah masak di `Detail resep`.
+17. **Normalisasi nama** — alias seperti `baput` dikenali sebagai `Bawang putih`; berlaku untuk semua bahan yang punya nama pendek/nama lain.
+18. **Simpan & favorit** — bookmark dan hati berfungsi dan punya daftar terpisah di layar `Resep tersimpan` (`Disimpan` / `Favorit`). Semua tombol wajib bisa diklik dengan tujuan jelas; chip filter lurus satu baris.
 
 ## 15. Changelog
 
@@ -935,3 +942,4 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 - 2026-12-20: revisi alur menyeluruh — kalori/gizi dihapus; overlay jadi layar terang dengan konfirmasi tetap; tombol back panah polos; bulatan kuning dan FAB plus dihapus; stepper dirapikan; meta waktu masak dihapus; "katalog" → "resep"; panah Profil kanan; tambah `Ubah resep` dan `Ubah rencana`; keluar dari menu masak melalui `Selesai masak & keluar`; semua klik di-wire dan teks tidak penting dibuang.
 - 2026-12-20: koreksi lanjutan — lingkaran ikon oranye/terracotta di banner, chip, dan dialog dihapus semua; judul header dipusatkan agar panah back tidak terkesan sebagai tombol "Masuk"/"Daftar"; jarak antar label, helper, dan field form diperlonggar.
 - 2026-12-21: sinkronisasi spesifikasi dengan implementasi mobile — link `Lupa kata sandi?` aktif di `Masuk`; FAB plus dan dot indicator dihapus dari daftar komponen; tab `Resep` menuju `Resep`; `Akun & keamanan` menuju `Ubah profil`; satuan dapur dipakai apa adanya dengan berat gram sebagai perkiraan; jumlah frame per batch disesuaikan menjadi 8/11/7/17/6 (total 49).
+- 2026-12-22: keputusan §14.14–18 — status bar & garis bawah dihapus dari semua frame FigCraft dan kode; field akun jadi placeholder; bahan inti tanpa garam; normalisasi alias nama; simpan/favorit berfungsi dengan daftar terpisah; tiap resep punya foto & langkah masak; semua tombol diberi aksi. Catatan tebal ditulis di page `Catatan`.

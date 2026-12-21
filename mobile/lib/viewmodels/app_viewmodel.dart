@@ -10,8 +10,6 @@ class AppViewModel extends ChangeNotifier {
   /// Draft form aktif — dipakai semua field yang bisa diedit.
   /// Nilai awal mengikuti data contoh FigCraft (field sudah terisi).
   final Map<String, String> _draft = {
-    'email': 'nadia@kos.id',
-    'password': '••••••••',
     'name': 'Nadia',
     'chip': 'Semua',
   };
@@ -29,6 +27,52 @@ class AppViewModel extends ChangeNotifier {
   String get activeDay => _repo.activeDay;
   int get portions => _repo.portions;
   String get outOfStockLabel => '${outOfStock.length} bahan sudah habis';
+
+  /// Nama pendek/alias dikenali sebagai nama baku di katalog.
+  static const Map<String, String> _aliases = {
+    'baput': 'Bawang putih',
+    'bawang putih': 'Bawang putih',
+    'bamer': 'Bawang merah',
+    'bawang merah': 'Bawang merah',
+    'cabe': 'Cabe',
+    'cabai': 'Cabe',
+    'tomat merah': 'Tomat',
+    'tomato': 'Tomat',
+    'tomat': 'Tomat',
+    'kangkung': 'Kangkung',
+    'bayam': 'Kangkung',
+    'telur': 'Telur',
+    'telur ayam': 'Telur',
+    'ayam': 'Ayam',
+    'tahu': 'Tahu',
+    'nasi': 'Nasi',
+    'terigu': 'Terigu',
+    'tepung terigu': 'Terigu',
+    'pisang': 'Pisang',
+    'madu': 'Madu',
+    'susu': 'Susu',
+  };
+
+  String normalizeName(String raw) {
+    final key = raw.trim().toLowerCase();
+    return _aliases[key] ?? raw.trim();
+  }
+
+  Set<String> get savedRecipes => Set.unmodifiable(_repo.savedRecipes);
+  Set<String> get favoriteRecipes => Set.unmodifiable(_repo.favoriteRecipes);
+
+  bool isSaved(String name) => _repo.savedRecipes.contains(name);
+  bool isFavorite(String name) => _repo.favoriteRecipes.contains(name);
+
+  void toggleSaved(String name) {
+    if (!_repo.savedRecipes.remove(name)) _repo.savedRecipes.add(name);
+    notifyListeners();
+  }
+
+  void toggleFavorite(String name) {
+    if (!_repo.favoriteRecipes.remove(name)) _repo.favoriteRecipes.add(name);
+    notifyListeners();
+  }
 
   List<PantryItem> get outOfStock => pantry.where((p) => p.isOutOfStock).toList();
 
@@ -102,7 +146,7 @@ class AppViewModel extends ChangeNotifier {
     if (!validate(['name', 'amount', 'unit'])) return;
     _repo.pantry.add(
       PantryItem(
-        name: draft('name'),
+        name: normalizeName(draft('name')),
         amount: double.tryParse(draft('amount')) ?? 1,
         unit: draft('unit'),
         status: 'Aman',
@@ -120,7 +164,7 @@ class AppViewModel extends ChangeNotifier {
     if (!validate(['name', 'amount', 'unit'])) return;
     final old = _repo.pantry[index];
     _repo.pantry[index] = PantryItem(
-      name: draft('name'),
+      name: normalizeName(draft('name')),
       amount: double.tryParse(draft('amount')) ?? old.amount,
       unit: draft('unit'),
       status: old.status,
@@ -145,10 +189,10 @@ class AppViewModel extends ChangeNotifier {
       final item = _repo.pantry[index];
       _repo.pantry[index] = item.copyWith(amount: (item.amount - 2).clamp(0, double.infinity));
     }
-    final bayam = _repo.pantry.indexWhere((p) => p.name == 'Bayam');
-    if (bayam != -1) {
-      final item = _repo.pantry[bayam];
-      _repo.pantry[bayam] = item.copyWith(amount: (item.amount - 0.5).clamp(0, double.infinity));
+    final kangkung = _repo.pantry.indexWhere((p) => p.name == 'Kangkung');
+    if (kangkung != -1) {
+      final item = _repo.pantry[kangkung];
+      _repo.pantry[kangkung] = item.copyWith(amount: (item.amount - 0.5).clamp(0, double.infinity));
     }
     _repo.cookedLogs.insert(
       0,
@@ -156,7 +200,7 @@ class AppViewModel extends ChangeNotifier {
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         recipeName: 'Telur Dadar Sayur',
         date: '22 Des 2026',
-        detail: 'Telur 2 butir, Bayam ½ iket',
+        detail: 'Telur 2 butir, Kangkung ½ iket',
       ),
     );
     _repo.toast = 'Stok sudah dipotong';

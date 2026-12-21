@@ -49,6 +49,7 @@ class Recipe {
   final int total;
   final String missing;
   final int servings;
+  final String photo;
   final List<RecipeIngredient> ingredients;
   final List<String> steps;
 
@@ -58,6 +59,7 @@ class Recipe {
     required this.total,
     required this.missing,
     this.servings = 2,
+    this.photo = 'assets/images/telur_dadar.png',
     this.ingredients = const [],
     this.steps = const [],
   });

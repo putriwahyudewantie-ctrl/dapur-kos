@@ -8,8 +8,9 @@ class SearchBox extends StatefulWidget {
   final String value;
   final String hint;
   final ValueChanged<String>? onChanged;
+  final VoidCallback? onFilterTap;
 
-  const SearchBox({super.key, this.value = '', this.hint = 'Cari', this.onChanged});
+  const SearchBox({super.key, this.value = '', this.hint = 'Cari', this.onChanged, this.onFilterTap});
 
   @override
   State<SearchBox> createState() => _SearchBoxState();
@@ -50,7 +51,13 @@ class _SearchBoxState extends State<SearchBox> {
                 ),
               ),
             ),
-            const Icon(Icons.tune, size: 20, color: cInk),
+            GestureDetector(
+              onTap: widget.onFilterTap,
+              child: const Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(Icons.tune, size: 20, color: cInk),
+              ),
+            ),
           ],
         ),
       );
@@ -65,6 +72,7 @@ class FormBox extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final bool obscure;
   final Widget? trailing;
+  final VoidCallback? onTrailingTap;
 
   const FormBox({
     super.key,
@@ -75,6 +83,7 @@ class FormBox extends StatefulWidget {
     this.onChanged,
     this.obscure = false,
     this.trailing,
+    this.onTrailingTap,
   });
 
   @override
@@ -116,7 +125,8 @@ class _FormBoxState extends State<FormBox> {
                     ),
                   ),
                 ),
-                if (widget.trailing != null) widget.trailing!,
+                if (widget.trailing != null)
+                  GestureDetector(onTap: widget.onTrailingTap, child: widget.trailing!),
               ],
             ),
           ),
@@ -138,19 +148,20 @@ class FilterChips extends StatelessWidget {
   const FilterChips({super.key, required this.labels, required this.active, this.onTap});
 
   @override
-  Widget build(BuildContext context) => Wrap(
-        spacing: 8,
-        runSpacing: 8,
+  Widget build(BuildContext context) => Row(
         children: labels.map((label) {
           final on = label == active;
-          return GestureDetector(
-            onTap: () => onTap?.call(label),
-            child: Container(
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              decoration: neuDecoration(color: on ? cAccent : cCanvas, radius: radiusChip),
-              alignment: Alignment.center,
-              child: Text(label, style: on ? AppTheme.chipActive : AppTheme.chip),
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: GestureDetector(
+              onTap: () => onTap?.call(label),
+              child: Container(
+                width: 76,
+                height: 36,
+                decoration: neuDecoration(color: on ? cAccent : cCanvas, radius: radiusChip),
+                alignment: Alignment.center,
+                child: Text(label, style: on ? AppTheme.chipActive : AppTheme.chip),
+              ),
             ),
           );
         }).toList(),

@@ -43,7 +43,11 @@ final Map<String, ScreenSpec> pantryScreens = {
         gap(6),
         metaText('7 bahan tersimpan · 3 segera dipakai'),
         gap(16),
-        SearchBox(hint: 'Cari bahan di stok', onChanged: (v) => vm.setDraft('pantryQuery', v)),
+        SearchBox(
+          hint: 'Cari bahan di stok',
+          onChanged: (v) => vm.setDraft('pantryQuery', v),
+          onFilterTap: () => Navigator.of(c).pushNamed('Stok — segera dipakai'),
+        ),
         gap(12),
         FilterChips(
           labels: const ['Semua', 'Segera', 'Habis', 'Pribadi'],
@@ -94,7 +98,7 @@ final Map<String, ScreenSpec> pantryScreens = {
         gap(12),
         PantryRow(name: 'Ayam', meta: '2 potong', status: 'Segera · 1 hari', kind: StatusKind.danger, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
         PantryRow(name: 'Tomat', meta: '3 buah', status: 'Segera · 2 hari', kind: StatusKind.soon, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
-        PantryRow(name: 'Bayam', meta: '1 iket', status: 'Segera · 3 hari', kind: StatusKind.soon, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
+        PantryRow(name: 'Kangkung', meta: '1 iket', status: 'Segera · 3 hari', kind: StatusKind.soon, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
         gap(4),
         NeuButton('Tambah bahan', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
       ];
@@ -104,7 +108,12 @@ final Map<String, ScreenSpec> pantryScreens = {
     title: 'Cari bahan',
     back: true,
     body: (c) => [
-      SearchBox(value: 'tom', hint: 'Cari', onChanged: (v) => AppScope.of(c).setDraft('searchBahan', v)),
+      SearchBox(
+        value: 'tom',
+        hint: 'Cari',
+        onChanged: (v) => AppScope.of(c).setDraft('searchBahan', v),
+        onFilterTap: () => Navigator.of(c).pushNamed('Stok'),
+      ),
       gap(12),
       FilterChips(labels: const ['Di stok', 'Resep'], active: 'Di stok', onTap: (l) => Navigator.of(c).pushNamed(l == 'Resep' ? 'Rekomendasi' : 'Stok')),
       gap(16),
@@ -218,14 +227,29 @@ final Map<String, ScreenSpec> pantryScreens = {
       final vm = AppScope.of(c);
       final unit = _d(c, 'unit', 'buah');
       final date = _d(c, 'purchaseDate', 'Kemarin');
+      final typed = _d(c, 'catalogQuery', '');
+      final normalized = vm.normalizeName(typed);
       return [
         SheetScaffold(
           title: 'Tambah bahan',
           height: 740,
           children: [
-            SearchBox(hint: 'Cari resep', onChanged: (v) => vm.setDraft('catalogQuery', v)),
+            SearchBox(
+              hint: 'Cari resep',
+              onChanged: (v) => vm.setDraft('catalogQuery', v),
+              onFilterTap: () => vm.setDraft('catalogQuery', ''),
+            ),
+            if (typed.isNotEmpty) ...[
+              gap(8),
+              SoftBanner('"$typed" dikenali sebagai $normalized.'),
+            ],
             gap(12),
-            metaText('✓ Tomat     ✓ Telur     ✓ Bayam'),
+            Text(
+              '✓ Tomat     ✓ Telur     ✓ Kangkung     ✓ Bawang putih',
+              style: const TextStyle(fontSize: 12.5, color: cMuted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             gap(16),
             FormBox(label: 'Jumlah', value: _d(c, 'amount', '3'), error: vm.error('amount'), onChanged: (v) => vm.setDraft('amount', v)),
             gap(8),
@@ -242,7 +266,7 @@ final Map<String, ScreenSpec> pantryScreens = {
             metaText('Perkiraan habis 26 Des 2026 · perkiraan', size: 12),
             gap(16),
             NeuButton('Simpan ke stok', onTap: () {
-              vm.setDraft('name', 'Tomat');
+              vm.setDraft('name', typed.isEmpty ? 'Tomat' : normalized);
               vm.setDraft('amount', _d(c, 'amount', '3'));
               vm.setDraft('unit', unit);
               vm.addPantryItem();
@@ -260,12 +284,18 @@ final Map<String, ScreenSpec> pantryScreens = {
     overlay: OverlayKind.sheet,
     body: (c) {
       final vm = AppScope.of(c);
+      final typed = _d(c, 'name', '');
+      final normalized = vm.normalizeName(typed);
       return [
         SheetScaffold(
           title: 'Tambah bahan pribadi',
           height: 620,
           children: [
             FormBox(label: 'Nama bahan', value: _d(c, 'name', 'Saus sambal botolan'), error: vm.error('name'), onChanged: (v) => vm.setDraft('name', v)),
+            if (typed.isNotEmpty && normalized.toLowerCase() != typed.toLowerCase()) ...[
+              gap(8),
+              SoftBanner('"$typed" dikenali sebagai $normalized.'),
+            ],
             gap(12),
             FormBox(label: 'Jumlah', value: _d(c, 'amount', '1 botol'), error: vm.error('amount'), onChanged: (v) => vm.setDraft('amount', v)),
             gap(12),

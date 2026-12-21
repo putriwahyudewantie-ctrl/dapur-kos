@@ -5,7 +5,7 @@ import 'common.dart';
 import 'screen_spec.dart';
 
 /// View generik: satu layar = satu frame FigCraft 390×844.
-/// Kanvas tetap dipakai supaya proporsi identik dengan prototype.
+/// Status bar dan home indicator tidak digambar — perangkat yang menyediakannya.
 class DapurKosScreen extends StatelessWidget {
   final String route;
   final ScreenSpec spec;
@@ -18,7 +18,7 @@ class DapurKosScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: vm,
       builder: (context, _) => Scaffold(
-        backgroundColor: cScrim,
+        backgroundColor: cCanvas,
         body: Center(
           child: FittedBox(
             fit: BoxFit.contain,
@@ -38,7 +38,6 @@ class DapurKosScreen extends StatelessWidget {
           Container(color: cCanvas),
           Column(
             children: [
-              const StatusBar(),
               if (spec.title != null || spec.back || spec.wordmark || spec.chef)
                 AppHeader(
                   title: spec.title,
@@ -49,7 +48,7 @@ class DapurKosScreen extends StatelessWidget {
               else
                 const SizedBox(height: 76),
               SizedBox(
-                height: spec.tabs ? 638 : 690,
+                height: spec.tabs ? 682 : 768,
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: inset, vertical: 10),
                   child: Column(
@@ -61,22 +60,19 @@ class DapurKosScreen extends StatelessWidget {
             ],
           ),
           if (spec.tabs) FloatingTabBar(active: spec.activeTab ?? 'Dapur', rootContext: context),
-          const HomeIndicator(),
         ],
       );
 
   Widget _overlay(BuildContext context) => Stack(
         children: [
           Container(color: cCanvas),
-          const StatusBar(),
           Positioned(
-            top: 44,
+            top: 0,
             left: 0,
             right: 0,
             bottom: 0,
             child: spec.body(context).first,
           ),
-          const HomeIndicator(),
         ],
       );
 }

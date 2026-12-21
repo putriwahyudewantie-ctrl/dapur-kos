@@ -1,12 +1,14 @@
 import 'models.dart';
 
-/// Repository mock — data contoh bersama design/flow.md §6–§7.
+/// Repository mock — data contoh sementara. Fitur tetap dipakai; foto, resep,
+/// dan bahan di sini bisa diganti data asli kemudian.
 class AppRepository {
   final List<PantryItem> pantry = [
     const PantryItem(name: 'Tomat', amount: 3, unit: 'buah', status: 'Segera · 2 hari'),
-    const PantryItem(name: 'Bayam', amount: 1, unit: 'iket', status: 'Segera · 3 hari'),
+    const PantryItem(name: 'Kangkung', amount: 1, unit: 'iket', status: 'Segera · 3 hari'),
     const PantryItem(name: 'Ayam', amount: 2, unit: 'potong', status: 'Segera · 1 hari'),
     const PantryItem(name: 'Telur', amount: 6, unit: 'butir', status: 'Aman'),
+    const PantryItem(name: 'Bawang putih', amount: 5, unit: 'siung', status: 'Aman'),
     const PantryItem(name: 'Madu', amount: 0, unit: 'g', status: 'Habis'),
     const PantryItem(
       name: 'Saus sambal botolan',
@@ -24,18 +26,19 @@ class AppRepository {
       total: 5,
       missing: '',
       servings: 2,
+      photo: 'assets/images/telur_dadar.png',
       ingredients: const [
         RecipeIngredient('Telur', '2 butir'),
-        RecipeIngredient('Bayam', '½ iket'),
+        RecipeIngredient('Kangkung', '1 iket'),
         RecipeIngredient('Wortel', '1 buah'),
-        RecipeIngredient('Bawang merah', '2 butir'),
-        RecipeIngredient('Garam', '½ sdt'),
+        RecipeIngredient('Bawang putih', '2 siung'),
+        RecipeIngredient('Cabe', '2 buah'),
       ],
       steps: const [
-        'Kocok telur dan garam.',
-        'Tambah bayam dan wortel.',
-        'Tumis dengan minyak.',
-        'Sajikan hangat.',
+        'Kocok telur.',
+        'Iris kangkung, wortel, bawang putih, dan cabe.',
+        'Tumis bumbu sampai harum, masukkan sayur.',
+        'Tuang telur, masak sampai matang.',
       ],
     ),
     const Recipe(
@@ -44,14 +47,15 @@ class AppRepository {
       total: 5,
       missing: '',
       servings: 2,
+      photo: 'assets/images/tumis_tahu.png',
       ingredients: [
         RecipeIngredient('Tahu', '3 potong'),
         RecipeIngredient('Tomat', '3 buah'),
-        RecipeIngredient('Cabai', '50 g'),
-        RecipeIngredient('Bawang merah', '2 butir'),
-        RecipeIngredient('Garam', '½ sdt'),
+        RecipeIngredient('Cabe', '2 buah'),
+        RecipeIngredient('Bawang putih', '2 siung'),
+        RecipeIngredient('Kangkung', '1 iket'),
       ],
-      steps: ['Potong tahu dan tomat.', 'Tumis bumbu.', 'Masak sampai matang.'],
+      steps: ['Potong tahu dan tomat.', 'Tumis bawang putih dan cabe.', 'Masak sampai matang.'],
     ),
     const Recipe(
       name: 'Nasi Goreng Bawang',
@@ -59,13 +63,14 @@ class AppRepository {
       total: 5,
       missing: 'kecap',
       servings: 2,
+      photo: 'assets/images/nasi_goreng.png',
       ingredients: [
         RecipeIngredient('Nasi', '100 g'),
         RecipeIngredient('Telur', '1 butir'),
-        RecipeIngredient('Bawang merah', '2 butir'),
-        RecipeIngredient('Garam', '½ sdt'),
+        RecipeIngredient('Bawang putih', '3 siung'),
+        RecipeIngredient('Cabe', '2 buah'),
       ],
-      steps: ['Tumis bawang.', 'Masukkan nasi dan telur.', 'Bumbui garam.'],
+      steps: ['Tumis bawang putih dan cabe.', 'Masukkan nasi dan telur.', 'Bumbui kecap.'],
     ),
     const Recipe(
       name: 'Pancake Pisang Madu',
@@ -73,6 +78,7 @@ class AppRepository {
       total: 6,
       missing: 'madu & susu',
       servings: 3,
+      photo: 'assets/images/pancake.png',
       ingredients: [
         RecipeIngredient('Terigu', '100 g'),
         RecipeIngredient('Pisang', '2 buah'),
@@ -98,7 +104,7 @@ class AppRepository {
   );
 
   final List<CookedLog> cookedLogs = [
-    CookedLog(id: '1', recipeName: 'Telur Dadar Sayur', date: '22 Des 2026', detail: 'Telur 2 butir, Bayam ½ iket'),
+    CookedLog(id: '1', recipeName: 'Telur Dadar Sayur', date: '22 Des 2026', detail: 'Telur 2 butir, Kangkung 1 iket'),
     CookedLog(id: '2', recipeName: 'Tumis Tahu Tomat', date: '22 Des 2026', detail: 'Tahu 1 potong, Tomat 2 buah'),
     CookedLog(id: '3', recipeName: 'Nasi Goreng Bawang', date: '21 Des 2026', detail: 'Telur 1 butir, Nasi 100 g'),
   ];
@@ -111,4 +117,8 @@ class AppRepository {
   int horizon = 5;
   String activeDay = 'Sen 22';
   int portions = 2;
+
+  /// Dua folder data terpisah: bookmark/disimpan vs hati/favorit.
+  final Set<String> savedRecipes = {};
+  final Set<String> favoriteRecipes = {};
 }

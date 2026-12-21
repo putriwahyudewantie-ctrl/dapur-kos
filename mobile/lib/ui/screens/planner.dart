@@ -34,7 +34,7 @@ final Map<String, ScreenSpec> plannerScreens = {
               ],
             ),
             gap(16),
-            const SoftBanner('Stok setelah masak: Telur 4 butir · Bayam ½ iket', kind: SoftBannerKind.sage),
+            const SoftBanner('Stok setelah masak: Telur 4 butir · Kangkung ½ iket', kind: SoftBannerKind.sage),
             gap(18),
             NeuButton('Tambahkan', onTap: () {
               vm.savePlan();
@@ -57,11 +57,13 @@ final Map<String, ScreenSpec> plannerScreens = {
       return [
         Segmented(
           options: const ['Aktif (1)', 'Selesai (0)'],
-          active: 'Aktif (1)',
-          onChanged: (_) {},
+          active: _d(c, 'planFilter', 'Aktif (1)'),
+          onChanged: (v) => vm.setDraft('planFilter', v),
         ),
         gap(16),
-        if (plan == null)
+        if (_d(c, 'planFilter', 'Aktif (1)') == 'Selesai (0)')
+          ListRow(title: 'Belum ada rencana selesai.', meta: 'Tandai menu sudah dimasak', icon: null)
+        else if (plan == null)
           ListRow(title: 'Belum ada rencana.', meta: 'Pilih 3, 5, atau 7 hari', onTap: () => Navigator.of(c).pushNamed('Buat rencana'))
         else
           InfoCard(
@@ -158,7 +160,10 @@ final Map<String, ScreenSpec> plannerScreens = {
               Row(
                 children: [
                   const Expanded(child: Text('Tumis Tahu Tomat', style: AppTheme.rowTitle)),
-                  PortionStepper(value: 2, onChanged: (_) {}),
+                  PortionStepper(
+                    value: int.tryParse(_d(c, 'portion2', '2')) ?? 2,
+                    onChanged: (v) => vm.setDraft('portion2', '$v'),
+                  ),
                 ],
               ),
               gap(4),
@@ -169,7 +174,7 @@ final Map<String, ScreenSpec> plannerScreens = {
         gap(16),
         NeuButton('+ Tambah menu', primary: false, onTap: () => Navigator.of(c).pushNamed('Pilih resep')),
         gap(12),
-        metaText('Sisa stok setelah hari ini: Telur 2 butir, Bayam 0 g'),
+        metaText('Sisa stok setelah hari ini: Telur 2 butir, Kangkung 0 iket'),
         gap(18),
         NeuButton('Pratinjau rencana', onTap: () => Navigator.of(c).pushNamed('Pratinjau rencana')),
         gap(8),
@@ -189,7 +194,11 @@ final Map<String, ScreenSpec> plannerScreens = {
           title: 'Pilih resep · Senin 22 Des',
           height: 640,
           children: [
-            SearchBox(hint: 'Cari resep', onChanged: (v) => vm.setDraft('plannerQuery', v)),
+            SearchBox(
+              hint: 'Cari resep',
+              onChanged: (v) => vm.setDraft('plannerQuery', v),
+              onFilterTap: () => vm.setDraft('plannerQuery', ''),
+            ),
             gap(14),
             ...vm.recipes.map(
               (r) => ListRow(
@@ -239,7 +248,7 @@ final Map<String, ScreenSpec> plannerScreens = {
         headers: ['Bahan', 'Kebutuhan', 'Sisa', 'Kurang'],
         rows: [
           ['Telur', '2 butir', '1 butir', '1 butir'],
-          ['Bayam', '50 g', '0 g', '50 g'],
+          ['Kangkung', '½ iket', '0 iket', '½ iket'],
         ],
       ),
       gap(14),
@@ -279,7 +288,7 @@ final Map<String, ScreenSpec> plannerScreens = {
         metaText('3 bahan untuk menutup rencana 5 hari.'),
         gap(14),
         _shoppingRow(c, 'Telur', '1 butir', 'beli1', checked('beli1'), toggle),
-        _shoppingRow(c, 'Bayam', '½ iket', 'beli2', checked('beli2'), toggle),
+        _shoppingRow(c, 'Kangkung', '½ iket', 'beli2', checked('beli2'), toggle),
         _shoppingRow(c, 'Madu', '2 sdm', 'beli3', checked('beli3'), toggle),
         gap(10),
         metaText('$total dari 3 dibeli'),
@@ -363,7 +372,7 @@ final Map<String, ScreenSpec> plannerScreens = {
     body: (c) => [
       ConfirmDialog(
         title: 'Tandai sudah dimasak?',
-        body: 'Telur Dadar Sayur · 2 porsi. Telur 2 butir · Bayam ½ iket · Wortel 1 buah. Stok dipotong sekali untuk pencatatan ini.',
+        body: 'Telur Dadar Sayur · 2 porsi. Telur 2 butir · Kangkung ½ iket · Wortel 1 buah. Stok dipotong sekali untuk pencatatan ini.',
         secondary: 'Batal',
         primary: 'Tandai & potong',
         onPrimary: () {
@@ -383,7 +392,7 @@ final Map<String, ScreenSpec> plannerScreens = {
         headers: const ['Bahan', 'Sebelum', 'Sesudah'],
         rows: const [
           ['Telur', '6 butir', '4 butir'],
-          ['Bayam', '1 iket', '½ iket'],
+          ['Kangkung', '1 iket', '½ iket'],
           ['Tahu', '3 potong', '2 potong'],
         ],
       ),
