@@ -1,0 +1,174 @@
+# AGENTS.md — Dapur Kos
+
+> Baca dulu sebelum mengubah kode. Routing cepat: Frontend (`mobile/`) | Backend (`server/`) | Shared (`docs/`, `design/`, `Makefile`).
+
+Proyek ini satu git untuk seluruh aplikasi. Jangan menganggap folder mana pun sebagai repo terpisah. Setiap app punya toolchain dan lockfile sendiri; tidak ada Turborepo.
+
+## Skills & References
+
+Skill keamanan terpasang di `.agents/skills/` dan tercatat di `skills-lock.json`:
+
+- `jwt-security-vulnerabilities` — validasi token, algoritma eksplisit, issuer/audience.
+- `oauth2-pkce-security` — PKCE S256, state sekali pakai, verifikasi id_token.
+- `password-hashing-argon2` — Argon2id, tuning parameter, rehash, timing seragam.
+- `rate-limiting-ddos-app` — limit per IP + identifier, cooldown, `429` + `Retry-After`.
+- `session-management-cookies` — entropi token, hash di server, expiry, revoke.
+
+Sebelum memakai skill, jalankan script diagnostiknya (`node .agents/skills/<nama>/scripts/*.mjs --json`). Referensi wajib:
+
+- `docs/prd/2026-12-19-dapur-kos-prd.md` — sumber kebenaran fitur.
+- `docs/specs/2026-12-19-fondasi-data-spec.md` — fondasi data, relasi, seam test.
+- `design/design.md` dan `design/flow.md` — design system dan alur UI.
+- `server/NOTICE` — atribusi Better Auth (MIT). Auth kita custom; Better Auth hanya referensi desain.
+
+## Overview, Roles & Domain Invariants
+
+Dapur Kos adalah aplikasi mobile untuk anak kos/mahasiswa yang memasak sendiri. Pusatnya adalah stok bahan per akun, bukan daftar resep.
+
+Invariant domain yang tidak boleh dilanggar:
+
+- Stok, rencana, dan bahan pribadi selalu dimiliki satu akun. Semua query domain wajib difilter `user_id` (atau `owner_id` untuk bahan pribadi).
+- Bahan pribadi (`ingredients.owner_id` terisi) tidak pernah menaikkan skor resep akun lain dan tidak terlihat akun lain.
+- Rekomendasi resep deterministik: rasio bahan tersedia / total bahan, dengan bobot halus untuk yang segera kedaluwarsa. Tidak ada ML/embedding di MVP.
+- Planner bersifat simulasi: pratinjau dan perubahan rencana tidak mengubah stok.
+- Pengurangan stok hanya lewat `cooked_log`, satu kali per `meal_plan_entry_id` (kolom unique).
+- Satuan dinormalisasi ke satuan dasar saat disimpan; nilai asli tetap disimpan dan ditampilkan berdampingan.
+- Kedaluwarsa adalah perkiraan (`COALESCE(purchased_at, created_at) + shelf_life_days`) dan `exact_expiry` boleh menimpanya.
+- Kalori disimpan per 100g di master bahan; kalori per porsi dihitung saat request.
+
+Role saat ini hanya pemilik akun. Belum ada RBAC admin/organisasi; jangan menambahkannya tanpa keputusan user.
+
+## Repository Structure & Vertical Slice
+
+```
+dapur-kos/
+├── docs/prd/            PRD produk
+├── docs/specs/          spec teknis fondasi data
+├── design/              design system, flow, referensi visual
+├── server/              FastAPI + SQLAlchemy async + Alembic
+│   ├── app/
+│   │   ├── api/routes/   HTTP endpoint per domain
+│   │   ├── core/        config, db, security, deps, email, rate limit, exceptions
+│   │   ├── models/      tabel SQLAlchemy
+│   │   ├── schemas/     kontrak request/response Pydantic
+│   │   ├── services/    logika bisnis
+│   │   ├── repositories/ query data (placeholder)
+│   │   └── seed_data/   katalog awal
+│   ├── migrations/      Alembic (env.py, versions/)
+│   ├── scripts/         utilitas mandiri
+│   └── tests/           test HTTP end-to-end
+└── mobile/              Flutter (masih scaffold)
+```
+
+Satu vertical slice backend: `api/routes` → `services` → `models`, dengan `schemas` sebagai kontrak. Jangan menaruh logika bisnis di route atau query mentah di route.
+
+## Architecture & UI Rules
+
+Backend:
+
+- `app/main.py` hanya wiring: router, exception handler, app factory.
+- `app/api/router.py` merangkai router domain. Prefix auth: `/auth`.
+- Error aplikasi memakai `AppError` (`app/core/exceptions.py`) dan diubah ke envelope JSON `{"error": {"code", "message", "details"}}`.
+- Dependency sesi: `get_session`. Auth: `get_auth_context` (`app/core/deps.py`).
+- Kode Python tanpa docstring/komentar penjelas. Pengecualian: boilerplate komentar bawaan Alembic di file migrasi dipertahankan.
+
+UI (mobile):
+
+- Ikuti `design/design.md`: kanvas `#FAF1E8`, aksi kuning madu `#F2C96B`, terracotta `#A8442F` hanya untuk peringatan, kartu radius 24px, satu aksi kuning per layar.
+- Stack mobile yang dikunci: Riverpod, Dio, go_router, flutter_secure_storage.
+- Jangan memakai warna/typography di luar token design tanpa alasan yang dicatat.
+
+## Tech Stack & Rejected Alternatives
+
+Dipakai:
+
+- Backend: Python 3.12+, FastAPI, SQLAlchemy 2.0 async, Alembic, asyncpg, Pydantic v2/pydantic-settings, uv.
+- Auth: custom di `server/` (opaque session token, Argon2id, tabel di schema `auth`).
+- Database: Neon PostgreSQL 18.7.
+- Mobile: Flutter/Dart (Riverpod, Dio, go_router, flutter_secure_storage).
+- Test: pytest + pytest-asyncio + httpx.
+
+Ditolak / ditunda (jangan dihidupkan lagi tanpa keputusan user):
+
+- Backend TypeScript/ElysiaJS/Hono untuk saat ini.
+- Better Auth sebagai dependensi (hanya referensi desain MIT).
+- Pindah database ke Supabase/IdP managed sebagai default.
+- JWT access/refresh untuk sesi kita sendiri (dipilih opaque token).
+- 2FA/passkey, web app, iOS, fitur sosial, ML/embedding di MVP.
+
+## API, Auth, RBAC & Scoping
+
+- Auth memakai bearer token: `Authorization: Bearer <token>`. Token opaque, hanya hash SHA-256 yang disimpan di `auth.sessions.token_hash`.
+- Tabel auth ada di schema `auth`: `users`, `accounts`, `sessions`, `verifications`. Nama tabel tanpa prefix `auth_`.
+- Password ada di `auth.accounts` (`provider = 'credential'`, `provider_account_id = user.id`), bukan di `auth.users`.
+- Endpoint auth: `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/logout-all`, `/auth/session`, `/auth/sessions`, `/auth/sessions/revoke`, `/auth/email-verification/request`, `/auth/email-verification/verify`, `/auth/magic-link/request`, `/auth/magic-link/verify`, `/auth/otp/request`, `/auth/otp/verify`, `/auth/google/authorize`, `/auth/google/callback`, `/auth/google/exchange`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/password/change`.
+- Sesi: sliding expiry (`SESSION_EXPIRE_DAYS`), absolute cap (`SESSION_ABSOLUTE_DAYS`), refresh tiap `SESSION_UPDATE_AGE_HOURS`, revoke saat reset/ganti password.
+- Token verifikasi berada di `auth.verifications` dengan `purpose` (`email_verification`, `magic_link`, `password_reset`, `otp_sign_in`, `otp_email_verification`, `oauth_state`, `oauth_code`), `attempts`, dan `consumed_at`. Selalu konsumsi atomik (`SELECT ... FOR UPDATE`) dan anggap `null` = gagal.
+- OAuth Google: PKCE S256, state sekali pakai, `id_token` diverifikasi RS256 + issuer + audience. App menerima one-time code lalu menukarnya jadi bearer session.
+- Rate limit di endpoint auth: per IP + email. Dev in-memory; produksi multi-instance butuh Redis/DB (belum diputuskan).
+- Scoping: setiap endpoint domain wajib memakai `AuthContext.user` dan tidak boleh menerima `user_id` dari client.
+
+## Data Fetching, Tables & Cache Policy
+
+- Mobile memakai Dio ke API, menyimpan token di `flutter_secure_storage`; belum ada implementasi.
+- Server tidak memakai cookie/cookie cache. Setiap request bearer divalidasi ke database.
+- Tidak ada cache layer di MVP. Jangan menambah Redis untuk cache tanpa kebutuhan yang jelas.
+- Response list domain nanti harus scoped per user; jangan pernah mengembalikan data akun lain.
+- Rate limiter menyimpan hitungan di memori proses dan dibatasi jumlah entri; jangan dijadikan satu-satunya kontrol produksi.
+
+## Database, ERD & Migrations
+
+- Database: Neon Postgres 18.7. `DATABASE_URL` di `server/.env` (jangan commit, jangan print).
+- Schema: `auth` untuk identitas/sesi; `public` untuk tabel domain nanti. `alembic_version` tetap di `public`.
+- PK UUIDv7 (`app/core/ids.py`). Waktu pakai `timestamptz`. Jumlah bahan `Numeric(10,3)`.
+- Foreign key memakai objek tabel (`ForeignKey(User.id)`), bukan string `auth.users.id`.
+- Naming convention Alembic ada di `app/core/db.py` (`ix_<table>_<column>`, `fk_<table>_<column>_<referred>`, dst).
+- Model wajib diimpor di `app/models/__init__.py` agar Alembic melihatnya.
+- Alur migrasi: ubah model → `uv run alembic revision --autogenerate -m "..."` → review file → `uv run alembic upgrade head` → `uv run alembic check`.
+- Jangan mengedit migrasi yang sudah diterapkan di DB. Buat migrasi baru.
+- Jangan menaruh tabel domain sebelum auth stabil; auth dulu.
+
+## Environment Variables
+
+Ada di `server/.env.example`; salin ke `server/.env`.
+
+- `DATABASE_URL` — connection string Neon/PostgreSQL (wajib).
+- `DB_ECHO` — log SQL (default false).
+- `SESSION_EXPIRE_DAYS`, `SESSION_ABSOLUTE_DAYS`, `SESSION_UPDATE_AGE_HOURS` — kebijakan sesi.
+- `EMAIL_VERIFICATION_EXPIRE_MINUTES`, `MAGIC_LINK_EXPIRE_MINUTES`, `OTP_EXPIRE_MINUTES`, `OTP_MAX_ATTEMPTS`, `PASSWORD_RESET_EXPIRE_MINUTES`.
+- `EMAIL_BACKEND` (`console`/`resend`), `RESEND_API_KEY`, `EMAIL_FROM`.
+- `MOBILE_DEEP_LINK_BASE` — default `dapurkos://auth`.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`.
+
+Jangan pernah menampilkan isi `.env` di chat/log.
+
+## Performance, Loading & Error States
+
+- Semua I/O database async; jangan memblokir event loop. Argon2 dijalankan via threadpool.
+- Query wajib dibatasi (pagination/limit) saat menyentuh data user.
+- Timeout pada panggilan keluar (`httpx`, 10 detik).
+- Error auth seragam: jangan membedakan "email tidak ada" dan "password salah".
+- Status: `400` token/kode invalid, `401` kredensial/sesi invalid, `409` email sudah terdaftar, `429` rate limit (+ `Retry-After`), `503` OAuth belum dikonfigurasi.
+- Mobile nanti wajib punya state loading/error/empty; jangan menampilkan spinner tanpa batas.
+
+## Anti-Patterns (Strict Do / Don't)
+
+Do:
+
+- Baca `docs/`, plan, dan `git status` dulu sebelum mengubah apa pun.
+- Jaga perubahan tetap kecil dan sesuai struktur `api/routes` → `services` → `models`.
+- Pakai `AppError` untuk error domain; validasi input di Pydantic.
+- Hash semua token sebelum disimpan; bandingkan OTP dengan `hmac.compare_digest`.
+- Jalankan `uv run pytest` dan `alembic check` sebelum commit.
+- Hormati pekerjaan belum commit milik user; jangan hapus atau timpa.
+
+Don't:
+
+- Jangan memutuskan sendiri pertanyaan produk/desain yang masih terbuka; tanya user.
+- Jangan menambah tabel/schema domain sebelum auth selesai (arahan user).
+- Jangan menulis docstring/komentar penjelas di file Python baru; boilerplate Alembic tetap.
+- Jangan menyimpan token/password plaintext di DB, log, atau URL log.
+- Jangan memakai JWT untuk sesi kita sendiri atau beralih ke scrypt/bcrypt.
+- Jangan memberi prefix `auth_` pada nama tabel di schema `auth`.
+- Jangan memakai `D:\` atau path lama; disk sekarang hanya `C:`.
+- Jangan meng-commit `.env`, `.venv`, atau artefak build.
