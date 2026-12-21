@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import Field, field_validator
@@ -13,10 +14,22 @@ class Settings(BaseSettings):
     )
 
     database_url: str = Field(description="Connection string PostgreSQL.")
-    jwt_secret: str = Field(description="Rahasia tanda tangan token JWT.")
-    jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60 * 24 * 7
     db_echo: bool = False
+    session_expire_days: int = 30
+    session_absolute_days: int = 90
+    session_update_age_hours: int = 24
+    email_verification_expire_minutes: int = 15
+    magic_link_expire_minutes: int = 15
+    otp_expire_minutes: int = 10
+    otp_max_attempts: int = 5
+    password_reset_expire_minutes: int = 15
+    email_backend: Literal["console", "resend"] = "console"
+    resend_api_key: str | None = None
+    email_from: str = "Dapur Kos <noreply@dapurkos.local>"
+    mobile_deep_link_base: str = "dapurkos://auth"
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    google_redirect_uri: str | None = None
 
     @field_validator("database_url")
     @classmethod
