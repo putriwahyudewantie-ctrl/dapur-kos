@@ -188,12 +188,12 @@ Nada: hangat, jujur, ringkas, seperti teman yang paham dapur kos. Bahasa Indones
 - Kata yang dipakai: stok, rencana, hemat, segar, perkiraan, ternormalisasi, cukup, restock.
 - Hindari: revolusioner, mulus tanpa batas, ekosistem menyeluruh, sihir, 10x.
 - Semua angka kedaluwarsa selalu menyebut "perkiraan" kecuali diisi tanggal pasti.
-- Satuan yang dinormalisasi selalu menampilkan nilai asli di samping hasil konversi.
+- Satuan dapur dipakai apa adanya (`butir`, `buah`, `iket`, `potong`, `genggam`, `sendok`); gram/kg hanya perkiraan opsional di belakang layar dan ditampilkan di samping nilai asli.
 
 Contoh microcopy:
 
 - Empty stok: "Dapur masih kosong. Tambahkan bahan pertamamu, nanti kami carikan resep yang cocok."
-- Hint normalisasi: "300 g terigu · disimpan sebagai 300 g (satuan dasar)"
+- Hint satuan: "3 buah tomat ≈ 300 g (perkiraan) · pakai satuan yang kamu lihat di dapur"
 - Kedaluwarsa: "Perkiraan habis 3 hari lagi" / "Kedaluwarsa 24 Des (pasti)"
 - Butuh restock: "Hari ini kurang 2 bahan. Lihat daftar belanja."
 - Rencana ditolak: "Rencana 7 hari ini butuh lebih banyak stok daripada yang ada. Coba 3 hari dulu, atau lihat daftar belanja."
@@ -230,3 +230,4 @@ Contoh microcopy:
 - 2026-12-20: bahasa visual dikoreksi — desain ini memakai **neumorphism**, sesuai `app.jpeg`. Larangan lama terhadap neumorphism dihapus; spesifikasi bayangan ganda, kontrol timbul, dan state inset ditambahkan.
 - 2026-12-20: revisi alur — overlay memakai latar terang, tombol back tanpa lingkaran, bulatan kuning/FAB plus dihapus, baris meta waktu masak dan fitur kalori dihapus, teks "katalog" diganti "resep", panah Profil menghadap kanan, font dirapikan.
 - 2026-12-21: komponen baru — dialog konfirmasi dua tombol untuk hapus rencana/undo catatan, baris aksi "Batalkan" pada riwayat, field profil, segmented aktif/nonaktif, dan toast teks. Semua memakai latar terang dan satu aksi kuning per layar.
+- 2026-12-21: microcopy satuan diselaraskan dengan kode mobile — satuan dapur dipakai apa adanya, berat gram hanya perkiraan opsional yang ditampilkan di samping nilai asli.

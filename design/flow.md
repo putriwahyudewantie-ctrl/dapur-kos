@@ -78,8 +78,8 @@ Dipakai di semua layar supaya jumlah, satuan, dan tanggal konsisten. Tanggal acu
 | Bahan | Jumlah di stok | Satuan dasar | shelf_life | Status di mock |
 |---|---|---|---|---|
 | Tomat | 3 buah | gram (300 g) | 7 hari | Segera · 2 hari |
-| Bayam | 100 g | gram | 3 hari | Segera · 3 hari |
-| Ayam | 200 g | gram | 2 hari | Segera · 1 hari |
+| Bayam | 1 iket (≈100 g) | gram (perkiraan) | 3 hari | Segera · 3 hari |
+| Ayam | 2 potong (≈200 g) | gram (perkiraan) | 2 hari | Segera · 1 hari |
 | Telur | 6 butir | butir | 7 hari | Aman |
 | Terigu | 500 g | gram | 90 hari | Aman |
 | Bawang merah | 5 butir | butir | 14 hari | Aman |
@@ -91,7 +91,7 @@ Dipakai di semua layar supaya jumlah, satuan, dan tanggal konsisten. Tanggal acu
 | Mentega | 100 g | gram | 30 hari | Aman |
 | Tahu | 3 potong | potong | 3 hari | Segera · 2 hari |
 | Cabai | 50 g | gram | 7 hari | Aman |
-| Madu | 0 | gram | 365 hari | Tidak ada di stok |
+| Madu | 0 g | gram | 365 hari | Habis |
 
 Bahan pribadi contoh: `Saus sambal botolan` — label "Belum ada resep yang pakai ini".
 
@@ -106,9 +106,9 @@ Bahan pribadi contoh: `Saus sambal botolan` — label "Belum ada resep yang paka
 
 Boost kedaluwarsa: `Telur Dadar Sayur` naik ke urutan pertama karena memakai bayam yang segera dipakai.
 
-Rencana contoh: `Rencana 5 hari`, 22–26 Des 2026, 3 dari 5 hari tersusun. Hari 1 `Telur Dadar Sayur` + `Tumis Tahu Tomat`; Hari 2 `Nasi Goreng Bawang`; Hari 3 kekurangan telur 1 butir dan bayam 50 g → butuh restock; Hari 4 `Tumis Tahu Tomat` + 1 porsi `Nasi Goreng Bawang`; Hari 5 `Telur Dadar Sayur` + 1 porsi `Nasi Goreng Bawang`.
+Rencana contoh: `Rencana 5 hari`, 22–26 Des 2026, 3 dari 5 hari tersusun. Hari 1 `Telur Dadar Sayur` + `Tumis Tahu Tomat`; Hari 2 `Nasi Goreng Bawang`; Hari 3 kekurangan telur 1 butir dan bayam 50 g → butuh restock; Hari 4 `Tumis Tahu Tomat`; Hari 5 `Telur Dadar Sayur`.
 
-Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
+Setelah masak: Telur 6→4 butir, Bayam 1→½ iket, Tahu 3→2 potong.
 
 ## 8. Spesifikasi per layar
 
@@ -118,7 +118,7 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 
 - **Tujuan:** menyiapkan sesi dan memberi pintu masuk ke Masuk.
 - **Blok:** latar kreatif penuh; ilustrasi panci + daun 160px di tengah (y≈250); wordmark `Dapur Kos` serif 28px (y≈430); tagline `Masak dari yang kamu punya.` 15px (y≈470); tombol utama `Mulai` (y≈646, lebih menonjol); teks sekunder `Sudah punya akun? Masuk` (y≈714).
-- **Konten:** `Dapur Kos`, `Masak dari yang kamu punya.`, `Mulai`, `Sudah punya akun? Masuk`.
+- **Konten:** `Dapur Kos`, `Masak dari yang kamu punya.`, `Bahan di dapur, rencana di depan mata.`, `Mulai`, `Sudah punya akun? Masuk`.
 - **Komponen:** ilustrasi lingkaran `accent-soft`, display serif, lead, tombol utama, text link.
 - **Interaksi:**
 
@@ -132,15 +132,16 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 #### Masuk
 
 - **Tujuan:** pengguna masuk dengan email dan kata sandi.
-- **Blok:** header back berupa panah polos tanpa lingkaran (y≈70); judul serif `Selamat datang kembali.` dengan `kembali` kuning (y≈140); field email (y≈250); field kata sandi + toggle mata (y≈320); tombol utama `Masuk` (y≈430); divider `atau` (y≈496); tombol sekunder `Daftar` (y≈530); teks bantuan (y≈600). Tidak ada link `Lupa kata sandi?` (keputusan §14.1).
-- **Konten:** email `nadia@kos.id`, kata sandi `••••••••`, `Masuk`, `Daftar`, `Belum punya akun? Daftar sekarang`.
-- **Komponen:** tombol ikon bulat, display, lead, field form, tombol utama, tombol sekunder.
+- **Blok:** header back berupa panah polos tanpa lingkaran (y≈70); judul serif `Selamat datang kembali.` dengan `kembali` kuning (y≈140); field email (y≈250); field kata sandi + toggle mata (y≈320); link `Lupa kata sandi?`; tombol utama `Masuk` (y≈430); divider `atau` (y≈496); tombol sekunder `Daftar` (y≈530); teks bantuan (y≈600). Link `Lupa kata sandi?` mengikuti keputusan §14.1 yang membatalkan keputusan lama.
+- **Konten:** email `nadia@kos.id`, kata sandi `••••••••`, `Lupa kata sandi?`, `Masuk`, `Daftar`, `Belum punya akun? Daftar sekarang`.
+- **Komponen:** tombol back panah polos, display, field form, text link, tombol utama, tombol sekunder.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
 | Back | onClick | navigate back | Splash |
 | Toggle mata | onClick | setVariable `sandiTerlihat` | tetap di layar |
+| `Lupa kata sandi?` | onClick | navigate push | Lupa kata sandi |
 | `Masuk` | onClick | navigate push | Stok |
 | `Masuk` (dengan email belum terdaftar) | onClick | navigate push | Masuk — email belum terdaftar |
 | `Daftar` | onClick | navigate push | Daftar |
@@ -228,8 +229,8 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 | Chip `Pribadi` | onClick | navigate | Stok — cari bahan |
 | Kartu ringkasan | onClick | navigate push | Stok — segera dipakai |
 | Baris Tomat / Bayam / Ayam / Telur / Terigu / Bawang | onClick | navigate push | Detail bahan |
-| FAB `+` | onClick | navigate | Tambah bahan |
-| Tab `Resep` | onClick | navigate | Rekomendasi |
+| Tombol `Tambah bahan` | onClick | navigate | Tambah bahan |
+| Tab `Resep` | onClick | navigate | Resep |
 | Tab `Rencana` | onClick | navigate | Rencana |
 | Tab `Profil` | onClick | navigate | Profil |
 
@@ -282,9 +283,9 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 
 #### Detail bahan
 
-- **Tujuan:** menjelaskan asal angka, normalisasi, dan perkiraan kedaluwarsa.
-- **Blok:** header back + judul `Tomat`; foto thumbnail 96px (y≈140); kartu `Jumlah kamu` (y≈260) dua kolom: kiri `3 buah` label `Yang kamu input`, kanan `300 g` label `Satuan dasar`; hint card (y≈380) `Dinormalisasi memakai tabel konversi yang sama untuk stok, resep, dan planner.`; kartu tanggal (y≈460): `Tanggal beli 21 Des 2026 (kemarin)`, `Perkiraan habis 26 Des 2026 · perkiraan`, `Tanggal pasti dari label —`; badge `Perkiraan · 2 hari lagi` (warn); kartu `Dipakai 3 resep` (y≈600); tombol sekunder `Ubah` + `Hapus` (y≈680).
-- **Konten:** `3 buah` → `300 g`, `21 Des 2026`, `26 Des 2026`, `Belum ada tanggal pasti`, `Dipakai 3 resep`, `Ubah`, `Hapus`.
+- **Tujuan:** menjelaskan asal angka, perkiraan berat, dan perkiraan kedaluwarsa.
+- **Blok:** header back + judul `Tomat`; foto thumbnail 96px (y≈140); tabel (y≈260) `Yang kamu input | Perkiraan berat` dengan baris `3 buah | ≈ 300 g`; banner `Berat hanya perkiraan. Cukup pakai satuan yang kamu lihat di dapur, seperti 1 iket atau 1 buah.`; kartu tanggal (y≈460): `Beli 21 Des 2026 (kemarin) · Perkiraan habis 26 Des 2026`; teks `Perkiraan · 2 hari lagi`; kartu `Dipakai 3 resep` (y≈600); tombol sekunder `Ubah` + `Hapus` (y≈680).
+- **Konten:** `3 buah` → `≈ 300 g`, `Beli 21 Des 2026 (kemarin)`, `Perkiraan habis 26 Des 2026`, `Perkiraan · 2 hari lagi`, `Dipakai 3 resep`, `Ubah`, `Hapus`.
 - **Komponen:** back button, foto, kartu dua kolom, hint card, badge status, tombol sekunder, tanggal.
 - **Interaksi:**
 
@@ -295,13 +296,13 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 | `Hapus` | onClick | navigate | Hapus bahan |
 | `Dipakai 3 resep` | onClick | navigate push | Rekomendasi |
 
-- **Catatan:** user story 3, 4, 5, 6. Untuk bahan pribadi, ganti `Dipakai 3 resep` dengan `Belum ada resep yang pakai ini` dan hapus tautan. Jangan pernah menulis "kedaluwarsa 26 Des" tanpa kata "perkiraan" bila `exact_expiry` kosong.
+- **Catatan:** user story 3, 4, 5, 6. Berat dalam gram hanya perkiraan; satuan dapur dipakai apa adanya. Untuk bahan pribadi, ganti `Dipakai 3 resep` dengan `Belum ada resep yang pakai ini` dan hapus tautan. Jangan pernah menulis "kedaluwarsa 26 Des" tanpa kata "perkiraan" bila `exact_expiry` kosong.
 
 #### Tambah bahan (overlay)
 
-- **Tujuan:** satu jalur input bahan dari daftar dengan normalisasi dan tanggal beli.
-- **Blok:** latar terang; sheet radius atas 28px, tinggi 86% layar; handle; header `Tambah bahan` + tombol tutup; search field `Cari resep`; daftar hasil katalog (Tomat, Telur, Bayam, Terigu, Bawang merah) dengan tanda cek di `Tomat`; kartu jumlah: angka `3` + segmented satuan `butir | gram | buah`; baris `Tanggal beli` dengan segmented `Hari ini | Kemarin | Pilih tanggal`; hint card normalisasi; baris perkiraan `Perkiraan habis 26 Des 2026`; footer tombol utama `Simpan ke stok`; link `Bahan tidak ada di katalog?`.
-- **Konten:** `Cari resep`, `Tomat`, `3`, `butir`, `Kemarin`, `Perkiraan habis 26 Des 2026`, `Simpan ke stok`, `Bahan tidak ditemukan?`.
+- **Tujuan:** satu jalur input bahan dari daftar dengan satuan dapur, perkiraan berat, dan tanggal beli.
+- **Blok:** latar terang; sheet radius atas 28px, tinggi 86% layar; handle; header `Tambah bahan` + tombol tutup; search field `Cari resep`; daftar hasil katalog (Tomat, Telur, Bayam, Terigu, Bawang merah) dengan tanda cek di `Tomat`; kartu jumlah: angka `3` + segmented satuan `buah | gram?`; teks `Opsional: 3 buah ≈ 300 g (perkiraan)`; baris `Tanggal beli` dengan segmented `Hari ini | Kemarin | Pilih tanggal`; banner `Pakai satuan yang kamu lihat di dapur. Berat hanya perkiraan untuk menghitung.`; baris perkiraan `Perkiraan habis 26 Des 2026 · perkiraan`; footer tombol utama `Simpan ke stok`; link `Bahan tidak ditemukan?`.
+- **Konten:** `Cari resep`, `Tomat`, `3`, `buah`, `Opsional: 3 buah ≈ 300 g (perkiraan)`, `Kemarin`, `Perkiraan habis 26 Des 2026 · perkiraan`, `Simpan ke stok`, `Bahan tidak ditemukan?`.
 - **Komponen:** bottom sheet, search field, baris katalog, stepper/angka, segmented control, hint card, tombol utama.
 - **Interaksi:**
 
@@ -314,7 +315,7 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 | `Simpan ke stok` | onClick | navigate | Stok tersimpan |
 | `Bahan tidak ditemukan?` | onClick | navigate | Tambah bahan pribadi |
 
-- **Catatan:** user story 2, 3, 4. Validasi satuan tidak dikenal: helper `Satuan ini belum ada di tabel konversi.` Tampilkan angka asli dan hasil ternormalisasi berdampingan sebelum simpan.
+- **Catatan:** user story 2, 3, 4. Input memakai satuan wajar dapur (`butir`, `buah`, `iket`, `potong`, `genggam`, `sendok`); gram/kg hanya perkiraan opsional di belakang layar. Tampilkan angka asli dan perkiraan berat berdampingan sebelum simpan. Validasi satuan tidak dikenal tetap menjadi tanggung jawab server.
 
 #### Tambah bahan pribadi (overlay)
 
@@ -334,15 +335,15 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 #### Ubah bahan (overlay)
 
 - **Tujuan:** mengoreksi jumlah, satuan, atau tanggal beli.
-- **Blok:** latar terang; sheet; header `Ubah Tomat`; field jumlah `3`; segmented satuan `butir` aktif; baris tanggal beli `21 Des 2026`; tanggal pasti opsional `—`; hint `Perubahan tidak menghapus riwayat masak.`; footer `Simpan perubahan`.
+- **Blok:** latar terang; sheet; header `Ubah Tomat`; field jumlah `3`; segmented satuan `buah` aktif; field tanggal beli `21 Des 2026`; field tanggal pasti opsional `—`; banner `Perubahan tidak menghapus riwayat masak. Nilai asli tetap ditampilkan.`; footer `Simpan perubahan`.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
-| Tutup / scrim | onClick | back | Detail bahan |
+| Tutup | onClick | back | Detail bahan |
 | `Simpan perubahan` | onClick | navigate | Stok tersimpan |
 
-- **Catatan:** user story 2. Nilai asli tetap ditampilkan berdampingan dengan hasil normalisasi.
+- **Catatan:** user story 2. Nilai asli tetap ditampilkan berdampingan dengan perkiraan berat.
 
 #### Hapus bahan (overlay)
 
@@ -375,7 +376,7 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 
 - **Tujuan:** katalog resep kurasi sebagai inspirasi.
 - **Blok:** header wordmark + FAB chef; judul `Resep untuk kamu.` dengan `kamu` kuning; search field; kartu unggulan `Pancake Pisang Madu` foto 3:2 + judul (tanpa baris meta) + tombol simpan; chip kategori `Sarapan` (aktif), `Makan siang`, `Makan malam`, `Dessert`; baris `Resep populer` + `Lihat semua ›`; daftar kartu baris `Telur Dadar Sayur`, `Tumis Tahu Tomat`, `Nasi Goreng Bawang`; tab bar `Resep` aktif.
-- **Komponen:** kartu media unggulan, chip kategori, kartu baris daftar, heart, bookmark, dot indicator.
+- **Komponen:** kartu media unggulan, chip kategori, kartu baris daftar, heart, bookmark.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -680,18 +681,20 @@ Setelah masak: Telur 6→4 butir, Bayam 100→50 g, Tahu 3→2 potong.
 #### Profil
 
 - **Tujuan:** akun, preferensi, dan pintu ke penjelasan data.
-- **Blok:** header judul `Profil`; kartu avatar + nama `Nadia` + email `nadia@kos.id`; baris `Stok & satuan`, `Tentang normalisasi & perkiraan`, `Riwayat masak`, `Akun & keamanan`; baris `Keluar` dengan teks danger; tab bar `Profil` aktif.
+- **Blok:** header judul `Profil`; kartu avatar + nama `Nadia` + email `nadia@kos.id` (menuju `Ubah profil`); baris `Stok & satuan`, `Tentang normalisasi & perkiraan`, `Riwayat masak`, `Akun & keamanan`, `Ubah profil`, `Pengingat kedaluwarsa`; baris `Keluar` dengan teks danger; tab bar `Profil` aktif.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
 | `Tentang normalisasi & perkiraan` | onClick | navigate push | Tentang normalisasi & perkiraan |
 | `Riwayat masak` | onClick | navigate push | Riwayat masak |
-| `Stok & satuan` / `Akun & keamanan` | onClick | navigate | Tentang normalisasi & perkiraan |
+| `Stok & satuan` | onClick | navigate | Tentang normalisasi & perkiraan |
+| `Akun & keamanan` / `Ubah profil` | onClick | navigate | Ubah profil |
+| `Pengingat kedaluwarsa` | onClick | navigate | Pengingat kedaluwarsa |
 | `Keluar` | onClick | navigate | Keluar |
 | Tab lain | onClick | navigate | hub terkait |
 
-- **Catatan:** user story 17. `Riwayat masak` memakai frame khusus; dua baris lain kini menuju penjelasan normalisasi & perkiraan agar semua klik berfungsi. Panah di keempat baris menghadap kanan.
+- **Catatan:** user story 17. `Riwayat masak`, `Ubah profil`, dan `Pengingat kedaluwarsa` memakai frame khusus; `Stok & satuan` menuju penjelasan normalisasi & perkiraan. Panah di setiap baris menghadap kanan.
 
 #### Tentang normalisasi & perkiraan
 
@@ -823,7 +826,7 @@ Profil → [Keluar] → Splash
 | Tab | Tujuan |
 |---|---|
 | Dapur | Stok |
-| Resep | Rekomendasi |
+| Resep | Resep |
 | Rencana | Rencana |
 | Profil | Profil |
 
@@ -831,12 +834,12 @@ Profil → [Keluar] → Splash
 
 | Overlay | Dibuka dari | Ditutup oleh | Stack |
 |---|---|---|---|
-| Tambah bahan | Stok, Stok kosong, segera dipakai, cari, Dapur masih kosong, Daftar belanja | scrim / tutup / swap ke pribadi | sheet |
-| Tambah bahan pribadi | Tambah bahan | scrim / tutup / swap balik | sheet |
-| Ubah bahan | Detail bahan | scrim / tutup / simpan | sheet |
+| Tambah bahan | Stok, Stok kosong, segera dipakai, cari, Dapur masih kosong, Daftar belanja | tutup / swap ke pribadi | sheet |
+| Tambah bahan pribadi | Tambah bahan | tutup / swap balik | sheet |
+| Ubah bahan | Detail bahan | tutup / simpan | sheet |
 | Hapus bahan | Detail bahan | Batal / Hapus | dialog |
 | Stok tersimpan | aksi simpan stok | afterDelay 2500ms | toast |
-| Tambah ke rencana | Detail resep, Detail resep — kurang satu bahan | scrim / tutup / Tambahkan | sheet |
+| Tambah ke rencana | Detail resep, Detail resep — kurang satu bahan | tutup / Tambahkan | sheet |
 | Pilih resep | Planner | tutup / pilih resep | sheet |
 | Ubah resep | Detail resep | tutup / Simpan perubahan | sheet |
 | Ubah rencana | Detail rencana | tutup / Simpan perubahan / Buka planner | sheet |
@@ -879,11 +882,11 @@ Setelah revisi visual: 375 node diberi bayangan ganda neumorphism (350 di `Proto
 | # | Batch | Selesai jika |
 |---|---|---|
 | 1 | `Design System` | Variable warna lengkap, master komponen + state, contoh tipografi, frame tidak lebih dari 4 |
-| 2 | Akun & masuk | 6 frame + wiring internal benar |
-| 3 | Dapur / Stok | 10 frame + overlay berfungsi, angka normalisasi tampil |
+| 2 | Akun & masuk | 8 frame + wiring internal benar |
+| 3 | Dapur / Stok | 11 frame + overlay berfungsi, perkiraan berat tampil |
 | 4 | Resep | 7 frame + skor dan alasan terlihat |
-| 5 | Rencana / Planner | 13 frame + simulasi kumulatif terbaca |
-| 6 | Profil | 3 frame + tab bar lengkap |
+| 5 | Rencana / Planner | 17 frame + simulasi kumulatif terbaca |
+| 6 | Profil | 6 frame + tab bar lengkap |
 | 7 | Wiring & flow | semua elemen klik punya interaksi + 3 flow (`Onboarding & akun`, `Core loop`, `Edge & error`) |
 | 8 | Verifikasi | render semua frame, audit terdokumentasi, HTML prototype 49 frame bisa diklik |
 | 9 | `Catatan` | keputusan akhir + pemetaan user story tertulis |
@@ -896,7 +899,7 @@ Setiap batch dirender dulu sebelum batch berikutnya. Kalau proporsi atau warna m
 - Semua frame 390×844 dengan inset 24px dan tab bar di hub.
 - Lima page hadir: `Prototype` (49 frame), `Cover`, `Design System`, `Icon`, `Catatan`.
 - Satu aksi kuning per layar; terracotta hanya untuk peringatan.
-- Nilai asli + normalisasi muncul berdampingan di `Detail bahan`, `Tambah bahan`, `Ubah bahan`.
+- Nilai asli + perkiraan berat muncul berdampingan di `Detail bahan`, `Tambah bahan`, `Ubah bahan`.
 - Semua angka kedaluwarsa menyebut "perkiraan" kecuali ada tanggal pasti.
 - Simulasi planner menunjukkan sisa stok per hari, bukan stok awal.
 - Rencana ditolak memberi dua alternatif konkret.
@@ -931,3 +934,4 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 - 2026-12-20: library ikon (54 komponen `Icon/*`) ditambahkan user di page `Page 5`. 89 ikon prototype diganti instance library, item tab pasif diberi opacity 0.55, dan wiring FAB plus dipulihkan setelah penggantian. Overlay dipindah ke kolom terpisah (x=3200) agar tidak menumpuk frame layar.
 - 2026-12-20: revisi alur menyeluruh — kalori/gizi dihapus; overlay jadi layar terang dengan konfirmasi tetap; tombol back panah polos; bulatan kuning dan FAB plus dihapus; stepper dirapikan; meta waktu masak dihapus; "katalog" → "resep"; panah Profil kanan; tambah `Ubah resep` dan `Ubah rencana`; keluar dari menu masak melalui `Selesai masak & keluar`; semua klik di-wire dan teks tidak penting dibuang.
 - 2026-12-20: koreksi lanjutan — lingkaran ikon oranye/terracotta di banner, chip, dan dialog dihapus semua; judul header dipusatkan agar panah back tidak terkesan sebagai tombol "Masuk"/"Daftar"; jarak antar label, helper, dan field form diperlonggar.
+- 2026-12-21: sinkronisasi spesifikasi dengan implementasi mobile — link `Lupa kata sandi?` aktif di `Masuk`; FAB plus dan dot indicator dihapus dari daftar komponen; tab `Resep` menuju `Resep`; `Akun & keamanan` menuju `Ubah profil`; satuan dapur dipakai apa adanya dengan berat gram sebagai perkiraan; jumlah frame per batch disesuaikan menjadi 8/11/7/17/6 (total 49).
