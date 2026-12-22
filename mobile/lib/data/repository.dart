@@ -191,10 +191,9 @@ class AppRepository {
 
   List<StockDelta> lastCookDeltas = const [];
 
-  UserProfile profile = const UserProfile(name: 'Nadia', email: 'nadia@kos.id');
+  UserProfile profile = const UserProfile(name: 'Dewantie', email: 'name@example.com');
   ReminderSettings reminder = ReminderSettings(active: true, time: '08.00');
 
-  bool loggedIn = false;
   String toast = '';
   int horizon = 5;
   String activeDay = 'Sen 22';
@@ -217,5 +216,4 @@ class AppRepository {
 
   final Set<String> shoppingChecked = {};
 
-  final Set<String> knownEmails = {'nadia@kos.id'};
 }

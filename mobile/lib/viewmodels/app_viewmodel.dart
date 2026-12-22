@@ -1,13 +1,23 @@
 import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../data/auth_repository.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 
 class AppViewModel extends ChangeNotifier {
   final AppRepository _repo = AppRepository();
+  final AuthRepository _authRepository;
+
+  AppViewModel({AuthRepository? authRepository}) : _authRepository = authRepository ?? AuthRepository();
 
   final Map<String, String> _draft = {};
   final Map<String, String> _errors = {};
+  bool _authInitializing = true;
+  bool _authBusy = false;
+  AuthUser? _currentUser;
+  AuthSession? _currentSession;
+  List<AuthSession> _sessions = const [];
 
   List<PantryItem> get pantry => List.unmodifiable(_repo.pantry);
   List<PantryItem> get activePantry => _repo.pantry.where((p) => !p.isOutOfStock).toList();
@@ -20,7 +30,21 @@ class AppViewModel extends ChangeNotifier {
   MealPlan? get plan => _repo.plan;
   UserProfile get profile => _repo.profile;
   ReminderSettings get reminder => _repo.reminder;
-  bool get loggedIn => _repo.loggedIn;
+  bool get loggedIn => _currentUser != null;
+  String get authDestination => _currentUser?.emailVerified == true ? 'Stok' : 'Verifikasi email';
+  bool get authInitializing => _authInitializing;
+  bool get authBusy => _authBusy;
+  AuthUser? get currentUser => _currentUser;
+  String get displayName {
+    final user = _currentUser;
+    if (user == null) return _repo.profile.name;
+    final name = user.name?.trim();
+    return name == null || name.isEmpty ? user.email.split('@').first : name;
+  }
+
+  String get displayEmail => _currentUser?.email ?? _repo.profile.email;
+  String? get currentSessionId => _currentSession?.id;
+  List<AuthSession> get sessionsList => List.unmodifiable(_sessions);
   String get toast => _repo.toast;
   int get horizon => _repo.horizon;
   String get activeDay => _repo.activeDay;
@@ -143,20 +167,14 @@ class AppViewModel extends ChangeNotifier {
 
   int recipeUsageCount(String ingredientName) {
     final norm = normalizeName(ingredientName).toLowerCase();
-    return _repo.recipes
-        .where((r) => r.ingredients.any((i) => normalizeName(i.name).toLowerCase() == norm))
-        .length;
+    return _repo.recipes.where((r) => r.ingredients.any((i) => normalizeName(i.name).toLowerCase() == norm)).length;
   }
 
-  PantryItem get selectedIngredient => _repo.pantry.firstWhere(
-        (p) => p.name == _repo.selectedIngredientName,
-        orElse: () => _repo.pantry.first,
-      );
+  PantryItem get selectedIngredient =>
+      _repo.pantry.firstWhere((p) => p.name == _repo.selectedIngredientName, orElse: () => _repo.pantry.first);
 
-  Recipe get selectedRecipe => allSearchableRecipes.firstWhere(
-        (r) => r.name == _repo.selectedRecipeName,
-        orElse: () => _repo.recipes.first,
-      );
+  Recipe get selectedRecipe =>
+      allSearchableRecipes.firstWhere((r) => r.name == _repo.selectedRecipeName, orElse: () => _repo.recipes.first);
 
   CookedLog? get selectedCookLog {
     for (final log in _repo.cookedLogs) {
@@ -217,9 +235,7 @@ class AppViewModel extends ChangeNotifier {
   List<({PantryItem? item, String displayName, String meta, bool isAlias})> searchPantry(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) {
-      return activePantry
-          .map((p) => (item: p, displayName: p.name, meta: p.amountLabel, isAlias: false))
-          .toList();
+      return activePantry.map((p) => (item: p, displayName: p.name, meta: p.amountLabel, isAlias: false)).toList();
     }
     final results = <({PantryItem? item, String displayName, String meta, bool isAlias})>[];
     final seen = <String>{};
@@ -269,11 +285,8 @@ class AppViewModel extends ChangeNotifier {
 
   int favoriteCount(String name) => _repo.globalFavoriteCounts[name] ?? 0;
 
-  Recipe get featuredRecipe => _repo.recipes.reduce(
-        (best, r) => favoriteCount(r.name) > favoriteCount(best.name) ? r : best,
-      );
-
-  bool isKnownEmail(String email) => _repo.knownEmails.contains(email.trim().toLowerCase());
+  Recipe get featuredRecipe =>
+      _repo.recipes.reduce((best, r) => favoriteCount(r.name) > favoriteCount(best.name) ? r : best);
 
   void toggleFavorite(String name) {
     if (!_repo.favoriteRecipes.remove(name)) {
@@ -292,6 +305,7 @@ class AppViewModel extends ChangeNotifier {
   void setDraft(String key, String value) {
     _draft[key] = value;
     _errors.remove(key);
+    _errors.remove('auth');
     notifyListeners();
   }
 
@@ -326,45 +340,301 @@ class AppViewModel extends ChangeNotifier {
     return ok;
   }
 
-  void login() {
-    if (!validate(['email', 'password'])) return;
-    if (isKnownEmail(draft('email'))) {
-      _repo.loggedIn = true;
-      _repo.toast = '';
+  Future<void> restoreSession() async {
+    try {
+      final info = await _authRepository.sessionInfo();
+      _currentUser = info.user;
+      _currentSession = info.session;
+      if (!info.user.emailVerified) {
+        _draft['email'] = info.user.email;
+        _draft['otpPurpose'] = 'email-verification';
+      }
+    } on AuthFailure catch (failure) {
+      await _authRepository.clearToken();
+      if (failure.code != 'unauthorized') _errors['startup'] = failure.message;
+    } finally {
+      _authInitializing = false;
+      notifyListeners();
     }
-    notifyListeners();
   }
 
-  void register() {
-    if (!validate(['email', 'password', 'confirm'])) return;
+  Future<bool> login() async {
+    if (!validate(['email', 'password'])) return false;
+    _authBusy = true;
+    _errors.remove('auth');
+    notifyListeners();
+    try {
+      final user = await _authRepository.login(email: draft('email').trim(), password: draft('password'));
+      await _setAuthenticated(user);
+      if (!user.emailVerified) {
+        _draft['email'] = user.email;
+        _draft['otpPurpose'] = 'email-verification';
+      }
+      return true;
+    } on AuthFailure catch (failure) {
+      _errors['auth'] = failure.message;
+      return false;
+    } finally {
+      _authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> register() async {
+    if (!validate(['email', 'password', 'confirm'])) return false;
     if (draft('password').trim().length < 8) {
       _errors['password'] = 'Minimal 8 karakter.';
       notifyListeners();
-      return;
+      return false;
     }
     if (draft('password') != draft('confirm')) {
       _errors['confirm'] = 'Kata sandi tidak sama.';
       notifyListeners();
-      return;
+      return false;
     }
-    if (draft('agree') == 'false') {
+    if (draft('agree') != 'true') {
       _errors['agree'] = 'Setujui penyimpanan data stok dulu.';
       notifyListeners();
-      return;
+      return false;
     }
-    _repo.knownEmails.add(draft('email').trim().toLowerCase());
-    _repo.loggedIn = true;
+    _authBusy = true;
+    _errors.remove('auth');
+    notifyListeners();
+    try {
+      await _setAuthenticated(
+        await _authRepository.register(
+          email: draft('email').trim(),
+          password: draft('password'),
+          name: draft('name').trim().isEmpty ? null : draft('name').trim(),
+        ),
+      );
+      _draft['otpPurpose'] = 'email-verification';
+      _repo.toast = 'Kode verifikasi dikirim ke emailmu.';
+      return true;
+    } on AuthFailure catch (failure) {
+      _errors['auth'] = failure.message;
+      return false;
+    } finally {
+      _authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _setAuthenticated(AuthUser user) async {
+    _currentUser = user;
+    _repo.toast = '';
+    try {
+      _currentSession = (await _authRepository.sessionInfo()).session;
+    } catch (_) {
+      _currentSession = null;
+    }
     notifyListeners();
   }
 
-  void requestPasswordReset() {
-    if (!validate(['email'])) return;
-    _repo.toast = 'Tautan reset dikirim ke emailmu.';
+  Future<bool> requestPasswordReset() async {
+    if (!validate(['email'])) return false;
+    _authBusy = true;
     notifyListeners();
+    try {
+      await _authRepository.requestPasswordReset(draft('email').trim());
+      _repo.toast = 'Jika email terdaftar, tautan reset akan dikirim.';
+      return true;
+    } on AuthFailure catch (failure) {
+      _errors['auth'] = failure.message;
+      return false;
+    } finally {
+      _authBusy = false;
+      notifyListeners();
+    }
   }
 
-  void logout() {
-    _repo.loggedIn = false;
+  Future<bool> resetPassword() async {
+    if (!validate(['password', 'confirm'])) return false;
+    if (draft('password').length < 8) {
+      _errors['password'] = 'Minimal 8 karakter.';
+      notifyListeners();
+      return false;
+    }
+    if (draft('password') != draft('confirm')) {
+      _errors['confirm'] = 'Kata sandi tidak sama.';
+      notifyListeners();
+      return false;
+    }
+    _authBusy = true;
+    notifyListeners();
+    try {
+      await _authRepository.resetPassword(token: draft('resetToken'), newPassword: draft('password'));
+      await _authRepository.clearToken();
+      _currentUser = null;
+      _currentSession = null;
+      _repo.toast = 'Kata sandi diperbarui. Silakan masuk.';
+      return true;
+    } on AuthFailure catch (failure) {
+      _errors['auth'] = failure.message;
+      return false;
+    } finally {
+      _authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> changePassword() async {
+    if (!validate(['currentPassword', 'newPassword', 'confirm'])) return false;
+    if (draft('newPassword').length < 8) {
+      _errors['newPassword'] = 'Minimal 8 karakter.';
+      notifyListeners();
+      return false;
+    }
+    if (draft('newPassword') != draft('confirm')) {
+      _errors['confirm'] = 'Kata sandi tidak sama.';
+      notifyListeners();
+      return false;
+    }
+    _authBusy = true;
+    notifyListeners();
+    try {
+      await _authRepository.changePassword(
+        currentPassword: draft('currentPassword'),
+        newPassword: draft('newPassword'),
+      );
+      _repo.toast = 'Kata sandi berhasil diubah.';
+      return true;
+    } on AuthFailure catch (failure) {
+      _errors['auth'] = failure.message;
+      return false;
+    } finally {
+      _authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> requestEmailVerificationOtp() async {
+    if (!validate(['email'])) return false;
+    _authBusy = true;
+    notifyListeners();
+    try {
+      await _authRepository.requestEmailVerificationOtp(draft('email').trim());
+      _draft['otpPurpose'] = 'email-verification';
+      _repo.toast = 'Kode OTP dikirim ke emailmu.';
+      return true;
+    } on AuthFailure catch (failure) {
+      _errors['auth'] = failure.message;
+      return false;
+    } finally {
+      _authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> verifyEmailOtp() async {
+    if (!validate(['email', 'otp'])) return false;
+    _authBusy = true;
+    notifyListeners();
+    try {
+      _currentUser = await _authRepository.verifyEmailOtp(email: draft('email').trim(), code: draft('otp').trim());
+      _repo.toast = 'Email berhasil diverifikasi.';
+      return true;
+    } on AuthFailure catch (failure) {
+      _errors['auth'] = failure.message;
+      return false;
+    } finally {
+      _authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> startGoogleSignIn() async {
+    _authBusy = true;
+    _errors.remove('auth');
+    notifyListeners();
+    try {
+      final url = await _authRepository.googleAuthorizationUrl();
+      final launched = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (!launched) throw const AuthFailure('Tidak bisa membuka halaman Google.');
+      return true;
+    } on AuthFailure catch (failure) {
+      _errors['auth'] = failure.message;
+      return false;
+    } catch (_) {
+      _errors['auth'] = 'Tidak bisa membuka halaman Google. Coba lagi.';
+      return false;
+    } finally {
+      _authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> handleAuthDeepLink(Uri uri) async {
+    final segments = uri.pathSegments;
+    final action = segments.isEmpty ? '' : segments.last;
+    final token = uri.queryParameters['token'];
+    final code = uri.queryParameters['code'];
+    _authBusy = true;
+    notifyListeners();
+    try {
+      if (action == 'reset-password' && token != null) {
+        _draft['resetToken'] = token;
+        _errors.remove('auth');
+        return 'Atur ulang kata sandi';
+      }
+      if (action == 'google' && uri.queryParameters['error'] != null) {
+        _errors['auth'] = 'Login Google gagal (${uri.queryParameters['error']}).';
+        return 'Masuk';
+      }
+      if (action == 'google' && code != null) {
+        await _setAuthenticated(await _authRepository.exchangeGoogleCode(code));
+        return authDestination;
+      }
+    } on AuthFailure catch (failure) {
+      _errors['auth'] = failure.message;
+      return loggedIn ? authDestination : 'Masuk';
+    } finally {
+      _authBusy = false;
+      notifyListeners();
+    }
+    return null;
+  }
+
+  Future<void> loadSessions() async {
+    _authBusy = true;
+    _errors.remove('auth');
+    notifyListeners();
+    try {
+      _sessions = await _authRepository.sessions();
+    } on AuthFailure catch (failure) {
+      _errors['auth'] = failure.message;
+    } finally {
+      _authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> revokeSession(String id) async {
+    _authBusy = true;
+    notifyListeners();
+    try {
+      await _authRepository.revokeSession(id);
+      if (id == _currentSession?.id) {
+        await _authRepository.clearToken();
+        _currentUser = null;
+      }
+      await loadSessions();
+    } on AuthFailure catch (failure) {
+      _errors['auth'] = failure.message;
+      notifyListeners();
+    } finally {
+      _authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> logout({bool allSessions = false}) async {
+    try {
+      await _authRepository.logout(allSessions: allSessions);
+    } catch (_) {}
+    _currentUser = null;
+    _currentSession = null;
+    _sessions = const [];
     notifyListeners();
   }
 
@@ -436,7 +706,13 @@ class AppViewModel extends ChangeNotifier {
     return true;
   }
 
-  bool updatePantryItem(String name, {String? amountText, String? unitText, String? purchaseDate, String? exactExpiry}) {
+  bool updatePantryItem(
+    String name, {
+    String? amountText,
+    String? unitText,
+    String? purchaseDate,
+    String? exactExpiry,
+  }) {
     final index = _repo.pantry.indexWhere((p) => p.name == name);
     if (index == -1) return false;
     final old = _repo.pantry[index];
@@ -517,7 +793,9 @@ class AppViewModel extends ChangeNotifier {
         final item = _repo.pantry[telurIdx];
         final after = (item.amount - 2).clamp(0.0, double.infinity);
         _repo.pantry[telurIdx] = item.copyWith(amount: after, status: after <= 0 ? 'Habis' : item.status);
-        deltas.add(StockDelta(name: 'Telur', amount: item.amount - after, unit: item.unit, before: item.amount, after: after));
+        deltas.add(
+          StockDelta(name: 'Telur', amount: item.amount - after, unit: item.unit, before: item.amount, after: after),
+        );
       }
     }
 
@@ -575,7 +853,9 @@ class AppViewModel extends ChangeNotifier {
         }
         if (log.mealPlanEntryId != null && _repo.plan != null) {
           final updatedDays = _repo.plan!.days.map((d) {
-            final updatedMeals = d.meals.map((m) => m.id == log.mealPlanEntryId ? m.copyWith(cooked: false) : m).toList();
+            final updatedMeals = d.meals
+                .map((m) => m.id == log.mealPlanEntryId ? m.copyWith(cooked: false) : m)
+                .toList();
             return d.copyWith(meals: updatedMeals);
           }).toList();
           _repo.plan = _repo.plan!.copyWith(days: updatedDays);
@@ -588,7 +868,8 @@ class AppViewModel extends ChangeNotifier {
   }
 
   void addMealToPlan(String dayLabel, String recipeName, {int? portionsOverride}) {
-    final current = _repo.plan ??
+    final current =
+        _repo.plan ??
         const MealPlan(
           name: 'Rencana 5 hari',
           dateRange: '22–26 Des 2026',
@@ -607,10 +888,7 @@ class AppViewModel extends ChangeNotifier {
     final updatedDays = current.days.map((d) {
       if (d.day != dayLabel) return d;
       final newMeals = [...d.meals, PlannedMeal(id: mealId, recipeName: recipeName, portions: usedPortions)];
-      return d.copyWith(
-        meals: newMeals,
-        menu: newMeals.map((m) => m.recipeName).join(' + '),
-      );
+      return d.copyWith(meals: newMeals, menu: newMeals.map((m) => m.recipeName).join(' + '));
     }).toList();
     final built = updatedDays.where((d) => d.meals.isNotEmpty).length;
     _repo.plan = current.copyWith(days: updatedDays, daysBuilt: built);
@@ -635,12 +913,8 @@ class AppViewModel extends ChangeNotifier {
   List<DaySimulation> simulatePlan() {
     final plan = _repo.plan;
     if (plan == null) return const [];
-    final remaining = <String, double>{
-      for (final p in _repo.pantry) normalizeName(p.name).toLowerCase(): p.amount,
-    };
-    final units = <String, String>{
-      for (final p in _repo.pantry) normalizeName(p.name).toLowerCase(): p.unit,
-    };
+    final remaining = <String, double>{for (final p in _repo.pantry) normalizeName(p.name).toLowerCase(): p.amount};
+    final units = <String, String>{for (final p in _repo.pantry) normalizeName(p.name).toLowerCase(): p.unit};
     final results = <DaySimulation>[];
     for (var i = 0; i < plan.days.length; i++) {
       final day = plan.days[i];
@@ -671,15 +945,17 @@ class AppViewModel extends ChangeNotifier {
           }
         }
       }
-      results.add(DaySimulation(
-        label: 'Hari ${i + 1}',
-        shortLabel: 'H${i + 1}',
-        meals: day.meals.map((m) => m.recipeName).toList(),
-        needsRestock: shortages.isNotEmpty,
-        shortages: shortages,
-        remainingAfter: Map.from(remaining),
-        shortageRows: shortageRows,
-      ));
+      results.add(
+        DaySimulation(
+          label: 'Hari ${i + 1}',
+          shortLabel: 'H${i + 1}',
+          meals: day.meals.map((m) => m.recipeName).toList(),
+          needsRestock: shortages.isNotEmpty,
+          shortages: shortages,
+          remainingAfter: Map.from(remaining),
+          shortageRows: shortageRows,
+        ),
+      );
     }
     return results;
   }
@@ -731,20 +1007,45 @@ class AppViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool updateProfile({String? nameOverride, String? emailOverride}) {
+  Future<bool> updateProfile({String? nameOverride, String? emailOverride}) async {
     final name = (nameOverride ?? draft('name')).trim();
     final email = (emailOverride ?? draft('email')).trim();
     _errors.clear();
     if (name.isEmpty) _errors['name'] = 'Kolom ini belum diisi.';
     if (email.isEmpty) _errors['email'] = 'Kolom ini belum diisi.';
+    if (_currentUser == null) _errors['auth'] = 'Masuk dulu untuk mengubah profil.';
     if (_errors.isNotEmpty) {
       notifyListeners();
       return false;
     }
-    _repo.profile = UserProfile(name: name, email: email);
-    _repo.toast = 'Profil diperbarui';
+    final emailChanged = email.toLowerCase() != _currentUser!.email.toLowerCase();
+    _authBusy = true;
     notifyListeners();
-    return true;
+    try {
+      final user = await _authRepository.updateProfile(name: name, email: email);
+      _currentUser = user;
+      _repo.profile = UserProfile(name: displayName, email: user.email);
+      if (emailChanged) {
+        _draft['email'] = user.email;
+        _draft['otpPurpose'] = 'email-verification';
+        try {
+          await _authRepository.requestEmailVerificationOtp(user.email);
+          _repo.toast = 'Profil tersimpan. Kode verifikasi dikirim ke email baru.';
+        } on AuthFailure catch (failure) {
+          _errors['auth'] = failure.message;
+          _repo.toast = 'Profil tersimpan. Kirim ulang kode verifikasi dari layar berikutnya.';
+        }
+      } else {
+        _repo.toast = 'Profil berhasil disimpan.';
+      }
+      return true;
+    } on AuthFailure catch (failure) {
+      _errors['auth'] = failure.message;
+      return false;
+    } finally {
+      _authBusy = false;
+      notifyListeners();
+    }
   }
 
   void setReminder({bool? active, String? time}) {

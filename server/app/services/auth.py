@@ -150,7 +150,6 @@ async def register(
 ) -> tuple[User, str, AuthSession]:
     email = normalize_email(email)
     validate_password(password)
-    settings = get_settings()
     existing = await find_user_by_email(session, email)
     if existing is not None:
         await run_in_threadpool(hash_password, password)
@@ -168,15 +167,12 @@ async def register(
         )
     )
     token, session_row = await create_session(session, user.id, ip_address, user_agent)
-    verification_token = await create_verification(
-        session,
-        email,
-        PURPOSE_EMAIL_VERIFICATION,
-        settings.email_verification_expire_minutes,
-    )
     await session.commit()
     await session.refresh(user)
-    await send_verification_email(sender, email, verification_token, user.name)
+    try:
+        await request_otp(session, sender, email, "email-verification")
+    except Exception:
+        logger.exception("Gagal mengirim OTP verifikasi email")
     return user, token, session_row
 
 

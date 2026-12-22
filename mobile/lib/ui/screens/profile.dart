@@ -18,7 +18,9 @@ final Map<String, ScreenSpec> profileScreens = {
     chef: false,
     body: (c) {
       final vm = AppScope.of(c);
-      final initial = vm.profile.name.isEmpty ? 'N' : vm.profile.name[0].toUpperCase();
+      final displayName = vm.displayName;
+      final displayEmail = vm.displayEmail;
+      final initial = displayName.isEmpty ? 'N' : displayName[0].toUpperCase();
       return [
         GestureDetector(
           onTap: () => Navigator.of(c).pushNamed('Ubah profil'),
@@ -42,9 +44,9 @@ final Map<String, ScreenSpec> profileScreens = {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(vm.profile.name, style: AppTheme.header.copyWith(fontSize: 20)),
+                      Text(displayName, style: AppTheme.header.copyWith(fontSize: 20)),
                       gap(2),
-                      metaText(vm.profile.email),
+                      metaText(displayEmail),
                     ],
                   ),
                 ),
@@ -61,22 +63,10 @@ final Map<String, ScreenSpec> profileScreens = {
           title: 'Tentang normalisasi & perkiraan',
           onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi & perkiraan'),
         ),
-        ProfileMenuRow(
-          title: 'Resep favorit',
-          onTap: () => Navigator.of(c).pushNamed('Resep favorit'),
-        ),
-        ProfileMenuRow(
-          title: 'Riwayat masak',
-          onTap: () => Navigator.of(c).pushNamed('Riwayat masak'),
-        ),
-        ProfileMenuRow(
-          title: 'Akun & keamanan',
-          onTap: () => Navigator.of(c).pushNamed('Ubah profil'),
-        ),
-        ProfileMenuRow(
-          title: 'Ubah profil',
-          onTap: () => Navigator.of(c).pushNamed('Ubah profil'),
-        ),
+        ProfileMenuRow(title: 'Resep favorit', onTap: () => Navigator.of(c).pushNamed('Resep favorit')),
+        ProfileMenuRow(title: 'Riwayat masak', onTap: () => Navigator.of(c).pushNamed('Riwayat masak')),
+        ProfileMenuRow(title: 'Akun & keamanan', onTap: () => Navigator.of(c).pushNamed('Akun & keamanan')),
+        ProfileMenuRow(title: 'Ubah profil', onTap: () => Navigator.of(c).pushNamed('Ubah profil')),
         ProfileMenuRow(
           title: 'Pengingat kedaluwarsa',
           subtitle: '${vm.reminder.active ? 'Aktif' : 'Nonaktif'} · ${vm.reminder.time}',
@@ -98,8 +88,8 @@ final Map<String, ScreenSpec> profileScreens = {
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
-      final nameVal = _d(c, 'profileName', vm.profile.name);
-      final emailVal = _d(c, 'profileEmail', vm.profile.email);
+      final nameVal = _d(c, 'profileName', vm.displayName);
+      final emailVal = _d(c, 'profileEmail', vm.displayEmail);
       return [
         const DisplayTitle('Ubah', highlight: 'profil.'),
         gap(16),
@@ -118,11 +108,18 @@ final Map<String, ScreenSpec> profileScreens = {
           onChanged: (v) => vm.setDraft('profileEmail', v),
         ),
         gap(22),
-        NeuButton('Simpan perubahan', onTap: () {
-          if (vm.updateProfile(nameOverride: nameVal, emailOverride: emailVal)) {
-            Navigator.of(c).pushNamed('Profil');
-          }
-        }),
+        if (vm.error('auth').isNotEmpty) ...[gap(10), SoftBanner(vm.error('auth'), kind: SoftBannerKind.danger)],
+        NeuButton(
+          'Simpan perubahan',
+          onTap: vm.authBusy
+              ? null
+              : () async {
+                  if (await vm.updateProfile(nameOverride: nameVal, emailOverride: emailVal) && c.mounted) {
+                    final route = vm.currentUser?.emailVerified == true ? 'Profil' : 'Verifikasi email';
+                    Navigator.of(c).pushNamedAndRemoveUntil(route, (_) => false);
+                  }
+                },
+        ),
       ];
     },
   ),
@@ -141,18 +138,17 @@ final Map<String, ScreenSpec> profileScreens = {
           onChanged: (v) => vm.setReminder(active: v == 'Aktif'),
         ),
         gap(18),
-        FormBox(
-          label: 'Jam pengingat',
-          value: timeVal,
-          onChanged: (v) => vm.setDraft('reminderTime', v),
-        ),
+        FormBox(label: 'Jam pengingat', value: timeVal, onChanged: (v) => vm.setDraft('reminderTime', v)),
         gap(14),
         const SoftBanner('Kami mengingatkan bahan yang mendekati perkiraan kedaluwarsa.'),
         gap(22),
-        NeuButton('Simpan', onTap: () {
-          vm.setReminder(time: timeVal);
-          Navigator.of(c).pushNamed('Profil');
-        }),
+        NeuButton(
+          'Simpan',
+          onTap: () {
+            vm.setReminder(time: timeVal);
+            Navigator.of(c).pushNamed('Profil');
+          },
+        ),
       ];
     },
   ),
@@ -164,15 +160,24 @@ final Map<String, ScreenSpec> profileScreens = {
       gap(16),
       sectionTitle('Normalisasi'),
       gap(8),
-      metaText('3 buah tomat = 300 g. Tabel konversi yang sama dipakai stok, resep, dan planner. Nilai asli tetap ditampilkan.', color: cBody),
+      metaText(
+        '3 buah tomat = 300 g. Tabel konversi yang sama dipakai stok, resep, dan planner. Nilai asli tetap ditampilkan.',
+        color: cBody,
+      ),
       gap(20),
       sectionTitle('Perkiraan kedaluwarsa'),
       gap(8),
-      metaText('Tanggal beli + shelf_life_days. Ini perkiraan. Tanggal pasti dari label kemasan bisa meng-overwrite.', color: cBody),
+      metaText(
+        'Tanggal beli + shelf_life_days. Ini perkiraan. Tanggal pasti dari label kemasan bisa meng-overwrite.',
+        color: cBody,
+      ),
       gap(20),
       sectionTitle('Bahan pribadi'),
       gap(8),
-      metaText('Bahan yang kamu input sendiri hanya terlihat oleh akunmu dan tidak menaikkan skor resep mana pun.', color: cBody),
+      metaText(
+        'Bahan yang kamu input sendiri hanya terlihat oleh akunmu dan tidak menaikkan skor resep mana pun.',
+        color: cBody,
+      ),
       gap(24),
       NeuButton('Mengerti', primary: false, onTap: () => Navigator.of(c).pop()),
     ],
@@ -216,9 +221,9 @@ final Map<String, ScreenSpec> profileScreens = {
         primary: 'Keluar',
         dangerPrimary: true,
         onSecondary: () => Navigator.of(c).pop(),
-        onPrimary: () {
-          AppScope.of(c).logout();
-          Navigator.of(c).pushNamedAndRemoveUntil('Splash', (_) => false);
+        onPrimary: () async {
+          await AppScope.of(c).logout();
+          if (c.mounted) Navigator.of(c).pushNamedAndRemoveUntil('Splash', (_) => false);
         },
       ),
     ],

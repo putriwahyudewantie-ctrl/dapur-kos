@@ -9,7 +9,7 @@ from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.deps import AuthContext, get_auth_context
 from app.core.email import EmailSender, get_email_sender
-from app.core.exceptions import AppError, InvalidTokenError
+from app.core.exceptions import AppError
 from app.core.rate_limit import rate_limiter
 from app.models.user import User
 from app.schemas.auth import (
@@ -217,12 +217,12 @@ async def request_otp(
     return StatusResponse()
 
 
-@router.post("/otp/verify", response_model=AuthResponse)
+@router.post("/otp/verify", response_model=AuthResponse | UserOut)
 async def verify_otp(
     body: OtpVerify,
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
-) -> AuthResponse:
+) -> AuthResponse | UserOut:
     ip = client_ip(request)
     await rate_limiter.hit(f"otp-verify:{ip}:{body.email.lower()}", 60, 5)
     user, token, session_row = await auth_service.verify_otp(
@@ -234,7 +234,7 @@ async def verify_otp(
         client_user_agent(request),
     )
     if token is None or session_row is None:
-        raise InvalidTokenError("Kode ini tidak menghasilkan sesi")
+        return user_out(user)
     return AuthResponse(
         token=token,
         expires_at=session_row.expires_at,

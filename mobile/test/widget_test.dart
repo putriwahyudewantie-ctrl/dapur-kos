@@ -32,7 +32,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lupa kata sandi?'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'nadia@kos.id');
+    await tester.enterText(find.byType(TextField).first, 'name@example.com');
     await tester.tap(find.text('Kirim tautan'));
     await tester.pumpAndSettle();
 
@@ -137,7 +137,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Daftar').last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), 'nadia@kos.id');
+    await tester.enterText(find.byType(TextField).at(0), 'name@example.com');
     await tester.enterText(find.byType(TextField).at(1), 'rahasia123');
     await tester.enterText(find.byType(TextField).at(2), 'rahasia123');
     await tester.tap(find.text('Buat akun'));

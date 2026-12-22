@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 class IngredientOut(BaseModel):
@@ -183,7 +183,7 @@ class ProfileOut(BaseModel):
 
 class ProfileUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=120)
-    email: str | None = Field(default=None, min_length=3, max_length=320)
+    email: EmailStr | None = None
 
     @field_validator("email")
     @classmethod

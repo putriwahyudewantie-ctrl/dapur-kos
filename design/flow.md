@@ -135,7 +135,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 
 - **Tujuan:** pengguna masuk dengan email dan kata sandi.
 - **Blok:** header back berupa panah polos tanpa lingkaran (y≈70); judul serif `Selamat datang kembali.` dengan `kembali` kuning (y≈140); field email (y≈250); field kata sandi + toggle mata (y≈320); link `Lupa kata sandi?`; tombol utama `Masuk` (y≈430); divider `atau` (y≈496); tombol sekunder `Daftar` (y≈530); teks bantuan (y≈600). Link `Lupa kata sandi?` mengikuti keputusan §14.1 yang membatalkan keputusan lama.
-- **Konten:** email `nadia@kos.id`, kata sandi `••••••••`, `Lupa kata sandi?`, `Masuk`, `Daftar`, `Belum punya akun? Daftar sekarang`.
+- **Konten:** email `name@example.com`, kata sandi `••••••••`, `Lupa kata sandi?`, `Masuk`, `Daftar`, `Belum punya akun? Daftar sekarang`.
 - **Komponen:** tombol back panah polos, display, field form, text link, tombol utama, tombol sekunder.
 - **Interaksi:**
 
@@ -154,7 +154,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 
 - **Tujuan:** membuat akun baru.
 - **Blok:** header back berupa panah polos tanpa lingkaran; judul `Mulai dari dapurmu.` dengan `dapurmu` kuning; field email; field kata sandi; field konfirmasi kata sandi; checkbox `Setuju untuk menyimpan data stok saya`; tombol utama `Buat akun`; link `Sudah punya akun? Masuk`.
-- **Konten:** `nadia@kos.id`, `Buat akun`, hint `Minimal 8 karakter`.
+- **Konten:** `name@example.com`, `Buat akun`, hint `Minimal 8 karakter`.
 - **Komponen:** field form, checkbox, tombol utama, text link.
 - **Interaksi:**
 
@@ -676,7 +676,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Profil
 
 - **Tujuan:** akun, preferensi, dan pintu ke penjelasan data.
-- **Blok:** header judul `Profil`; kartu avatar + nama `Nadia` + email `nadia@kos.id` (menuju `Ubah profil`); baris `Stok & satuan`, `Tentang normalisasi & perkiraan`, `Riwayat masak`, `Akun & keamanan`, `Ubah profil`, `Pengingat kedaluwarsa`; baris `Keluar` dengan teks danger; tab bar `Profil` aktif.
+- **Blok:** header judul `Profil`; kartu avatar + nama `Dewantie` + email `name@example.com` (menuju `Ubah profil`); baris `Stok & satuan`, `Tentang normalisasi & perkiraan`, `Riwayat masak`, `Akun & keamanan`, `Ubah profil`, `Pengingat kedaluwarsa`; baris `Keluar` dengan teks danger; tab bar `Profil` aktif.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -738,13 +738,13 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Lupa kata sandi
 
 - **Tujuan:** meminta tautan reset saat kata sandi terlupa (membatalkan §14.1).
-- **Blok:** header back; judul `Reset kata sandi.`; field email `nadia@kos.id`; helper `Kami kirim tautan ke email ini.`; tombol `Kirim tautan`; link `Kembali ke masuk`.
+- **Blok:** header back; judul `Reset kata sandi.`; field email `name@example.com`; helper `Kami kirim tautan ke email ini.`; tombol `Kirim tautan`; link `Kembali ke masuk`.
 - **Interaksi:** Back / `Kembali ke masuk` → Masuk; `Kirim tautan` → toast `Tautan terkirim` (afterDelay 2500ms → balik).
 
 #### Ubah profil
 
 - **Tujuan:** mengubah nama dan email akun (membatalkan §14.4 untuk baris `Akun & keamanan`).
-- **Blok:** header back; judul `Ubah profil.`; field `Nadia`, `nadia@kos.id`; tombol `Simpan perubahan`.
+- **Blok:** header back; judul `Ubah profil.`; field `Dewantie`, `name@example.com`; tombol `Simpan perubahan`.
 - **Interaksi:** Back / `Simpan perubahan` → Profil.
 
 #### Pengingat kedaluwarsa

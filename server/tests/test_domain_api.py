@@ -56,7 +56,7 @@ async def test_personal_ingredient_is_private_and_not_used_for_recipes(
         "/pantry",
         headers=headers,
         json={
-            "name": "Saus racikan Nadia",
+            "name": "Saus racikan Dewantie",
             "quantity": "1",
             "unit": "botol",
             "personal": True,
@@ -66,10 +66,10 @@ async def test_personal_ingredient_is_private_and_not_used_for_recipes(
     assert added.json()["personal"] is True
 
     catalog = await client.get("/ingredients?q=saus", headers=headers)
-    assert [item["name"] for item in catalog.json()] == ["Saus racikan Nadia"]
+    assert [item["name"] for item in catalog.json()] == ["Saus racikan Dewantie"]
     recipes = await client.get("/recipes/recommendations", headers=headers)
     assert all(
-        "Saus racikan Nadia" not in recipe["missing_ingredients"]
+        "Saus racikan Dewantie" not in recipe["missing_ingredients"]
         for recipe in recipes.json()
     )
 
@@ -202,10 +202,10 @@ async def test_profile_and_expiry_preferences(client, db_session):
     profile = await client.patch(
         "/users/me",
         headers=headers,
-        json={"name": "Nadia", "email": "NADIA@example.com"},
+        json={"name": "Dewantie", "email": "Dewantie@example.com"},
     )
     assert profile.status_code == 200
-    assert profile.json()["email"] == "nadia@example.com"
+    assert profile.json()["email"] == "Dewantie@example.com"
     assert profile.json()["email_verified"] is False
 
     preference = await client.patch(

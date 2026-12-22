@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
@@ -5,10 +8,6 @@ import 'ui/common.dart';
 import 'ui/screens.dart';
 import 'viewmodels/app_viewmodel.dart';
 
-/// Entry point aplikasi — MVVM:
-/// Model  : lib/data/models.dart + repository.dart
-/// ViewModel: lib/viewmodels/app_viewmodel.dart
-/// View   : lib/ui/screens.dart + common.dart
 class DapurKosApp extends StatefulWidget {
   final AppViewModel? viewModel;
 
@@ -20,19 +19,61 @@ class DapurKosApp extends StatefulWidget {
 
 class _DapurKosAppState extends State<DapurKosApp> {
   late final AppViewModel _viewModel = widget.viewModel ?? AppViewModel();
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  final Completer<void> _ready = Completer<void>();
+  late final AppLinks _appLinks;
+  StreamSubscription<Uri>? _linkSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _appLinks = AppLinks();
+    _linkSubscription = _appLinks.uriLinkStream.listen((uri) async {
+      await _ready.future;
+      await _handleAuthLink(uri);
+    });
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    await _viewModel.restoreSession();
+    if (!_ready.isCompleted) _ready.complete();
+    if (_viewModel.loggedIn) _goTo(_viewModel.authDestination);
+    try {
+      final initialLink = await _appLinks.getInitialLink();
+      if (initialLink != null) await _handleAuthLink(initialLink);
+    } catch (_) {}
+  }
+
+  Future<void> _handleAuthLink(Uri uri) async {
+    final route = await _viewModel.handleAuthDeepLink(uri);
+    if (route != null) _goTo(route);
+  }
+
+  void _goTo(String route) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _navigatorKey.currentState?.pushNamedAndRemoveUntil(route, (_) => false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _linkSubscription?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return AppScope(
       viewModel: _viewModel,
       child: MaterialApp(
+        navigatorKey: _navigatorKey,
         title: 'Dapur Kos',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.data,
         initialRoute: 'Splash',
         routes: {
-          for (final entry in screens.entries)
-            entry.key: (_) => DapurKosScreen(route: entry.key, spec: entry.value),
+          for (final entry in screens.entries) entry.key: (_) => DapurKosScreen(route: entry.key, spec: entry.value),
         },
       ),
     );
