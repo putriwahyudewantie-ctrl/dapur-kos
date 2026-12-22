@@ -119,9 +119,9 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Splash
 
 - **Tujuan:** menyiapkan sesi dan memberi pintu masuk ke Masuk.
-- **Blok:** latar kreatif penuh; ilustrasi panci + daun 160px di tengah (y≈250); wordmark `Dapur Kos` serif 28px (y≈430); tagline `Masak dari yang kamu punya.` 15px (y≈470); tombol utama `Mulai` (y≈646, lebih menonjol); teks sekunder `Sudah punya akun? Masuk` (y≈714).
+- **Blok:** wallpaper foto nasi goreng penuh 390×844; scrim linear krem `#FAF1E8` transparan mulai y≈300 dan penuh di y≈560; wordmark `Dapur Kos` serif 26px (y≈564); tagline `Masak dari yang kamu punya.` 14px (y≈600); tombol utama `Mulai` (y≈676); teks sekunder `Sudah punya akun? Masuk` (y≈760).
 - **Konten:** `Dapur Kos`, `Masak dari yang kamu punya.`, `Mulai`, `Sudah punya akun? Masuk`.
-- **Komponen:** ilustrasi lingkaran `accent-soft`, display serif, lead, tombol utama, text link.
+- **Komponen:** wallpaper + scrim krem, display serif, lead, tombol utama, text link.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -129,13 +129,13 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 | `Mulai` | onClick | navigate push | Masuk |
 | `Masuk` (teks) | onClick | navigate push | Masuk |
 
-- **Catatan:** di aplikasi nyata splash berlangsung ±1,5 detik lalu auto-navigate. Di prototype pakai tombol agar tetap bisa diklik. User story 1.
+- **Catatan:** di aplikasi nyata splash berlangsung ±1,5 detik lalu auto-navigate. Di prototype pakai tombol agar tetap bisa diklik. Ilustrasi panci dihapus; wallpaper memakai foto dari `https://images.unsplash.com/photo-1603133872878-684f208fb84b` (Unsplash License), disimpan sebagai `mobile/assets/images/splash_wallpaper.jpg` dan di-embed di `.figcraft`. User story 1.
 
 #### Masuk
 
 - **Tujuan:** pengguna masuk dengan email dan kata sandi.
 - **Blok:** header back berupa panah polos tanpa lingkaran (y≈70); judul serif `Selamat datang kembali.` dengan `kembali` kuning (y≈140); field email (y≈250); field kata sandi + toggle mata (y≈320); link `Lupa kata sandi?`; tombol utama `Masuk` (y≈430); divider `atau` (y≈496); tombol sekunder `Daftar` (y≈530); teks bantuan (y≈600). Link `Lupa kata sandi?` mengikuti keputusan §14.1 yang membatalkan keputusan lama.
-- **Konten:** email `nadia@kos.id`, kata sandi `••••••••`, `Lupa kata sandi?`, `Masuk`, `Daftar`, `Belum punya akun? Daftar sekarang`.
+- **Konten:** email `name@example.com`, kata sandi `••••••••`, `Lupa kata sandi?`, `Masuk`, `Daftar`, `Belum punya akun? Daftar sekarang`.
 - **Komponen:** tombol back panah polos, display, field form, text link, tombol utama, tombol sekunder.
 - **Interaksi:**
 
@@ -154,7 +154,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 
 - **Tujuan:** membuat akun baru.
 - **Blok:** header back berupa panah polos tanpa lingkaran; judul `Mulai dari dapurmu.` dengan `dapurmu` kuning; field email; field kata sandi; field konfirmasi kata sandi; checkbox `Setuju untuk menyimpan data stok saya`; tombol utama `Buat akun`; link `Sudah punya akun? Masuk`.
-- **Konten:** `nadia@kos.id`, `Buat akun`, hint `Minimal 8 karakter`.
+- **Konten:** `name@example.com`, `Buat akun`, hint `Minimal 8 karakter`.
 - **Komponen:** field form, checkbox, tombol utama, text link.
 - **Interaksi:**
 
@@ -676,7 +676,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Profil
 
 - **Tujuan:** akun, preferensi, dan pintu ke penjelasan data.
-- **Blok:** header judul `Profil`; kartu avatar + nama `Nadia` + email `nadia@kos.id` (menuju `Ubah profil`); baris `Stok & satuan`, `Tentang normalisasi & perkiraan`, `Riwayat masak`, `Akun & keamanan`, `Ubah profil`, `Pengingat kedaluwarsa`; baris `Keluar` dengan teks danger; tab bar `Profil` aktif.
+- **Blok:** header judul `Profil`; kartu avatar + nama `Dewantie` + email `name@example.com` (menuju `Ubah profil`); baris `Stok & satuan`, `Tentang normalisasi & perkiraan`, `Riwayat masak`, `Akun & keamanan`, `Ubah profil`, `Pengingat kedaluwarsa`; baris `Keluar` dengan teks danger; tab bar `Profil` aktif.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -738,13 +738,13 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Lupa kata sandi
 
 - **Tujuan:** meminta tautan reset saat kata sandi terlupa (membatalkan §14.1).
-- **Blok:** header back; judul `Reset kata sandi.`; field email `nadia@kos.id`; helper `Kami kirim tautan ke email ini.`; tombol `Kirim tautan`; link `Kembali ke masuk`.
+- **Blok:** header back; judul `Reset kata sandi.`; field email `name@example.com`; helper `Kami kirim tautan ke email ini.`; tombol `Kirim tautan`; link `Kembali ke masuk`.
 - **Interaksi:** Back / `Kembali ke masuk` → Masuk; `Kirim tautan` → toast `Tautan terkirim` (afterDelay 2500ms → balik).
 
 #### Ubah profil
 
 - **Tujuan:** mengubah nama dan email akun (membatalkan §14.4 untuk baris `Akun & keamanan`).
-- **Blok:** header back; judul `Ubah profil.`; field `Nadia`, `nadia@kos.id`; tombol `Simpan perubahan`.
+- **Blok:** header back; judul `Ubah profil.`; field `Dewantie`, `name@example.com`; tombol `Simpan perubahan`.
 - **Interaksi:** Back / `Simpan perubahan` → Profil.
 
 #### Pengingat kedaluwarsa
@@ -943,6 +943,7 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 21. **Pengingat rencana harian** — banner `Hari ini kamu ada jadwal masak. Jangan lupa masak, ya!` tampil di `Rencana`. Semua tombol wajib bisa diklik dengan tujuan jelas.
 22. **Favorit = Opsi B (22 Des)** — hati per akun (boolean `favorit`, 1 akun 1 hati, bisa dibatalkan). **Jumlah favorit global menentukan resep unggulan** (kartu unggulan + seksi `Resep unggulan`, helper `Paling banyak disukai`), **tanpa menggeser urutan `Rekomendasi`** yang tetap deterministik dari stok. Frame `Resep favorit` ditambahkan di prototype.
 23. **Planner tetap di MVP (22 Des)** — PRD dipertahankan; rencana 3/5/7 hari tetap masuk MVP dan dikerjakan belakangan setelah stok, rekomendasi, dan favorit.
+24. **Wallpaper Splash (23 Des)** — ilustrasi panci yang kabur diganti foto nasi goreng dari Unsplash (bukan AI-generate), penuh 390×844 dengan scrim krem di bawah; layout judul/tombol diturunkan ke y≈564/676. Hanya `Splash` yang memakai wallpaper; layar lain tetap kanvas krem polos.
 
 ## 15. Changelog
 
@@ -958,3 +959,4 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 - 2026-12-22: keputusan §14.14–18 — status bar & garis bawah dihapus dari semua frame FigCraft dan kode; field akun jadi placeholder; bahan inti tanpa garam; normalisasi alias nama; tiap resep punya foto & langkah masak; semua tombol diberi aksi. Catatan tebal ditulis di page `Catatan`.
 - 2026-12-22: keputusan §14.18–21 — tombol Simpan/bookmark, kategori makan, chip filter/status stok, dan ikon filter dihapus dari UI & FigCraft; favorit tetap di `Resep favorit`; ditambahkan banner pengingat jadwal masak harian di `Rencana`; teks bahan disinkronkan ke kangkung.
 - 2026-12-22: Tahap 1 penyelarasan prototype — variable `favorit`, 11 wiring hati (8 `Icon/Heart` + `Tombol favorit` di `Detail resep` + 2 hati di `Resep favorit`), frame `Resep favorit` (ke-50), perbaikan 3 tautan rusak di `Daftar belanja` + `Akun & keamanan` + kartu unggulan, pembersihan `15 mnt`/`Dot 2`/garam/bayam, dan takaran disamakan. Inventaris: 50 frame, 193 interaksi, 0 tautan rusak. Rencana & log: `docs/2026-12-22-prototype-flutter-alignment-plan.md`.
+- 2026-12-23: `Splash` memakai wallpaper foto nasi goreng dari Unsplash + scrim krem; ilustrasi panci dihapus dari prototype, `design.md`/`flow.md`, dan `SplashIllustration` di Flutter. `ScreenSpec.wallpaper` ditambahkan; judul, tagline, tombol, dan link diturunkan.

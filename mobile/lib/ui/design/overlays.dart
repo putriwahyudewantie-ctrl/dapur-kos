@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
@@ -44,7 +46,16 @@ class SheetScaffold extends StatelessWidget {
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        Text(title, style: const TextStyle(fontFamily: 'Georgia', fontSize: 20, color: cInk)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 40),
+                          child: Text(
+                            title,
+                            style: const TextStyle(fontFamily: 'Georgia', fontSize: 20, color: cInk),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                         Align(
                           alignment: Alignment.centerRight,
                           child: IconButton(
@@ -122,27 +133,80 @@ class ConfirmDialog extends StatelessWidget {
       );
 }
 
-class ToastPill extends StatelessWidget {
+/// Toast pill gelap di atas tab bar; otomatis menutup setelah 2.5 detik sesuai design.md.
+class ToastPill extends StatefulWidget {
   final String message;
   final VoidCallback? onDone;
+  final Duration duration;
 
-  const ToastPill({super.key, required this.message, this.onDone});
+  const ToastPill({
+    super.key,
+    required this.message,
+    this.onDone,
+    this.duration = const Duration(milliseconds: 2500),
+  });
+
+  @override
+  State<ToastPill> createState() => _ToastPillState();
+}
+
+class _ToastPillState extends State<ToastPill> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(widget.duration, _dismiss);
+  }
+
+  void _dismiss() {
+    if (!mounted) return;
+    if (widget.onDone != null) {
+      widget.onDone!();
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Stack(
         children: [
-          Positioned.fill(child: Container(color: cScrim.withValues(alpha: 0.6))),
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: _dismiss,
+              child: Container(color: cScrim.withValues(alpha: 0.6)),
+            ),
+          ),
           Positioned(
             left: 24,
             right: 24,
             bottom: 100,
             child: GestureDetector(
-              onTap: onDone ?? () => Navigator.of(context).pop(),
+              onTap: _dismiss,
               child: Container(
-                height: 44,
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                 decoration: BoxDecoration(color: cInk, borderRadius: BorderRadius.circular(radiusPill)),
-                alignment: Alignment.center,
-                child: Text(message, style: const TextStyle(fontSize: 13, color: cCanvas)),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.check_circle, size: 16, color: cSage),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        widget.message,
+                        style: const TextStyle(fontSize: 13, color: cCanvas),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

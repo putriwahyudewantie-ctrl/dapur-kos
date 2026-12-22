@@ -6,7 +6,7 @@ from app.models.ingredient import (
     IngredientImage,
 )
 from app.models.pantry import PantryItem
-from app.models.planner import CookedLog, MealPlan, MealPlanEntry
+from app.models.planner import CookedLog, CookedLogItem, MealPlan, MealPlanEntry
 from app.models.recipe import (
     Recipe,
     RecipeFavorite,
@@ -22,6 +22,7 @@ __all__ = [
     "AuthSession",
     "AuthVerification",
     "CookedLog",
+    "CookedLogItem",
     "Ingredient",
     "IngredientAlias",
     "IngredientConversion",

@@ -11,9 +11,9 @@ dapur-kos/
 │   └── specs/    spesifikasi teknis
 ├── design/       design system, prototype FigCraft (49 frame), referensi visual
 ├── server/       FastAPI + SQLAlchemy 2.0 async + Alembic + PostgreSQL
-│                 auth custom selesai; model domain & migrasi ada; endpoint domain menyusul
-├── mobile/       Flutter — 50 layar MVVM memakai widget bawaan (tanpa paket tambahan)
-│                 Model + ViewModel (ChangeNotifier) + View (InheritedNotifier); repository mock
+│                 auth custom dan endpoint domain tersedia; seed katalog bersama
+├── mobile/       Flutter — 50 layar MVVM
+│                 auth terhubung ke API; domain masih memakai repository mock
 └── web/          SvelteKit, landing page (rencana, belum dibuat)
 
 Catatan: `mobile/web/` adalah hasil `flutter create --platforms web .` untuk menjalankan
@@ -28,10 +28,10 @@ Prasyarat: Python 3.12+, uv, Flutter SDK, Node.js (untuk `web/`).
 
 ```bash
 make server-install    # uv sync di server/
-make server-dev        # fastapi dev (GET / + /auth/*)
-make server-migrate    # alembic upgrade head (2 migrasi: auth + domain)
-make server-test       # pytest auth + email
-# server-seed menunggu app/seed.py diisi
+make server-migrate    # alembic upgrade head
+make server-seed       # isi katalog bahan, alias, konversi, dan resep
+make server-dev        # fastapi dev app/main.py
+make server-test       # pytest
 make mobile-get
 make mobile-test       # flutter test
 make mobile-analyze    # flutter analyze
@@ -46,6 +46,8 @@ Salin `server/.env.example` ke `server/.env` dan isi:
 - Variabel sesi, email, dan OAuth Google sesuai `server/.env.example` (lihat `AGENTS.md`). Autentikasi memakai opaque session token, bukan JWT.
 
 File `.env` tidak boleh masuk git. Migration dijalankan sebagai langkah terpisah saat deploy, bukan pada setiap request.
+
+Seed tidak membuat akun maupun data milik pengguna. Mobile memakai API server untuk auth dan menyimpan sesi secara aman; fitur domain mobile belum terhubung. Ringkasan endpoint server tersedia di [server/README.md](server/README.md), panduan mobile di [mobile/README.md](mobile/README.md).
 
 ## Dokumen
 

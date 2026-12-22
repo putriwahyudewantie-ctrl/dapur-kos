@@ -4,8 +4,6 @@ import '../core/theme.dart';
 import 'common.dart';
 import 'screen_spec.dart';
 
-/// View generik: satu layar = satu frame FigCraft 390×844.
-/// Status bar dan home indicator tidak digambar — perangkat yang menyediakannya.
 class DapurKosScreen extends StatelessWidget {
   final String route;
   final ScreenSpec spec;
@@ -36,6 +34,28 @@ class DapurKosScreen extends StatelessWidget {
   Widget _frame(BuildContext context) => Stack(
         children: [
           Container(color: cCanvas),
+          if (spec.wallpaper != null) ...[
+            Positioned.fill(
+              child: Image.asset(
+                spec.wallpaper!,
+                width: frameWidth,
+                height: frameHeight,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x00FAF1E8), cCanvas],
+                    stops: [0.355, 0.663],
+                  ),
+                ),
+              ),
+            ),
+          ],
           Column(
             children: [
               if (spec.title != null || spec.back || spec.wordmark || spec.chef)
@@ -44,6 +64,9 @@ class DapurKosScreen extends StatelessWidget {
                   back: spec.back,
                   wordmark: spec.wordmark,
                   chef: spec.chef,
+                  onChef: spec.chefRoute == null
+                      ? null
+                      : () => Navigator.of(context).pushNamed(spec.chefRoute!),
                 )
               else
                 const SizedBox(height: 76),

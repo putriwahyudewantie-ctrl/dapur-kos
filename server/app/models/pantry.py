@@ -2,7 +2,16 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, UniqueConstraint, Uuid
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Numeric,
+    String,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -15,8 +24,18 @@ from app.models.user import User
 class PantryItem(Base, TimestampMixin):
     __tablename__ = "pantry_items"
     __table_args__ = (
+        CheckConstraint(
+            "ingredient_owner_id IS NULL OR ingredient_owner_id = user_id",
+            name="pantry_ingredient_owner_matches_user",
+        ),
         UniqueConstraint(
             "user_id", "ingredient_id", name="uq_pantry_items_user_ingredient"
+        ),
+        ForeignKeyConstraint(
+            ["ingredient_id", "ingredient_owner_id"],
+            ["ingredients.id", "ingredients.owner_id"],
+            name="fk_pantry_items_ingredient_owner",
+            ondelete="CASCADE",
         ),
     )
 
@@ -25,6 +44,7 @@ class PantryItem(Base, TimestampMixin):
     ingredient_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey(Ingredient.id, ondelete="CASCADE")
     )
+    ingredient_owner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     quantity_original: Mapped[Decimal] = mapped_column(Numeric(10, 3))
     unit_original: Mapped[str] = mapped_column(String(16))
     quantity_base: Mapped[Decimal] = mapped_column(Numeric(10, 3))

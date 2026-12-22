@@ -52,15 +52,15 @@ dapur-kos/
 │   │   ├── models/      tabel SQLAlchemy
 │   │   ├── schemas/     kontrak request/response Pydantic
 │   │   ├── services/    logika bisnis
-│   │   ├── repositories/ query data (placeholder)
+│   │   ├── repositories/ query data
 │   │   └── seed_data/   katalog awal
 │   ├── migrations/      Alembic (env.py, versions/)
 │   ├── scripts/         utilitas mandiri
 │   └── tests/           test HTTP end-to-end
-└── mobile/              Flutter MVVM (50 route, repository mock; belum terhubung API)
+└── mobile/              Flutter MVVM (50 route; auth memakai API, domain masih mock)
 ```
 
-Satu vertical slice backend: `api/routes` → `services` → `models`, dengan `schemas` sebagai kontrak. Jangan menaruh logika bisnis di route atau query mentah di route.
+Vertical slice backend domain: `api/routes` → `services` → `repositories` → `models`, dengan `schemas` sebagai kontrak. Auth dapat memakai service dan repository sesuai kebutuhan. Jangan menaruh logika bisnis di route atau query mentah di route.
 
 ## Architecture & UI Rules
 
@@ -78,7 +78,7 @@ UI (mobile):
 - Mobile memakai **MVVM tanpa package state**: `data/` (Model + repository mock), `viewmodels/` (`AppViewModel`), `ui/` + `ui/design/` + `ui/screens/` (View via `AppScope`). View tidak mengubah repository langsung.
 - Status bar (jam/sinyal/baterai) dan home indicator **tidak digambar** — disediakan perangkat saat di-run.
 - Tidak ada chip kategori makan, chip filter/status stok (`Segera`/`Aman`), ikon filter di search, maupun tombol Simpan/bookmark. Favorit (hati) tetap aktif dengan daftar di `Resep favorit`.
-- Field email/kata sandi hanya placeholder; normalisasi alias nama (`baput` → `Bawang putih`) berlaku saat input stok; `Rencana` menampilkan pengingat jadwal masak harian.
+- Field email/kata sandi auth terhubung ke server; teks contoh hanya placeholder. Normalisasi alias nama (`baput` → `Bawang putih`) berlaku saat input stok; `Rencana` menampilkan pengingat jadwal masak harian.
 - Jangan memakai warna/typography di luar token design tanpa alasan yang dicatat.
 
 ## Tech Stack & Rejected Alternatives
@@ -88,7 +88,7 @@ Dipakai:
 - Backend: Python 3.12+, FastAPI, SQLAlchemy 2.0 async, Alembic, asyncpg, Pydantic v2/pydantic-settings, uv.
 - Auth: custom di `server/` (opaque session token, Argon2id, tabel di schema `auth`).
 - Database: Neon PostgreSQL 18.7.
-- Mobile: Flutter/Dart (MVVM: Model + `ChangeNotifier` ViewModel + View `InheritedNotifier`; repository mock; 50 route).
+- Mobile: Flutter/Dart (MVVM: Model + `ChangeNotifier` ViewModel + View `InheritedNotifier`; auth memakai API dan domain memakai repository mock; 50 route).
 - Test: pytest + pytest-asyncio + httpx.
 
 Ditolak / ditunda (jangan dihidupkan lagi tanpa keputusan user):
@@ -108,28 +108,32 @@ Ditolak / ditunda (jangan dihidupkan lagi tanpa keputusan user):
 - Sesi: sliding expiry (`SESSION_EXPIRE_DAYS`), absolute cap (`SESSION_ABSOLUTE_DAYS`), refresh tiap `SESSION_UPDATE_AGE_HOURS`, revoke saat reset/ganti password.
 - Token verifikasi berada di `auth.verifications` dengan `purpose` (`email_verification`, `magic_link`, `password_reset`, `otp_sign_in`, `otp_email_verification`, `oauth_state`, `oauth_code`), `attempts`, dan `consumed_at`. Selalu konsumsi atomik (`SELECT ... FOR UPDATE`) dan anggap `null` = gagal.
 - OAuth Google: PKCE S256, state sekali pakai, `id_token` diverifikasi RS256 + issuer + audience. App menerima one-time code lalu menukarnya jadi bearer session.
+- Alur auth mobile: email/password untuk registrasi dan login; registrasi mengirim OTP untuk verifikasi email. OTP hanya dipakai untuk verifikasi email, bukan login. Google OAuth membuat sesi langsung tanpa password credential lokal.
+- Lupa password mengirim tautan reset sekali pakai ke deep link `dapurkos://auth/reset-password`; password baru disimpan lewat `/auth/password/reset` dan semua sesi dicabut. Saat sudah login, ganti password memakai password saat ini lewat `/auth/password/change`.
+- Mobile sengaja tidak menyediakan magic link sign-in atau OTP sign-in. Endpoint tersebut tetap ada di server, tetapi bukan bagian dari flow auth mobile.
 - Rate limit di endpoint auth: per IP + email. Dev in-memory; produksi multi-instance butuh Redis/DB (belum diputuskan).
 - Scoping: setiap endpoint domain wajib memakai `AuthContext.user` dan tidak boleh menerima `user_id` dari client.
 
 ## Data Fetching, Tables & Cache Policy
 
-- Mobile saat ini memakai repository mock (`mobile/lib/data/repository.dart`); integrasi Dio + `flutter_secure_storage` menyusul saat endpoint domain backend siap.
+- Auth mobile memakai API server melalui Dio (`mobile/lib/data/auth_repository.dart`); bearer token disimpan di `flutter_secure_storage`, dan deep link reset/OAuth memakai `dapurkos://auth`. URL API dapat diatur lewat `--dart-define=API_BASE_URL=...` dengan default emulator Android `http://10.0.2.2:8000`.
+- Profil auth memakai `GET/PATCH /users/me`; perubahan email meminta OTP verifikasi ke alamat baru. Domain selain auth/profil masih memakai repository mock (`mobile/lib/data/repository.dart`).
 - Server tidak memakai cookie/cookie cache. Setiap request bearer divalidasi ke database.
 - Tidak ada cache layer di MVP. Jangan menambah Redis untuk cache tanpa kebutuhan yang jelas.
-- Response list domain nanti harus scoped per user; jangan pernah mengembalikan data akun lain.
+- Response list domain harus scoped per user; jangan pernah mengembalikan data akun lain.
 - Rate limiter menyimpan hitungan di memori proses dan dibatasi jumlah entri; jangan dijadikan satu-satunya kontrol produksi.
 
 ## Database, ERD & Migrations
 
 - Database: Neon Postgres 18.7. `DATABASE_URL` di `server/.env` (jangan commit, jangan print).
-- Schema: `auth` untuk identitas/sesi; `public` untuk tabel domain nanti. `alembic_version` tetap di `public`.
+- Schema: `auth` untuk identitas/sesi; `public` untuk katalog dan tabel domain. `alembic_version` tetap di `public`.
 - PK UUIDv7 (`app/core/ids.py`). Waktu pakai `timestamptz`. Jumlah bahan `Numeric(10,3)`.
 - Foreign key memakai objek tabel (`ForeignKey(User.id)`), bukan string `auth.users.id`.
 - Naming convention Alembic ada di `app/core/db.py` (`ix_<table>_<column>`, `fk_<table>_<column>_<referred>`, dst).
 - Model wajib diimpor di `app/models/__init__.py` agar Alembic melihatnya.
 - Alur migrasi: ubah model → `uv run alembic revision --autogenerate -m "..."` → review file → `uv run alembic upgrade head` → `uv run alembic check`.
 - Jangan mengedit migrasi yang sudah diterapkan di DB. Buat migrasi baru.
-- Jangan menaruh tabel domain sebelum auth stabil; auth dulu.
+- Seed katalog dijalankan terpisah dari migrasi dengan `uv run python -m app.seed` (atau `make server-seed` dari root). Seed hanya mengisi data bersama; akun wajib dibuat melalui `/auth/register` dan tidak pernah dibuat oleh seed.
 
 ## Environment Variables
 
@@ -152,7 +156,8 @@ Jangan pernah menampilkan isi `.env` di chat/log.
 - Timeout pada panggilan keluar (`httpx`, 10 detik).
 - Error auth seragam: jangan membedakan "email tidak ada" dan "password salah".
 - Status: `400` token/kode invalid, `401` kredensial/sesi invalid, `409` email sudah terdaftar, `429` rate limit (+ `Retry-After`), `503` OAuth belum dikonfigurasi.
-- Mobile nanti wajib punya state loading/error/empty; jangan menampilkan spinner tanpa batas.
+- Endpoint domain server sudah tersedia untuk pantry, resep/rekomendasi/favorit, meal plan, cooked log, profil, dan preferensi. Mobile tetap memakai mock sampai integrasi repository dikerjakan.
+- Mobile wajib punya state loading/error/empty untuk request auth; jangan menampilkan spinner tanpa batas. Integrasi API domain masih menyusul.
 
 ## Anti-Patterns (Strict Do / Don't)
 

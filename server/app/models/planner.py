@@ -1,7 +1,19 @@
 import datetime
 import uuid
+from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, UniqueConstraint, Uuid
+from sqlalchemy import (
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    UniqueConstraint,
+    Uuid,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -15,6 +27,7 @@ class MealPlan(Base, TimestampMixin):
     __tablename__ = "meal_plans"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey(User.id, ondelete="CASCADE"))
+    name: Mapped[str | None] = mapped_column(String(120))
     start_date: Mapped[datetime.date] = mapped_column(Date)
     horizon_days: Mapped[int] = mapped_column(Integer)
 
@@ -57,3 +70,34 @@ class CookedLog(Base, TimestampMixin):
     reversal_of_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("cooked_log.id", ondelete="SET NULL")
     )
+
+    __table_args__ = (
+        Index(
+            "uq_cooked_log_reversal_of_id",
+            "reversal_of_id",
+            unique=True,
+            postgresql_where=text("reversal_of_id IS NOT NULL"),
+        ),
+    )
+
+
+class CookedLogItem(Base):
+    __tablename__ = "cooked_log_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
+    cooked_log_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(CookedLog.id, ondelete="CASCADE"), index=True
+    )
+    pantry_item_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("pantry_items.id", ondelete="SET NULL")
+    )
+    ingredient_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("ingredients.id", ondelete="SET NULL")
+    )
+    ingredient_name: Mapped[str] = mapped_column(String(120))
+    base_unit: Mapped[str] = mapped_column(String(16))
+    quantity_original: Mapped[Decimal] = mapped_column(Numeric(10, 3))
+    unit_original: Mapped[str] = mapped_column(String(16))
+    quantity_base: Mapped[Decimal] = mapped_column(Numeric(10, 3))
+    purchased_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
+    exact_expiry: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))

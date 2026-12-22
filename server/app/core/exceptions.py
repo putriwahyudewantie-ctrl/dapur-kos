@@ -48,6 +48,17 @@ class NotFoundError(AppError):
     message = "Data tidak ditemukan"
 
 
+class ConflictError(AppError):
+    status_code = 409
+    code = "conflict"
+    message = "Data bertentangan dengan kondisi saat ini"
+
+
+class InsufficientStockError(ConflictError):
+    code = "insufficient_stock"
+    message = "Stok tidak mencukupi"
+
+
 class OAuthNotConfiguredError(AppError):
     status_code = 503
     code = "oauth_not_configured"

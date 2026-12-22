@@ -12,7 +12,8 @@ lib/
 ├── core/theme.dart            token warna/tipografi dari design/design.md
 ├── data/
 │   ├── models.dart            Model: PantryItem, Recipe, MealPlan, CookedLog, UserProfile, Reminder
-│   └── repository.dart        Repository mock (data contoh flow.md §6–§7)
+│   ├── repository.dart        Repository mock untuk domain non-auth (data contoh flow.md §6–§7)
+│   └── auth_repository.dart   API auth dengan Dio dan token di secure storage
 ├── viewmodels/
 │   └── app_viewmodel.dart     ViewModel: ChangeNotifier + aksi (login, CRUD stok, undo, dll.)
 └── ui/
@@ -33,14 +34,14 @@ Ukuran file dijaga ±100–260 baris agar mudah dibaca.
 
 ```bash
 flutter pub get
-flutter analyze
-flutter test
-flutter run                 # pilih device yang tersedia
-flutter run -d chrome       # Flutter web (folder web/ sudah ditambahkan)
-flutter run -d emulator-5554
+flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8000
 ```
 
-Prasyarat: Flutter 3.47+ / Dart 3.13+. Dependensi hanya Flutter SDK dan `cupertino_icons` (tidak ada Riverpod/Dio/go_router/material_ui).
+URL API default adalah `http://10.0.2.2:8000` untuk Android Emulator. Untuk perangkat fisik, ganti dengan alamat LAN komputer yang menjalankan server. Android debug mengizinkan HTTP lokal; gunakan HTTPS untuk server yang diakses dari build release.
+
+Autentikasi memakai endpoint server `/auth/*`. Login memakai email/password atau Google OAuth. OTP hanya memverifikasi email saat registrasi atau saat pengguna belum terverifikasi. Lupa password mengirim tautan sekali pakai yang membuka form password baru di app. Deep link reset password dan callback Google memakai skema `dapurkos://auth`. Google OAuth memerlukan konfigurasi `GOOGLE_*` di server; pengiriman email memerlukan backend email yang dikonfigurasi. Katalog dan fitur domain mobile masih memakai repository mock.
+
+Dependensi Flutter mencakup Dio, `flutter_secure_storage`, `app_links`, dan `url_launcher`; state management tetap memakai `ChangeNotifier` bawaan Flutter.
 
 ## Keselarasan desain
 
