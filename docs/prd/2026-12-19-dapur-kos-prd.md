@@ -130,9 +130,15 @@
     - Beberapa foto per item bisa diurutkan dan ditandai sebagai foto utama.
     - Sumber foto berasal dari katalog, tautan yang dimasukkan pengguna, atau unggahan yang menyusul.
 
+26. **Sebagai pengguna, saya ingin menandai resep favorit dan melihat resep yang paling banyak disukai, agar tahu resep mana yang paling disukai banyak orang.**
+    - Satu akun hanya bisa memberi satu hati per resep dan dapat membatalkannya (toggle idempoten).
+    - Jumlah favorit dihitung global lintas akun; resep dengan jumlah favorit terbanyak ditampilkan sebagai "Resep unggulan" (kartu unggulan dan seksi `Resep unggulan`).
+    - Jumlah favorit global **tidak** mengubah urutan rekomendasi deterministik berbasis stok pada user story 8.
+    - Daftar `Resep favorit` hanya menampilkan hati milik akun yang sedang login.
+
 ### Non-Goals
 
-- Fitur sosial: upload, berbagi, dan komentar resep antar pengguna.
+- Fitur sosial: upload, berbagi, dan komentar resep antar pengguna. Pengecualian ringan: angka favorit global untuk "Resep unggulan" (user story 26) tidak membuka fitur sosial penuh, profil publik, atau komentar.
 - Pemindaian foto kulkas atau struk belanja dengan visi komputer/CNN.
 - Peringkat berbasis embedding atau machine learning pada MVP.
 - Resep yang dibuat dan dipublikasikan oleh pengguna pada MVP.
@@ -161,8 +167,8 @@ Pendekatan schema-first berarti tahap 1 hanya membangun fondasi data dan relasi:
 
 ### Integration Points
 
-- **API:** register dan login; tambah/ubah/hapus dan lihat stok; lihat resep dan minta rekomendasi; pratinjau rencana; simpan dan ubah rencana; catat menu selesai.
-- **Database:** tabel pengguna, master bahan dan alias, konversi satuan, gambar bahan dan resep, resep, relasi resep-bahan, langkah dan kategori resep, stok per akun, rencana, isi rencana, catatan menu selesai, dan preferensi pengingat. Skema diwujudkan sebagai model SQLAlchemy di `server/app/models/` dan dikelola lewat migrasi Alembic di `server/migrations/versions/`.
+- **API:** register dan login; tambah/ubah/hapus dan lihat stok; lihat resep dan minta rekomendasi; tandai/batalkan favorit resep dan lihat resep unggulan; pratinjau rencana; simpan dan ubah rencana; catat menu selesai.
+- **Database:** tabel pengguna, master bahan dan alias, konversi satuan, gambar bahan dan resep, resep, relasi resep-bahan, langkah resep, favorit resep per akun, stok per akun, rencana, isi rencana, catatan menu selesai, dan preferensi pengingat. Skema diwujudkan sebagai model SQLAlchemy di `server/app/models/` dan dikelola lewat migrasi Alembic di `server/migrations/versions/`.
 - **Gambar:** relasi 1:N `ingredient_images` dan `recipe_images` dengan `source` = `seed` | `link` | `upload`. Tahap 2 hanya memakai seed dan tautan; upload Cloudinary menyusul di tahap 3 tanpa perubahan skema.
 - **Autentikasi:** native di Python; token disimpan di `flutter_secure_storage` pada perangkat.
 - **Konfigurasi awal:** seed katalog bahan, konversi satuan, dan resep kurasi memakai skrip idempoten yang dipanggil terpisah dari Alembic, menyusul pada tahap 2.
@@ -180,7 +186,7 @@ Pendekatan schema-first berarti tahap 1 hanya membangun fondasi data dan relasi:
 ### Phased Rollout
 
 - **Tahap 1 — fondasi data:** seluruh tabel domain dan tabel gambar dibuat lewat Alembic, model SQLAlchemy didaftarkan, spec dan PRD diselaraskan, serta `pytest` dan `alembic check` hijau. Belum ada kode upload dan belum ada endpoint domain.
-- **Tahap 2 — API tipis dan seed:** endpoint stok, rekomendasi, planner, catatan masak, dan preferensi; gambar diisi via seed/tautan; seed katalog dipanggil terpisah dari migrasi; perilaku diuji lewat seam HTTP.
+- **Tahap 2 — API tipis dan seed:** endpoint stok, rekomendasi, favorit & resep unggulan, planner, catatan masak, dan preferensi; gambar diisi via seed/tautan; seed katalog dipanggil terpisah dari migrasi; perilaku diuji lewat seam HTTP.
 - **Tahap 3 — upload gambar:** implementasi `StorageService` dengan Cloudinary, endpoint upload, validasi tipe dan ukuran, serta test tiruan — hanya saat ada kebutuhan nyata. Schema tidak berubah.
 - **v1.1:** aplikasi Flutter penuh — kelola stok, rekomendasi, dan planner dengan antarmuka yang menampilkan hint normalisasi dan perkiraan kedaluwarsa.
 - **v2.0:** fitur sosial, pemindaian gambar, dan peringkat berbasis embedding/ML.

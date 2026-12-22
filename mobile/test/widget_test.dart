@@ -63,4 +63,66 @@ void main() {
     vm.deletePlan();
     expect(vm.plan, isNull);
   });
+
+  test('ViewModel: favorit per akun mengubah count global tanpa menggeser urutan rekomendasi', () {
+    final vm = AppViewModel();
+    final order = vm.recipes.map((r) => r.name).toList();
+    expect(vm.featuredRecipe.name, 'Pancake Pisang Madu');
+    expect(vm.favoriteCount('Pancake Pisang Madu'), 12);
+
+    vm.toggleFavorite('Pancake Pisang Madu');
+    expect(vm.isFavorite('Pancake Pisang Madu'), isTrue);
+    expect(vm.favoriteCount('Pancake Pisang Madu'), 13);
+
+    vm.toggleFavorite('Pancake Pisang Madu');
+    expect(vm.isFavorite('Pancake Pisang Madu'), isFalse);
+    expect(vm.favoriteCount('Pancake Pisang Madu'), 12);
+    expect(vm.recipes.map((r) => r.name).toList(), order);
+  });
+
+  testWidgets('Masuk dengan email belum terdaftar membuka layar error', (WidgetTester tester) async {
+    await tester.pumpWidget(const DapurKosApp());
+    await tester.tap(find.text('Mulai'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'baru@kos.id');
+    await tester.enterText(find.byType(TextField).at(1), 'rahasia123');
+    await tester.tap(find.text('Masuk').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Email ini belum terdaftar.'), findsOneWidget);
+  });
+
+  testWidgets('Daftar dengan email sudah dipakai membuka layar error', (WidgetTester tester) async {
+    await tester.pumpWidget(const DapurKosApp());
+    await tester.tap(find.text('Mulai'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daftar').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'nadia@kos.id');
+    await tester.enterText(find.byType(TextField).at(1), 'rahasia123');
+    await tester.enterText(find.byType(TextField).at(2), 'rahasia123');
+    await tester.tap(find.text('Buat akun'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Email ini sudah terdaftar.'), findsOneWidget);
+  });
+
+  testWidgets('Lima route edge/error terhubung dan menampilkan isinya', (WidgetTester tester) async {
+    await tester.pumpWidget(const DapurKosApp());
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    const cases = {
+      'Masuk — email belum terdaftar': 'Email ini belum terdaftar.',
+      'Daftar — email sudah dipakai': 'Email ini sudah terdaftar.',
+      'Stok — cari bahan': 'Alias → Tomat',
+      'Stok — habis': 'bahan sudah habis',
+      'Rekomendasi kosong': 'Belum ada resep yang cocok.',
+    };
+    for (final entry in cases.entries) {
+      nav.pushNamed(entry.key);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(entry.value), findsWidgets, reason: entry.key);
+      nav.pop();
+      await tester.pumpAndSettle();
+    }
+  });
 }

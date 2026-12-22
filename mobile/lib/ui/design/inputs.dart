@@ -8,8 +8,9 @@ class SearchBox extends StatefulWidget {
   final String value;
   final String hint;
   final ValueChanged<String>? onChanged;
+  final VoidCallback? onTap;
 
-  const SearchBox({super.key, this.value = '', this.hint = 'Cari', this.onChanged});
+  const SearchBox({super.key, this.value = '', this.hint = 'Cari', this.onChanged, this.onTap});
 
   @override
   State<SearchBox> createState() => _SearchBoxState();
@@ -35,11 +36,15 @@ class _SearchBoxState extends State<SearchBox> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.search, size: 20, color: cInk),
+            if (widget.onTap != null)
+              GestureDetector(onTap: widget.onTap, child: const Icon(Icons.search, size: 20, color: cInk))
+            else
+              const Icon(Icons.search, size: 20, color: cInk),
             const SizedBox(width: 19),
             Expanded(
               child: TextField(
                 controller: _c,
+                onTap: widget.onTap,
                 onChanged: widget.onChanged,
                 style: AppTheme.field,
                 decoration: InputDecoration(

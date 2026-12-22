@@ -63,29 +63,6 @@ class RecipeStep(Base, TimestampMixin):
     instruction: Mapped[str] = mapped_column(Text)
 
 
-class RecipeCategory(Base, TimestampMixin):
-    __tablename__ = "recipe_categories"
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
-    name: Mapped[str] = mapped_column(String(60), unique=True)
-
-
-class RecipeCategoryLink(Base, TimestampMixin):
-    __tablename__ = "recipe_category_links"
-    __table_args__ = (
-        UniqueConstraint(
-            "recipe_id", "category_id", name="uq_recipe_category_links_recipe_category"
-        ),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
-    recipe_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(Recipe.id, ondelete="CASCADE")
-    )
-    category_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(RecipeCategory.id, ondelete="CASCADE")
-    )
-
-
 class RecipeImage(Base, TimestampMixin):
     __tablename__ = "recipe_images"
     __table_args__ = (
@@ -111,4 +88,19 @@ class RecipeImage(Base, TimestampMixin):
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
     uploaded_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey(User.id, ondelete="SET NULL")
+    )
+
+
+class RecipeFavorite(Base, TimestampMixin):
+    __tablename__ = "recipe_favorites"
+    __table_args__ = (
+        UniqueConstraint("user_id", "recipe_id", name="uq_recipe_favorites_user_recipe"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(User.id, ondelete="CASCADE")
+    )
+    recipe_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(Recipe.id, ondelete="CASCADE")
     )

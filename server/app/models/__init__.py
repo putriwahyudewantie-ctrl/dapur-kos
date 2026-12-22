@@ -9,8 +9,7 @@ from app.models.pantry import PantryItem
 from app.models.planner import CookedLog, MealPlan, MealPlanEntry
 from app.models.recipe import (
     Recipe,
-    RecipeCategory,
-    RecipeCategoryLink,
+    RecipeFavorite,
     RecipeIngredient,
     RecipeImage,
     RecipeStep,
@@ -31,8 +30,7 @@ __all__ = [
     "MealPlanEntry",
     "PantryItem",
     "Recipe",
-    "RecipeCategory",
-    "RecipeCategoryLink",
+    "RecipeFavorite",
     "RecipeIngredient",
     "RecipeImage",
     "RecipeStep",

@@ -36,9 +36,9 @@ class AppRepository {
       ],
       steps: const [
         'Kocok telur.',
-        'Iris kangkung, wortel, bawang putih, dan cabe.',
-        'Tumis bumbu sampai harum, masukkan sayur.',
-        'Tuang telur, masak sampai matang.',
+        'Tambah kangkung, wortel, bawang putih, dan cabe.',
+        'Tumis sampai matang.',
+        'Sajikan hangat.',
       ],
     ),
     const Recipe(
@@ -69,6 +69,7 @@ class AppRepository {
         RecipeIngredient('Telur', '1 butir'),
         RecipeIngredient('Bawang putih', '3 siung'),
         RecipeIngredient('Cabe', '2 buah'),
+        RecipeIngredient('Kecap', '2 sdm'),
       ],
       steps: ['Tumis bawang putih dan cabe.', 'Masukkan nasi dan telur.', 'Bumbui kecap.'],
     ),
@@ -76,16 +77,18 @@ class AppRepository {
       name: 'Pancake Pisang Madu',
       available: 4,
       total: 6,
-      missing: 'madu & susu',
+      missing: 'madu',
       servings: 3,
       photo: 'assets/images/pancake.png',
       ingredients: [
         RecipeIngredient('Terigu', '100 g'),
         RecipeIngredient('Pisang', '2 buah'),
         RecipeIngredient('Telur', '1 butir'),
+        RecipeIngredient('Susu', '100 ml'),
+        RecipeIngredient('Mentega', '20 g'),
         RecipeIngredient('Madu', '2 sdm'),
       ],
-      steps: ['Campur terigu dan telur.', 'Tambah pisang.', 'Panggang sampai matang.'],
+      steps: ['Campur terigu dan susu.', 'Tambah pisang dan telur.', 'Panggang sampai keemasan.'],
     ),
   ];
 
@@ -120,4 +123,16 @@ class AppRepository {
 
   /// Folder data favorit (hati).
   final Set<String> favoriteRecipes = {};
+
+  /// Jumlah favorit global per resep (mock; nanti dari API).
+  /// Resep dengan jumlah terbanyak menjadi resep unggulan (Opsi B).
+  final Map<String, int> globalFavoriteCounts = {
+    'Pancake Pisang Madu': 12,
+    'Telur Dadar Sayur': 9,
+    'Tumis Tahu Tomat': 7,
+    'Nasi Goreng Bawang': 4,
+  };
+
+  /// Email yang dikenali dalam mock auth.
+  final Set<String> knownEmails = {'nadia@kos.id'};
 }

@@ -12,7 +12,7 @@ Dapur Kos adalah aplikasi masak yang berangkat dari stok bahan milik pengguna. A
 ### Essentials
 
 - Frame mobile **390×844**, inset samping **24px**, konten selebar **342px**. Status bar (jam/sinyal/baterai) dan home indicator (garis bawah) **tidak digambar** — disediakan perangkat saat di-run; menggambarnya akan dobel.
-- Kanvas krem `#FAF1E8`. Permukaan kartu sedikit lebih terang `#FBF6EC`. Tidak ada gradient mesh; kedalaman dibangun dengan **neumorphism**: elemen timbul dari permukaan yang hampir sama warnanya memakai bayangan ganda — sorotan terang di kiri-atas dan bayangan hangat di kanan-bawah. Ini diambil langsung dari `app.jpeg` pada tile kategori, tombol hati, search field, dan tab bar.
+- Kanvas krem `#FAF1E8`. Permukaan kartu sedikit lebih terang `#FBF6EC`. Tidak ada gradient mesh; kedalaman dibangun dengan **neumorphism**: elemen timbul dari permukaan yang hampir sama warnanya memakai bayangan ganda — sorotan terang di kiri-atas dan bayangan hangat di kanan-bawah. Ini diambil langsung dari `app.jpeg` pada elemen yang tetap ada, tombol hati, search field, dan tab bar.
 - Kuning madu `#F2C96B` adalah satu-satunya warna aksi. Maksimal satu elemen kuning solid per layar (tombol utama, chip aktif, atau tab aktif).
 - Terracotta `#A8442F` khusus peringatan: bahan kedaluwarsa, hari "butuh restock", rencana ditolak. Tidak untuk dekorasi.
 - Judul besar serif dengan **satu kata** di-highlight kuning. Contoh: "Masak dari yang kamu *punya*."
@@ -77,7 +77,7 @@ Font:
 | button | sans | 600 | 14 / 1.4 | normal | Label tombol |
 | label | sans | 500 | 12 / 1.4 | normal | Label field, chip, tab |
 | metadata | sans | 500 | 11.5 / 1.4 | normal | Tanggal, jumlah porsi |
-| eyebrow | sans | 700 | 10.5 / 1.4 | 0.12em, uppercase | Label section kecil, kategori |
+| eyebrow | sans | 700 | 10.5 / 1.4 | 0.12em, uppercase | Label section kecil |
 
 Catatan: jangan memakai sans geometris tebal sebagai judul utama; judul tetap serif. Jangan menebalkan serif melebihi weight 500. Untuk angka di kartu ringkasan pakai serif `stat`, bukan sans.
 
@@ -127,7 +127,7 @@ Frame 390×844 disusun dalam grid per section, jarak antar frame 120px horizonta
 
 | Nama | Nilai | Pemakaian |
 |---|---|---|
-| Kartu timbul | `8px 8px 18px rgba(120,96,62,0.16), -8px -8px 18px rgba(255,255,255,0.85)` | Kartu resep, kartu stok, tile kategori |
+| Kartu timbul | `8px 8px 18px rgba(120,96,62,0.16), -8px -8px 18px rgba(255,255,255,0.85)` | Kartu resep, kartu stok |
 | Kontrol timbul | `5px 5px 12px rgba(120,96,62,0.18), -5px -5px 12px rgba(255,255,255,0.9)` | Tombol ikon bulat, hati, segmented |
 | Ditekan / inset | `inset 4px 4px 10px rgba(120,96,62,0.18), inset -4px -4px 10px rgba(255,255,255,0.9)` | Search field aktif, track segmented |
 | Tab bar mengambang | `10px 12px 28px rgba(120,96,62,0.22), -6px -6px 18px rgba(255,255,255,0.7)` | Tab bar |
@@ -141,7 +141,7 @@ Desain ini memakai **neumorphism**. Kedalaman bukan berasal dari perbedaan warna
 - **Tombol utama** — pil, tinggi 48, padding 0 20, fill `accent`, teks `on-accent` weight 600. State: hover `accent-strong`, pressed `scale(0.98)`, disabled opacity 40%.
 - **Tombol sekunder** — pil, tinggi 44, fill `surface`, bayangan ganda kontrol timbul, teks `ink`. Dipakai untuk "Nanti" / aksi pendamping.
 - **Tombol ikon bulat** — 44px, fill `surface`, ikon outline 20px. Contoh: back, tutup, filter. Tidak ada tombol bulat kuning; satu-satunya lingkaran aksen adalah tab aktif.
-- **Search field** — tinggi 48, pil, fill `surface-muted`, bayangan inset (ditekan ke permukaan), ikon kiri 20px, placeholder `muted` 14px. Tidak ada ikon filter di kanan (kategori filter belum diputuskan).
+- **Search field** — tinggi 48, pil, fill `surface-muted`, bayangan inset (ditekan ke permukaan), ikon kiri 20px, placeholder `muted` 14px. Tidak ada ikon filter di kanan.
 - **Chip kategori** — **dihapus** dari UI; fokus aplikasi adalah memasak dari bahan seadanya, bukan kategori makan atau filter stok.
 - **Kartu media unggulan** — lebar penuh, padding 8, radius 24, fill `surface`. Foto 3:2 radius 20 (sementara; tiap resep punya foto sendiri). Di bawah foto: judul serif 18px tanpa baris meta waktu dan tanpa bookmark. Lingkaran kuning dekoratif dan dot indicator dihapus.
 - **Kartu baris daftar** — tinggi 84, radius 20, fill `surface`, padding 12. Thumbnail 64×64 radius 14, judul row-title, meta 11.5 dengan ikon 14px, tombol hati 40px di kanan.
@@ -234,4 +234,5 @@ Contoh microcopy:
 - 2026-12-21: komponen baru — dialog konfirmasi dua tombol untuk hapus rencana/undo catatan, baris aksi "Batalkan" pada riwayat, field profil, segmented aktif/nonaktif, dan toast teks. Semua memakai latar terang dan satu aksi kuning per layar.
 - 2026-12-21: microcopy satuan diselaraskan dengan kode mobile — satuan dapur dipakai apa adanya, berat gram hanya perkiraan opsional yang ditampilkan di samping nilai asli.
 - 2026-12-22: status bar & home indicator dihapus (disiagakan perangkat); field akun jadi placeholder; tiap resep punya foto sementara + langkah masak; normalisasi alias nama; hati/favorit tetap interaktif.
+- 2026-12-22: hati/favorit di-wire di prototype (`variable favorit`), frame `Resep favorit` ditambahkan, dan kartu/seksi `Resep unggulan` menjadi hasil jumlah favorit global (Opsi B).
 - 2026-12-22: tombol Simpan/bookmark, kategori makan, chip filter/status stok, dan ikon filter dihapus; banner pengingat jadwal masak harian ditambahkan di `Rencana`.

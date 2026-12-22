@@ -1,6 +1,6 @@
 # Dapur Kos — Mobile
 
-Aplikasi Flutter yang mengikuti prototype `design/dapur-kos.figcraft` (49 frame, 192 interaksi).
+Aplikasi Flutter yang mengikuti prototype `design/dapur-kos.figcraft` (50 frame, 193 interaksi).
 Struktur kode memakai **MVVM** tanpa paket state management tambahan.
 
 ## Struktur
@@ -16,10 +16,10 @@ lib/
 ├── viewmodels/
 │   └── app_viewmodel.dart     ViewModel: ChangeNotifier + aksi (login, CRUD stok, undo, dll.)
 └── ui/
-    ├── common.dart            widget bersama + AppScope (InheritedNotifier)
+    ├── common.dart            barrel design system (ekspor ui/design/*)
     ├── screen_spec.dart       kontrak satu layar = satu ScreenSpec
-    ├── dapur_kos_screen.dart  View shell: status bar, header, body, tab bar
-    ├── screens.dart           barrel + daftar 49 route
+    ├── dapur_kos_screen.dart  View shell: header, body, tab bar
+    ├── screens.dart           barrel + daftar 50 route
     └── screens/               layar per fitur (auth, pantry, recipes, planner, profile)
 ```
 

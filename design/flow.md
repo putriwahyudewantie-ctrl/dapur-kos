@@ -372,7 +372,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Resep
 
 - **Tujuan:** katalog resep kurasi sebagai inspirasi.
-- **Blok:** header wordmark + FAB chef; judul `Resep untuk kamu.` dengan `kamu` kuning; search field tanpa ikon filter; kartu unggulan `Pancake Pisang Madu` foto 3:2 + judul (tanpa bookmark); baris `Resep populer` + `Lihat semua ›`; daftar kartu baris `Telur Dadar Sayur`, `Tumis Tahu Tomat`, `Nasi Goreng Bawang`; tab bar `Resep` aktif.
+- **Blok:** header wordmark + FAB chef; judul `Resep untuk kamu.` dengan `kamu` kuning; search field tanpa ikon filter; kartu unggulan `Pancake Pisang Madu` foto 3:2 + judul + helper `Paling banyak disukai` (tanpa bookmark); `Lihat resep favorit ›`; baris `Resep unggulan` + `Lihat semua ›`; daftar kartu baris `Telur Dadar Sayur`, `Tumis Tahu Tomat`; tab bar `Resep` aktif.
 - **Komponen:** kartu media unggulan, kartu baris daftar, heart.
 - **Interaksi:**
 
@@ -380,8 +380,9 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 |---|---|---|---|
 | FAB chef | onClick | navigate push | Rekomendasi |
 | Search field | onClick | navigate push | Resep — cari |
-| Kartu unggulan | onClick | navigate push | Detail resep |
-| `Lihat semua` | onClick | navigate push | Resep — cari |
+| Kartu unggulan | onClick | navigate push | Detail resep — kurang satu bahan |
+| `Lihat resep favorit ›` | onClick | navigate push | Resep favorit |
+| `Lihat semua` | onClick | navigate push | Rekomendasi |
 | Baris resep | onClick | navigate push | Detail resep |
 | Heart | onClick | setVariable `favorit` | tetap di layar |
 | Tab `Dapur` | onClick | navigate | Stok |
@@ -431,6 +432,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
 | Back | onClick | navigate back | Rekomendasi |
+| `Tombol favorit` | onClick | setVariable `favorit` | tetap di layar |
 | `Tambah ke rencana` | onClick | navigate | Tambah ke rencana |
 | `Ubah resep` | onClick | navigate | Ubah resep |
 
@@ -768,6 +770,21 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 - **Tujuan:** konfirmasi singkat permintaan reset kata sandi.
 - **Blok:** latar terang; pill tinta gelap berisi `Tautan reset dikirim ke emailmu.`
 - **Interaksi:** afterDelay 2500ms → back.
+
+#### Resep favorit
+
+- **Tujuan:** daftar resep yang ditandai hati oleh akun ini (frame ke-50, selaras dengan route Flutter).
+- **Blok:** header back `Resep favorit`; judul `Menu yang kamu sukai.` dengan `sukai` kuning; daftar baris resep favorit (`Telur Dadar Sayur`, `Tumis Tahu Tomat`) dengan `Meta` `Difavoritkan` dan hati terisi `#E9B84E`; `Lihat semua resep`.
+- **Komponen:** header back, judul serif, kartu baris daftar, heart terisi, link.
+- **Interaksi:**
+
+| Elemen | Trigger | Aksi | Tujuan |
+|---|---|---|---|
+| Back | onClick | navigate back | Profil |
+| Baris resep | onClick | navigate push | Detail resep |
+| Heart | onClick | setVariable `favorit` | tetap di layar |
+| `Lihat semua resep` | onClick | navigate push | Resep |
+
 ## 9. Rangkuman wiring per flow
 
 ### Onboarding & akun
@@ -867,7 +884,7 @@ figcraft-cli render design/dapur-kos.figcraft -o preview/ --scale 1
 
 `design.audit {scope:'document', preset:'recommended', limit:100000}` → 1.746 node, `truncated: false`, 51 temuan high, 27 medium, 2.050 low. Seluruh high adalah `color.contrast` pada pasangan warna yang **sengaja** dipertahankan dari `app.jpeg`: sorotan kuning `#F2C96B` di atas krem (21), chip peringatan `#E9B84E` di atas `#FBE7B6` (7), dan aksen sage `#7E8B6F` (23). `muted` dan `danger` sudah digelapkan masing-masing ke `#6F6556` dan `#A8442F`. Low mayoritas berasal dari `token.hardcoded-color` (warna literal memang disengaja untuk keandalan HTML export) dan `radius.off-scale` (pill 9999 sesuai `design.md`).
 
-Setelah revisi visual: 375 node diberi bayangan ganda neumorphism (350 di `Prototype`, 25 di `Design System`), surface disamakan dengan kanvas `#FAF1E8`, field/search memakai shadow inset, 41 ikon geometris dan 51 glyph teks (`← › × ✓ − + !`) diganti line icon vector, chip row dirapikan agar tidak meluber, dan 23 judul display dibesarkan ke 36px. Satu foto pancake dari `app.jpeg` di-embed (images: 1). Wiring terbaru 192 interaksi dan 3 flow. Aset sementara dihapus setelah image masuk ke `.figcraft`.
+Setelah revisi visual: 375 node diberi bayangan ganda neumorphism (350 di `Prototype`, 25 di `Design System`), surface disamakan dengan kanvas `#FAF1E8`, field/search memakai shadow inset, 41 ikon geometris dan 51 glyph teks (`← › × ✓ − + !`) diganti line icon vector, chip row dirapikan agar tidak meluber, dan 23 judul display dibesarkan ke 36px. Satu foto pancake dari `app.jpeg` di-embed (images: 1). Wiring terbaru 193 interaksi, 50 frame, 0 tautan rusak, dan 3 flow. Aset sementara dihapus setelah image masuk ke `.figcraft`.
 - Jangan menulis ulang `.figcraft` dengan tangan. Semua perubahan lewat command.
 
 ## 12. Urutan build & definition of done
@@ -924,6 +941,8 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 19. **Kategori makan dihapus** — chip `Sarapan`, `Makan siang`, `Makan malam`, `Dessert` dihapus. Fokus aplikasi adalah memasak dengan bahan seadanya untuk anak kos dan rumah tangga, bukan mencari resep lengkap berdasar kategori.
 20. **Filter & status stok belum diputuskan** — chip filter/filter di search, chip `Semua/Segera/Habis/Pribadi`, dan chip status `Segera`/`Aman` di baris stok dihapus sementara.
 21. **Pengingat rencana harian** — banner `Hari ini kamu ada jadwal masak. Jangan lupa masak, ya!` tampil di `Rencana`. Semua tombol wajib bisa diklik dengan tujuan jelas.
+22. **Favorit = Opsi B (22 Des)** — hati per akun (boolean `favorit`, 1 akun 1 hati, bisa dibatalkan). **Jumlah favorit global menentukan resep unggulan** (kartu unggulan + seksi `Resep unggulan`, helper `Paling banyak disukai`), **tanpa menggeser urutan `Rekomendasi`** yang tetap deterministik dari stok. Frame `Resep favorit` ditambahkan di prototype.
+23. **Planner tetap di MVP (22 Des)** — PRD dipertahankan; rencana 3/5/7 hari tetap masuk MVP dan dikerjakan belakangan setelah stok, rekomendasi, dan favorit.
 
 ## 15. Changelog
 
@@ -938,3 +957,4 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 - 2026-12-21: sinkronisasi spesifikasi dengan implementasi mobile — link `Lupa kata sandi?` aktif di `Masuk`; FAB plus dan dot indicator dihapus dari daftar komponen; tab `Resep` menuju `Resep`; `Akun & keamanan` menuju `Ubah profil`; satuan dapur dipakai apa adanya dengan berat gram sebagai perkiraan; jumlah frame per batch disesuaikan menjadi 8/11/7/17/6 (total 49).
 - 2026-12-22: keputusan §14.14–18 — status bar & garis bawah dihapus dari semua frame FigCraft dan kode; field akun jadi placeholder; bahan inti tanpa garam; normalisasi alias nama; tiap resep punya foto & langkah masak; semua tombol diberi aksi. Catatan tebal ditulis di page `Catatan`.
 - 2026-12-22: keputusan §14.18–21 — tombol Simpan/bookmark, kategori makan, chip filter/status stok, dan ikon filter dihapus dari UI & FigCraft; favorit tetap di `Resep favorit`; ditambahkan banner pengingat jadwal masak harian di `Rencana`; teks bahan disinkronkan ke kangkung.
+- 2026-12-22: Tahap 1 penyelarasan prototype — variable `favorit`, 11 wiring hati (8 `Icon/Heart` + `Tombol favorit` di `Detail resep` + 2 hati di `Resep favorit`), frame `Resep favorit` (ke-50), perbaikan 3 tautan rusak di `Daftar belanja` + `Akun & keamanan` + kartu unggulan, pembersihan `15 mnt`/`Dot 2`/garam/bayam, dan takaran disamakan. Inventaris: 50 frame, 193 interaksi, 0 tautan rusak. Rencana & log: `docs/2026-12-22-prototype-flutter-alignment-plan.md`.

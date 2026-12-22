@@ -62,8 +62,22 @@ class AppViewModel extends ChangeNotifier {
 
   bool isFavorite(String name) => _repo.favoriteRecipes.contains(name);
 
+  int favoriteCount(String name) => _repo.globalFavoriteCounts[name] ?? 0;
+
+  /// Resep unggulan = jumlah favorit global terbanyak (tie-break: urutan katalog).
+  Recipe get featuredRecipe => _repo.recipes.reduce(
+        (best, r) => favoriteCount(r.name) > favoriteCount(best.name) ? r : best,
+      );
+
+  bool isKnownEmail(String email) => _repo.knownEmails.contains(email.trim().toLowerCase());
+
   void toggleFavorite(String name) {
-    if (!_repo.favoriteRecipes.remove(name)) _repo.favoriteRecipes.add(name);
+    if (!_repo.favoriteRecipes.remove(name)) {
+      _repo.favoriteRecipes.add(name);
+      _repo.globalFavoriteCounts[name] = favoriteCount(name) + 1;
+    } else {
+      _repo.globalFavoriteCounts[name] = favoriteCount(name) > 0 ? favoriteCount(name) - 1 : 0;
+    }
     notifyListeners();
   }
 
@@ -120,6 +134,7 @@ class AppViewModel extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    _repo.knownEmails.add(draft('email').trim().toLowerCase());
     _repo.loggedIn = true;
     notifyListeners();
   }

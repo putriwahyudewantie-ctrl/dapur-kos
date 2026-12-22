@@ -37,6 +37,7 @@ final Map<String, ScreenSpec> pantryScreens = {
         SearchBox(
           hint: 'Cari bahan di stok',
           onChanged: (v) => vm.setDraft('pantryQuery', v),
+          onTap: () => Navigator.of(c).pushNamed('Stok — cari bahan'),
         ),
         gap(16),
         InfoCard(
@@ -49,6 +50,7 @@ final Map<String, ScreenSpec> pantryScreens = {
         ..._pantryRows(c),
         gap(4),
         NeuButton('Tambah bahan', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
+        NeuLink('Lihat bahan habis (${vm.outOfStock.length}) ›', onTap: () => Navigator.of(c).pushNamed('Stok — habis')),
       ];
     },
   ),
@@ -64,7 +66,7 @@ final Map<String, ScreenSpec> pantryScreens = {
       const Center(child: Text('Belum ada stok.', style: TextStyle(fontFamily: 'Georgia', fontSize: 32, color: cInk))),
       gap(24),
       NeuButton('Tambah bahan', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
-      NeuLink('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Resep')),
+      NeuLink('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Rekomendasi kosong')),
     ],
   ),
   'Stok — segera dipakai': ScreenSpec(

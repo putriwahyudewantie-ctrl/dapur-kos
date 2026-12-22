@@ -17,7 +17,7 @@ final Map<String, ScreenSpec> recipeScreens = {
     activeTab: 'Resep',
     body: (c) {
       final vm = AppScope.of(c);
-      final featured = vm.recipes.last;
+      final featured = vm.featuredRecipe;
       return [
         const DisplayTitle('Resep untuk', highlight: 'kamu.'),
         gap(16),
@@ -27,7 +27,7 @@ final Map<String, ScreenSpec> recipeScreens = {
         ),
         gap(16),
         GestureDetector(
-          onTap: () => Navigator.of(c).pushNamed('Detail resep — kurang satu bahan'),
+          onTap: () => Navigator.of(c).pushNamed(featured.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan'),
           child: Container(
             padding: const EdgeInsets.all(8),
             decoration: neuDecoration(radius: radiusCard),
@@ -41,12 +41,12 @@ final Map<String, ScreenSpec> recipeScreens = {
                 gap(8),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(featured.name, style: AppTheme.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                      const SizedBox(width: 20),
+                      Text(featured.name, style: AppTheme.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      gap(4),
+                      metaText('Paling banyak disukai · ${vm.favoriteCount(featured.name)} favorit'),
                     ],
                   ),
                 ),
@@ -54,21 +54,23 @@ final Map<String, ScreenSpec> recipeScreens = {
             ),
           ),
         ),
+        gap(10),
+        NeuLink('Lihat resep favorit ›', onTap: () => Navigator.of(c).pushNamed('Resep favorit')),
         gap(16),
         Row(
           children: [
             Flexible(
-              child: Text('Resep populer', style: AppTheme.section, maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text('Resep unggulan', style: AppTheme.section, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
             const Spacer(),
             GestureDetector(
-              onTap: () => Navigator.of(c).pushNamed('Resep — cari'),
+              onTap: () => Navigator.of(c).pushNamed('Rekomendasi'),
               child: Flexible(child: metaText('Lihat semua ›', color: cBody)),
             ),
           ],
         ),
         gap(10),
-        ...vm.recipes.take(3).map(
+        ...vm.recipes.take(2).map(
           (r) => ListRow(
             title: r.name,
             meta: r.scoreLabel,
@@ -158,7 +160,7 @@ final Map<String, ScreenSpec> recipeScreens = {
         ),
         gap(12),
         NeuButton(
-          vm.isFavorite(recipe.name) ? 'Favorit ✓' : 'Favorit',
+          vm.isFavorite(recipe.name) ? 'Difavoritkan' : 'Favorit',
           primary: false,
           height: 44,
           onTap: () => vm.toggleFavorite(recipe.name),
@@ -200,22 +202,24 @@ final Map<String, ScreenSpec> recipeScreens = {
           child: Image.asset(recipe.photo, height: 154, width: double.infinity, fit: BoxFit.cover),
         ),
         gap(12),
+        NeuButton(
+          vm.isFavorite(recipe.name) ? 'Difavoritkan' : 'Favorit',
+          primary: false,
+          height: 44,
+          onTap: () => vm.toggleFavorite(recipe.name),
+        ),
+        gap(12),
         const SoftBanner('Kurang 1 bahan: madu 2 sdm', kind: SoftBannerKind.danger),
         gap(12),
         Segmented(
-          options: const ['Ada di stok (4)', 'Perlu beli (1)'],
+          options: const ['Ada di stok (5)', 'Perlu beli (1)'],
           active: tab,
           onChanged: (v) => vm.setDraft('missingTab', v),
         ),
         gap(16),
-        const DataTableBlock(
-          headers: ['Bahan', 'Takaran'],
-          rows: [
-            ['Terigu', '100 g'],
-            ['Pisang', '2 buah'],
-            ['Telur', '1 butir'],
-            ['Madu', '2 sdm'],
-          ],
+        DataTableBlock(
+          headers: const ['Bahan', 'Takaran'],
+          rows: recipe.ingredients.map((i) => [i.name, i.amount]).toList(),
         ),
         gap(18),
         NeuButton('Lihat daftar belanja', onTap: () => Navigator.of(c).pushNamed('Daftar belanja')),
@@ -239,7 +243,7 @@ final Map<String, ScreenSpec> recipeScreens = {
             gap(14),
             FormBox(
               label: 'Langkah',
-              value: _d(c, 'recipeSteps', '1. Kocok telur.\n2. Tambah kangkung dan wortel.'),
+              value: _d(c, 'recipeSteps', '1. Kocok telur.\n2. Tambah kangkung, wortel, bawang putih, dan cabe.\n3. Tumis sampai matang.'),
               error: vm.error('recipeSteps'),
               onChanged: (v) => vm.setDraft('recipeSteps', v),
             ),

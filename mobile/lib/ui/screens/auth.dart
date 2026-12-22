@@ -68,7 +68,7 @@ final Map<String, ScreenSpec> authScreens = {
         NeuButton('Masuk', onTap: () {
           vm.login();
           if (vm.error('email').isEmpty && vm.error('password').isEmpty) {
-            Navigator.of(c).pushNamed('Stok');
+            Navigator.of(c).pushNamed(vm.isKnownEmail(vm.draft('email')) ? 'Stok' : 'Masuk — email belum terdaftar');
           }
         }),
         gap(46),
@@ -97,11 +97,15 @@ final Map<String, ScreenSpec> authScreens = {
           child: Row(children: [
             Icon(_d(c, 'agree', 'false') == 'true' ? Icons.check_box : Icons.check_box_outlined, size: 18, color: cInk),
             gap(8),
-            metaText('Setuju untuk menyimpan data stok saya'),
+            Expanded(child: metaText('Setuju untuk menyimpan data stok saya')),
           ]),
         ),
         gap(18),
         NeuButton('Buat akun', onTap: () {
+          if (vm.isKnownEmail(vm.draft('email'))) {
+            Navigator.of(c).pushNamed('Daftar — email sudah dipakai');
+            return;
+          }
           vm.register();
           if (vm.error('email').isEmpty && vm.error('password').isEmpty && vm.error('confirm').isEmpty) {
             Navigator.of(c).pushNamed('Dapur masih kosong');

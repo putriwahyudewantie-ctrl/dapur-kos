@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 
-/// Banner lembut: kuning (#FBE7B6), peringatan (#F7E3DC), atau sage.
 class SoftBanner extends StatelessWidget {
   final String text;
   final SoftBannerKind kind;

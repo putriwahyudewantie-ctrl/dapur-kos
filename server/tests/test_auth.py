@@ -218,8 +218,15 @@ async def test_login_rate_limit(client):
     assert limited.headers["Retry-After"]
 
 
-async def test_google_authorize_requires_config(client):
-    response = await client.post("/auth/google/authorize")
+async def test_google_authorize_requires_config(client, monkeypatch):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "")
+    monkeypatch.setenv("GOOGLE_REDIRECT_URI", "")
+    get_settings.cache_clear()
+    try:
+        response = await client.post("/auth/google/authorize")
+    finally:
+        get_settings.cache_clear()
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "oauth_not_configured"
 

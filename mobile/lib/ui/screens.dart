@@ -16,7 +16,7 @@ import 'screens/planner.dart';
 import 'screens/profile.dart';
 import 'screens/saved.dart';
 
-/// 49 route = 49 frame di design/dapur-kos.figcraft.
+/// 50 route = 50 frame di design/dapur-kos.figcraft (49 asli + `Resep favorit`).
 final Map<String, ScreenSpec> screens = <String, ScreenSpec>{
   ...authScreens,
   ...pantryScreens,
