@@ -27,6 +27,9 @@ class ScreenSpec {
   /// Jenis overlay untuk frame sheet/dialog/toast.
   final OverlayKind overlay;
 
+  /// Foto latar penuh yang memudar ke krem di bagian bawah (Splash).
+  final String? wallpaper;
+
   /// Isi konten frame (tanpa chrome status bar/header/tab bar).
   final List<Widget> Function(BuildContext context) body;
 
@@ -39,6 +42,7 @@ class ScreenSpec {
     this.tabs = false,
     this.activeTab,
     this.overlay = OverlayKind.none,
+    this.wallpaper,
     required this.body,
   });
 }

@@ -165,6 +165,7 @@ Desain ini memakai **neumorphism**. Kedalaman bukan berasal dari perbedaan warna
 - Ikon outline membulat, stroke 1.75px, ukuran 20/24px. Set bergaya Lucide: `cooking-pot`, `book-open`, `calendar-days`, `user-round`, `search`, `sliders-horizontal`, `bookmark`, `heart`, `clock`, `flame`, `chef-hat`, `arrow-left`, `plus`, `minus`, `check`, `alert-triangle`, `shopping-basket`, `leaf`.
 - Ikon aktif boleh terisi penuh; ikon pasif selalu outline.
 - Fotografi makanan: hangat, natural, piring keramik krem, latar kayu terang atau kain linen, cahaya jendela lembut. Hindari foto stok gelap atau glossy.
+- Wallpaper `Splash`: satu foto nasi goreng penuh 390×844 (`https://images.unsplash.com/photo-1603133872878-684f208fb84b`, Unsplash License; salinan lokal `mobile/assets/images/splash_wallpaper.jpg`), memudar lewat scrim linear ke krem `#FAF1E8` mulai y≈300 dan penuh di y≈560 agar judul & tombol tetap memakai token warna `design.md`. Pengecualian satu-satunya dari kanvas krem polos; layar lain tidak memakai wallpaper. Ilustrasi panci tidak dipakai lagi.
 - Thumbnail bahan: potongan sayur/bumbu di talenan kayu, 1:1.
 - Daun dekoratif di tepi layar boleh ada, opacity maksimal 12%, tidak pernah menutupi teks atau tombol.
 - Kalau foto tidak tersedia, pakai blok warna hangat dengan ikon bahan outline — bukan blob abstrak.

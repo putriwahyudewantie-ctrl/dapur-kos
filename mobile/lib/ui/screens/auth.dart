@@ -11,21 +11,20 @@ String _d(BuildContext c, String key, String fallback) {
 
 final Map<String, ScreenSpec> authScreens = {
   'Splash': ScreenSpec(
+    wallpaper: 'assets/images/splash_wallpaper.jpg',
     body: (c) => AppScope.of(c).authInitializing
         ? [const SizedBox(height: 600, child: Center(child: CircularProgressIndicator()))]
         : [
-            gap(60),
-            const Center(child: SplashIllustration()),
-            gap(90),
+            gap(478),
             const Center(
               child: Text(
                 'Dapur Kos',
                 style: TextStyle(fontFamily: 'Georgia', fontSize: 26, color: cInk),
               ),
             ),
-            gap(14),
+            gap(8),
             const Center(child: Text('Masak dari yang kamu punya.', style: AppTheme.sub)),
-            gap(153),
+            gap(65),
             NeuButton(
               'Mulai',
               height: 56,

@@ -11,6 +11,33 @@ class AppViewModel extends ChangeNotifier {
 
   AppViewModel({AuthRepository? authRepository}) : _authRepository = authRepository ?? AuthRepository();
 
+  // =============================================================
+  // DEV ONLY — HAPUS SEBELUM FINAL / PRODUCTION
+  // true = lewati seluruh auth server, langsung masuk Stok pakai
+  // user dummy (tanpa input email/password, tanpa panggil API).
+  // Cara pakai: ubah ke true saat development UI, lalu KEMBALIKAN
+  // ke false (atau hapus flag + _applyDevBypass + guard di
+  // restoreSession/login/logout) saat auth sudah final.
+  // JANGAN commit dalam kondisi true.
+  // =============================================================
+  static const bool devBypassAuth = false;
+
+  void _applyDevBypass() {
+    _currentUser = const AuthUser(
+      id: 'dev-user',
+      email: 'dev@dapurkos.local',
+      name: 'Dev',
+      emailVerified: true,
+    );
+    _currentSession = AuthSession(
+      id: 'dev-session',
+      createdAt: DateTime.utc(2026, 1, 1),
+      expiresAt: DateTime.utc(2099, 1, 1),
+    );
+    _draft['email'] = _currentUser!.email;
+    _draft['name'] = 'Dev';
+  }
+
   final Map<String, String> _draft = {};
   final Map<String, String> _errors = {};
   bool _authInitializing = true;
@@ -341,6 +368,12 @@ class AppViewModel extends ChangeNotifier {
   }
 
   Future<void> restoreSession() async {
+    if (devBypassAuth) { // DEV ONLY — hapus saat final
+      _applyDevBypass();
+      _authInitializing = false;
+      notifyListeners();
+      return;
+    }
     try {
       final info = await _authRepository.sessionInfo();
       _currentUser = info.user;
@@ -359,6 +392,11 @@ class AppViewModel extends ChangeNotifier {
   }
 
   Future<bool> login() async {
+    if (devBypassAuth) { // DEV ONLY — hapus saat final
+      _applyDevBypass();
+      notifyListeners();
+      return true;
+    }
     if (!validate(['email', 'password'])) return false;
     _authBusy = true;
     _errors.remove('auth');
@@ -629,6 +667,13 @@ class AppViewModel extends ChangeNotifier {
   }
 
   Future<void> logout({bool allSessions = false}) async {
+    if (devBypassAuth) { // DEV ONLY — hapus saat final
+      _currentUser = null;
+      _currentSession = null;
+      _sessions = const [];
+      notifyListeners();
+      return;
+    }
     try {
       await _authRepository.logout(allSessions: allSessions);
     } catch (_) {}

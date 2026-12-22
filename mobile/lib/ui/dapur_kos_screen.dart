@@ -34,6 +34,28 @@ class DapurKosScreen extends StatelessWidget {
   Widget _frame(BuildContext context) => Stack(
         children: [
           Container(color: cCanvas),
+          if (spec.wallpaper != null) ...[
+            Positioned.fill(
+              child: Image.asset(
+                spec.wallpaper!,
+                width: frameWidth,
+                height: frameHeight,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x00FAF1E8), cCanvas],
+                    stops: [0.355, 0.663],
+                  ),
+                ),
+              ),
+            ),
+          ],
           Column(
             children: [
               if (spec.title != null || spec.back || spec.wordmark || spec.chef)
