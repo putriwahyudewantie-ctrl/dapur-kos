@@ -1,7 +1,16 @@
 import datetime
 import uuid
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, UniqueConstraint, Uuid
+from sqlalchemy import (
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    UniqueConstraint,
+    Uuid,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -56,4 +65,13 @@ class CookedLog(Base, TimestampMixin):
     undone_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
     reversal_of_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("cooked_log.id", ondelete="SET NULL")
+    )
+
+    __table_args__ = (
+        Index(
+            "uq_cooked_log_reversal_of_id",
+            "reversal_of_id",
+            unique=True,
+            postgresql_where=text("reversal_of_id IS NOT NULL"),
+        ),
     )

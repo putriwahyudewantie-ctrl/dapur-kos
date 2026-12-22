@@ -4,11 +4,13 @@ from decimal import Decimal
 from sqlalchemy import (
     Boolean,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -22,6 +24,7 @@ class Ingredient(Base, TimestampMixin):
     __tablename__ = "ingredients"
     __table_args__ = (
         UniqueConstraint("owner_id", "name", name="uq_ingredients_owner_name"),
+        UniqueConstraint("id", "owner_id", name="uq_ingredients_id_owner"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
@@ -56,6 +59,13 @@ class IngredientConversion(Base, TimestampMixin):
             "from_unit",
             "to_unit",
             name="uq_ingredient_conversions_ingredient_units",
+        ),
+        Index(
+            "uq_ingredient_conversions_global_units",
+            "from_unit",
+            "to_unit",
+            unique=True,
+            postgresql_where=text("ingredient_id IS NULL"),
         ),
     )
 

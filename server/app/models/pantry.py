@@ -2,7 +2,15 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, UniqueConstraint, Uuid
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Numeric,
+    String,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -17,6 +25,12 @@ class PantryItem(Base, TimestampMixin):
     __table_args__ = (
         UniqueConstraint(
             "user_id", "ingredient_id", name="uq_pantry_items_user_ingredient"
+        ),
+        ForeignKeyConstraint(
+            ["ingredient_id", "user_id"],
+            ["ingredients.id", "ingredients.owner_id"],
+            name="fk_pantry_items_ingredient_owner",
+            ondelete="CASCADE",
         ),
     )
 
