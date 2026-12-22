@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dapur_kos_mobile/main.dart';
+import 'package:dapur_kos_mobile/ui/screens.dart';
 import 'package:dapur_kos_mobile/viewmodels/app_viewmodel.dart';
 
 void main() {
@@ -13,11 +14,13 @@ void main() {
     expect(find.byIcon(Icons.arrow_back), findsNothing);
   });
 
-  testWidgets('Tombol Mulai membuka halaman Masuk', (WidgetTester tester) async {
-    await tester.pumpWidget(const DapurKosApp());
+  testWidgets('Tombol Mulai membuka halaman Masuk tanpa auto-login', (WidgetTester tester) async {
+    final vm = AppViewModel();
+    await tester.pumpWidget(DapurKosApp(viewModel: vm));
     await tester.tap(find.text('Mulai'));
     await tester.pumpAndSettle();
 
+    expect(vm.loggedIn, isFalse);
     expect(find.text('Selamat datang'), findsOneWidget);
     expect(find.text('Lupa kata sandi?'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_back), findsOneWidget);
@@ -43,7 +46,7 @@ void main() {
     expect(vm.error('name'), 'Kolom ini belum diisi.');
   });
 
-  test('ViewModel: tambah dan hapus stok', () {
+  test('ViewModel: tambah, ubah, dan hapus stok', () {
     final vm = AppViewModel();
     final before = vm.pantry.length;
     vm.setDraft('name', 'Bahan baru');
@@ -51,8 +54,44 @@ void main() {
     vm.setDraft('unit', 'buah');
     vm.addPantryItem();
     expect(vm.pantry.length, before + 1);
+
+    vm.selectIngredient('Tomat');
+    expect(vm.updatePantryItem('Tomat', amountText: '5', unitText: 'buah'), isTrue);
+    final tomat = vm.pantry.firstWhere((p) => p.name == 'Tomat');
+    expect(tomat.name, 'Tomat');
+    expect(tomat.amount, 5);
+
     vm.deletePantryItem('Bahan baru');
     expect(vm.pantry.length, before);
+  });
+
+  test('ViewModel: tambah bahan pribadi mem-parse angka dan satuan', () {
+    final vm = AppViewModel();
+    expect(vm.addPersonalPantryItem(name: 'Kecap manis', rawAmount: '2 botol'), isTrue);
+    final item = vm.pantry.firstWhere((p) => p.name == 'Kecap manis');
+    expect(item.amount, 2);
+    expect(item.unit, 'botol');
+    expect(item.personal, isTrue);
+  });
+
+  test('ViewModel: markCooked idempoten per entry dan undo mengembalikan stok', () {
+    final vm = AppViewModel();
+    final telurBefore = vm.pantry.firstWhere((p) => p.name == 'Telur').amount;
+    final kangkungBefore = vm.pantry.firstWhere((p) => p.name == 'Kangkung').amount;
+
+    vm.selectRecipe('Telur Dadar Sayur');
+    expect(vm.markCooked(mealEntryId: 'm1', portionsOverride: 2), isTrue);
+    expect(vm.markCooked(mealEntryId: 'm1', portionsOverride: 2), isFalse);
+
+    final telurAfter = vm.pantry.firstWhere((p) => p.name == 'Telur').amount;
+    final kangkungAfter = vm.pantry.firstWhere((p) => p.name == 'Kangkung').amount;
+    expect(telurAfter, telurBefore - 2);
+    expect(kangkungAfter, kangkungBefore - 1);
+
+    final newLogId = vm.cookedLogs.first.id;
+    vm.undoCook(newLogId);
+    expect(vm.pantry.firstWhere((p) => p.name == 'Telur').amount, telurBefore);
+    expect(vm.pantry.firstWhere((p) => p.name == 'Kangkung').amount, kangkungBefore);
   });
 
   test('ViewModel: undo catatan masak dan hapus rencana', () {
@@ -105,6 +144,39 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Email ini sudah terdaftar.'), findsOneWidget);
+  });
+
+  testWidgets('Seluruh 50 route dapat dirender tanpa exception', (WidgetTester tester) async {
+    await tester.pumpWidget(const DapurKosApp());
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    expect(screens.length, 50);
+
+    for (final route in screens.keys) {
+      if (route == 'Splash') continue;
+      nav.pushNamed(route);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull, reason: 'Exception di route: $route');
+      nav.pop();
+      await tester.pump();
+    }
+  });
+
+  testWidgets('Resep search box membuka Resep — cari dan detail kurang bahan menampilkan Langkah', (WidgetTester tester) async {
+    await tester.pumpWidget(const DapurKosApp());
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.pushNamed('Resep');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cari resep...'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cari resep'), findsWidgets);
+    expect(find.text('Batal'), findsOneWidget);
+    expect(find.text('Pancake Pisang Madu'), findsOneWidget);
+
+    nav.pushNamed('Detail resep — kurang satu bahan');
+    await tester.pumpAndSettle();
+    expect(find.text('Langkah'), findsOneWidget);
   });
 
   testWidgets('Lima route edge/error terhubung dan menampilkan isinya', (WidgetTester tester) async {

@@ -12,7 +12,15 @@ class AppHeader extends StatelessWidget {
   final VoidCallback? onBack;
   final VoidCallback? onChef;
 
-  const AppHeader({super.key, this.title, this.back = false, this.wordmark = false, this.chef = false, this.onBack, this.onChef});
+  const AppHeader({
+    super.key,
+    this.title,
+    this.back = false,
+    this.wordmark = false,
+    this.chef = false,
+    this.onBack,
+    this.onChef,
+  });
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -36,7 +44,16 @@ class AppHeader extends StatelessWidget {
                   child: Text('Dapur Kos', style: AppTheme.header),
                 )
               else if (title != null)
-                Text(title!, style: AppTheme.header, textAlign: TextAlign.center),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 44),
+                  child: Text(
+                    title!,
+                    style: AppTheme.header,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               if (chef)
                 Align(
                   alignment: Alignment.centerRight,
@@ -46,7 +63,7 @@ class AppHeader extends StatelessWidget {
                       width: 44,
                       height: 44,
                       decoration: neuDecoration(radius: radiusPill),
-                      child: const Icon(Icons.soup_kitchen, size: 20, color: cInk),
+                      child: const Icon(Icons.soup_kitchen_outlined, size: 21, color: cInk),
                     ),
                   ),
                 ),
@@ -60,15 +77,17 @@ class AppHeader extends StatelessWidget {
 class DisplayTitle extends StatelessWidget {
   final String text;
   final String? highlight;
+  final Color highlightColor;
 
-  const DisplayTitle(this.text, {super.key, this.highlight});
+  const DisplayTitle(this.text, {super.key, this.highlight, this.highlightColor = cAccent});
 
   @override
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(text, style: AppTheme.display),
-          if (highlight != null) Text(highlight!, style: AppTheme.displayAccent),
+          if (highlight != null)
+            Text(highlight!, style: AppTheme.displayAccent.copyWith(color: highlightColor)),
         ],
       );
 }
@@ -79,6 +98,7 @@ Widget metaText(String text, {Color color = cMuted, double size = 12.5}) =>
 Widget sectionTitle(String text) => Text(text, style: AppTheme.section);
 
 /// Tab bar mengambang, 358×68, radius 32, bayangan ganda.
+/// Item aktif memakai lingkaran kuning madu sesuai design.md.
 class FloatingTabBar extends StatelessWidget {
   final String active;
   final BuildContext rootContext;
@@ -88,10 +108,10 @@ class FloatingTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const tabs = [
-      (label: 'Dapur', route: 'Stok', icon: Icons.home),
-      (label: 'Resep', route: 'Resep', icon: Icons.menu_book),
-      (label: 'Rencana', route: 'Rencana', icon: Icons.calendar_month),
-      (label: 'Profil', route: 'Profil', icon: Icons.person),
+      (label: 'Dapur', route: 'Stok', icon: Icons.home_outlined, activeIcon: Icons.home_outlined),
+      (label: 'Resep', route: 'Resep', icon: Icons.menu_book_outlined, activeIcon: Icons.menu_book_outlined),
+      (label: 'Rencana', route: 'Rencana', icon: Icons.calendar_today_outlined, activeIcon: Icons.calendar_today_outlined),
+      (label: 'Profil', route: 'Profil', icon: Icons.person_outline, activeIcon: Icons.person_outline),
     ];
     return Positioned(
       left: 16,
@@ -105,17 +125,35 @@ class FloatingTabBar extends StatelessWidget {
             final on = t.label == active;
             return Expanded(
               child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () => Navigator.of(rootContext).pushNamedAndRemoveUntil(t.route, (_) => false),
-                child: Opacity(
-                  opacity: on ? 1 : 0.55,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(t.icon, size: 20, color: cInk),
-                      gap(3),
-                      Text(t.label, style: const TextStyle(fontSize: 11, color: cInk, fontWeight: FontWeight.w500)),
-                    ],
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: on ? cAccent : Colors.transparent,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        on ? t.activeIcon : t.icon,
+                        size: 20,
+                        color: on ? cOnAccent : cMuted,
+                      ),
+                    ),
+                    gap(2),
+                    Text(
+                      t.label,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: on ? cInk : cMuted,
+                        fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             );

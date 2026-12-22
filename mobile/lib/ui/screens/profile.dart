@@ -18,27 +18,78 @@ final Map<String, ScreenSpec> profileScreens = {
     chef: false,
     body: (c) {
       final vm = AppScope.of(c);
+      final initial = vm.profile.name.isEmpty ? 'N' : vm.profile.name[0].toUpperCase();
       return [
-        ListRow(title: vm.profile.name, meta: vm.profile.email, icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Ubah profil')),
-        gap(6),
-        ListRow(title: 'Stok & satuan', meta: 'Normalisasi dan perkiraan', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi & perkiraan')),
-        ListRow(title: 'Tentang normalisasi & perkiraan', meta: 'Angka yang jujur', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi & perkiraan')),
-        ListRow(title: 'Resep favorit', meta: 'Menu yang kamu tandai hati', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Resep favorit')),
-        ListRow(title: 'Riwayat masak', meta: 'Catatan pemotongan stok', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Riwayat masak')),
-        ListRow(title: 'Akun & keamanan', meta: 'Nama, email, kata sandi', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Ubah profil')),
-        ListRow(title: 'Ubah profil', meta: 'Nama dan email', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Ubah profil')),
-        ListRow(
+        GestureDetector(
+          onTap: () => Navigator.of(c).pushNamed('Ubah profil'),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: neuDecoration(radius: radiusCard, strong: true),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: const BoxDecoration(color: cAccent, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: Text(
+                    initial,
+                    style: const TextStyle(fontFamily: 'Georgia', fontSize: 24, color: cOnAccent),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(vm.profile.name, style: AppTheme.header.copyWith(fontSize: 20)),
+                      gap(2),
+                      metaText(vm.profile.email),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        gap(14),
+        ProfileMenuRow(
+          title: 'Stok & satuan',
+          onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi & perkiraan'),
+        ),
+        ProfileMenuRow(
+          title: 'Tentang normalisasi & perkiraan',
+          onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi & perkiraan'),
+        ),
+        ProfileMenuRow(
+          title: 'Resep favorit',
+          onTap: () => Navigator.of(c).pushNamed('Resep favorit'),
+        ),
+        ProfileMenuRow(
+          title: 'Riwayat masak',
+          onTap: () => Navigator.of(c).pushNamed('Riwayat masak'),
+        ),
+        ProfileMenuRow(
+          title: 'Akun & keamanan',
+          onTap: () => Navigator.of(c).pushNamed('Ubah profil'),
+        ),
+        ProfileMenuRow(
+          title: 'Ubah profil',
+          onTap: () => Navigator.of(c).pushNamed('Ubah profil'),
+        ),
+        ProfileMenuRow(
           title: 'Pengingat kedaluwarsa',
-          meta: '${vm.reminder.active ? 'Aktif' : 'Nonaktif'} · ${vm.reminder.time}',
-          icon: Icons.arrow_forward_ios,
-          iconColor: cMuted,
+          subtitle: '${vm.reminder.active ? 'Aktif' : 'Nonaktif'} · ${vm.reminder.time}',
           onTap: () => Navigator.of(c).pushNamed('Pengingat kedaluwarsa'),
         ),
-        gap(16),
-        NeuButton('Keluar', primary: false, dangerText: true, height: 44, onTap: () {
-          vm.logout();
-          Navigator.of(c).pushNamed('Keluar');
-        }),
+        gap(8),
+        NeuButton(
+          'Keluar',
+          primary: false,
+          dangerText: true,
+          height: 48,
+          onTap: () => Navigator.of(c).pushNamed('Keluar'),
+        ),
       ];
     },
   ),
@@ -47,16 +98,30 @@ final Map<String, ScreenSpec> profileScreens = {
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
+      final nameVal = _d(c, 'profileName', vm.profile.name);
+      final emailVal = _d(c, 'profileEmail', vm.profile.email);
       return [
         const DisplayTitle('Ubah', highlight: 'profil.'),
         gap(16),
-        FormBox(label: 'Nama', value: _d(c, 'name', vm.profile.name), error: vm.error('name'), onChanged: (v) => vm.setDraft('name', v)),
+        FormBox(
+          label: 'Nama',
+          value: nameVal,
+          error: vm.error('name'),
+          onChanged: (v) => vm.setDraft('profileName', v),
+        ),
         gap(14),
-        FormBox(label: 'Email', value: _d(c, 'email', vm.profile.email), error: vm.error('email'), onChanged: (v) => vm.setDraft('email', v)),
+        FormBox(
+          label: 'Email',
+          value: emailVal,
+          keyboardType: TextInputType.emailAddress,
+          error: vm.error('email'),
+          onChanged: (v) => vm.setDraft('profileEmail', v),
+        ),
         gap(22),
         NeuButton('Simpan perubahan', onTap: () {
-          vm.updateProfile();
-          if (vm.error('name').isEmpty && vm.error('email').isEmpty) Navigator.of(c).pushNamed('Profil');
+          if (vm.updateProfile(nameOverride: nameVal, emailOverride: emailVal)) {
+            Navigator.of(c).pushNamed('Profil');
+          }
         }),
       ];
     },
@@ -66,6 +131,7 @@ final Map<String, ScreenSpec> profileScreens = {
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
+      final timeVal = _d(c, 'reminderTime', vm.reminder.time);
       return [
         const DisplayTitle('Pengingat', highlight: 'kedaluwarsa.'),
         gap(16),
@@ -75,12 +141,16 @@ final Map<String, ScreenSpec> profileScreens = {
           onChanged: (v) => vm.setReminder(active: v == 'Aktif'),
         ),
         gap(18),
-        FormBox(label: 'Jam pengingat', value: _d(c, 'reminderTime', vm.reminder.time), onChanged: (v) => vm.setDraft('reminderTime', v)),
+        FormBox(
+          label: 'Jam pengingat',
+          value: timeVal,
+          onChanged: (v) => vm.setDraft('reminderTime', v),
+        ),
         gap(14),
         const SoftBanner('Kami mengingatkan bahan yang mendekati perkiraan kedaluwarsa.'),
         gap(22),
         NeuButton('Simpan', onTap: () {
-          vm.setReminder(time: _d(c, 'reminderTime', vm.reminder.time));
+          vm.setReminder(time: timeVal);
           Navigator.of(c).pushNamed('Profil');
         }),
       ];
@@ -94,17 +164,17 @@ final Map<String, ScreenSpec> profileScreens = {
       gap(16),
       sectionTitle('Normalisasi'),
       gap(8),
-      metaText('3 buah tomat = 300 g. Tabel konversi yang sama dipakai stok, resep, dan planner.', color: cBody),
+      metaText('3 buah tomat = 300 g. Tabel konversi yang sama dipakai stok, resep, dan planner. Nilai asli tetap ditampilkan.', color: cBody),
       gap(20),
       sectionTitle('Perkiraan kedaluwarsa'),
       gap(8),
-      metaText('Ini perkiraan. Tanggal pasti dari label kemasan bisa meng-overwrite.', color: cBody),
+      metaText('Tanggal beli + shelf_life_days. Ini perkiraan. Tanggal pasti dari label kemasan bisa meng-overwrite.', color: cBody),
       gap(20),
       sectionTitle('Bahan pribadi'),
       gap(8),
-      metaText('Tidak menaikkan skor resep mana pun.', color: cBody),
+      metaText('Bahan yang kamu input sendiri hanya terlihat oleh akunmu dan tidak menaikkan skor resep mana pun.', color: cBody),
       gap(24),
-      NeuButton('Mengerti', primary: false, onTap: () => Navigator.of(c).pushNamed('Profil')),
+      NeuButton('Mengerti', primary: false, onTap: () => Navigator.of(c).pop()),
     ],
   ),
   'Riwayat masak': ScreenSpec(
@@ -114,16 +184,19 @@ final Map<String, ScreenSpec> profileScreens = {
       final vm = AppScope.of(c);
       return [
         const DisplayTitle('Riwayat', highlight: 'masak.'),
-        gap(16),
+        gap(10),
         metaText('Stok dipotong sekali untuk setiap pencatatan.'),
         gap(14),
         ...vm.cookedLogs.map(
-          (log) => ListRow(
-            title: log.undone ? '${log.recipeName} (dibatalkan)' : log.recipeName,
-            meta: '${log.date} · ${log.detail}',
-            icon: Icons.undo,
-            iconColor: cMuted,
-            onTap: () => Navigator.of(c).pushNamed('Batalkan catatan'),
+          (log) => HistoryRow(
+            recipeName: log.recipeName,
+            date: log.date,
+            detail: log.detail,
+            undone: log.undone,
+            onUndo: () {
+              vm.selectCookLog(log.id);
+              Navigator.of(c).pushNamed('Batalkan catatan');
+            },
           ),
         ),
         gap(12),
@@ -143,7 +216,10 @@ final Map<String, ScreenSpec> profileScreens = {
         primary: 'Keluar',
         dangerPrimary: true,
         onSecondary: () => Navigator.of(c).pop(),
-        onPrimary: () => Navigator.of(c).pushNamedAndRemoveUntil('Splash', (_) => false),
+        onPrimary: () {
+          AppScope.of(c).logout();
+          Navigator.of(c).pushNamedAndRemoveUntil('Splash', (_) => false);
+        },
       ),
     ],
   ),

@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Token visual — diambil langsung dari design/design.md dan layer FigCraft.
-/// FigCraft memakai warna kanvas yang sama untuk kartu; kedalaman berasal dari
-/// bayangan ganda (neumorphism), bukan perbedaan fill.
 const cCanvas = Color(0xFFFAF1E8);
 const cSurface = Color(0xFFFAF1E8);
 const cSurfaceMuted = Color(0xFFF4EADE);
@@ -51,13 +48,29 @@ BoxDecoration neuDecoration({
   bool strong = false,
   bool insetShadow = false,
   Color? border,
-}) =>
-    BoxDecoration(
-      color: color,
+  double borderWidth = 1,
+}) {
+  if (insetShadow) {
+    return BoxDecoration(
       borderRadius: BorderRadius.circular(radius),
-      boxShadow: insetShadow ? [] : neuShadow(strong: strong),
-      border: border == null ? null : Border.all(color: border),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFEEE2D3), Color(0xFFFBF6EE)],
+      ),
+      border: Border.all(
+        color: border ?? const Color(0x18785F3E),
+        width: borderWidth,
+      ),
     );
+  }
+  return BoxDecoration(
+    color: color,
+    borderRadius: BorderRadius.circular(radius),
+    boxShadow: neuShadow(strong: strong),
+    border: border == null ? null : Border.all(color: border, width: borderWidth),
+  );
+}
 
 class AppTheme {
   static ThemeData get data => ThemeData(

@@ -4,11 +4,52 @@ import '../../core/theme.dart';
 import 'chrome.dart';
 import 'scope.dart';
 
-/// Baris stok 72px dengan thumbnail 56px dan chip status.
+/// Progress bar tipis 6px sesuai design.md.
+class ProgressBar extends StatelessWidget {
+  final double value;
+  final Color fillColor;
+  final Color trackColor;
+  final double height;
+
+  const ProgressBar({
+    super.key,
+    required this.value,
+    this.fillColor = cAccent,
+    this.trackColor = cSurfaceMuted,
+    this.height = 6,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final clamped = value.clamp(0.0, 1.0);
+    return Container(
+      width: double.infinity,
+      height: height,
+      decoration: BoxDecoration(
+        color: trackColor,
+        borderRadius: BorderRadius.circular(radiusPill),
+      ),
+      alignment: Alignment.centerLeft,
+      child: FractionallySizedBox(
+        widthFactor: clamped,
+        child: Container(
+          height: height,
+          decoration: BoxDecoration(
+            color: fillColor,
+            borderRadius: BorderRadius.circular(radiusPill),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Baris stok 72px dengan thumbnail 56px hangat (tanpa chip status).
 class PantryRow extends StatelessWidget {
   final String name;
   final String meta;
   final Color thumb;
+  final IconData? leadingIcon;
   final VoidCallback? onTap;
 
   const PantryRow({
@@ -16,6 +57,7 @@ class PantryRow extends StatelessWidget {
     required this.name,
     required this.meta,
     this.thumb = cSoft,
+    this.leadingIcon,
     this.onTap,
   });
 
@@ -33,9 +75,12 @@ class PantryRow extends StatelessWidget {
                 Container(
                   width: 56,
                   height: 56,
-                  decoration: neuDecoration(color: thumb, radius: 14),
+                  decoration: BoxDecoration(
+                    color: thumb,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   alignment: Alignment.center,
-                  child: const Icon(Icons.restaurant, size: 20, color: cInk),
+                  child: Icon(leadingIcon ?? _ingredientIcon(name), size: 22, color: cOnAccent.withValues(alpha: 0.72)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -57,10 +102,24 @@ class PantryRow extends StatelessWidget {
       );
 }
 
-/// Baris resep/daftar dengan thumbnail dan aksen kanan.
+IconData _ingredientIcon(String name) {
+  final lower = name.toLowerCase();
+  if (lower.contains('kangkung') || lower.contains('wortel') || lower.contains('bawang') || lower.contains('cabe')) {
+    return Icons.eco_outlined;
+  }
+  if (lower.contains('telur')) return Icons.egg_outlined;
+  if (lower.contains('ayam')) return Icons.lunch_dining_outlined;
+  if (lower.contains('madu') || lower.contains('saus')) return Icons.local_drink_outlined;
+  return Icons.kitchen_outlined;
+}
+
+/// Baris resep/daftar dengan thumbnail foto/blok hangat, skor opsional, dan ikon kanan.
 class ListRow extends StatelessWidget {
   final String title;
   final String meta;
+  final String? photo;
+  final String? trailingText;
+  final IconData? leadingIcon;
   final IconData? icon;
   final Color? iconColor;
   final bool iconFilled;
@@ -71,6 +130,9 @@ class ListRow extends StatelessWidget {
     super.key,
     required this.title,
     required this.meta,
+    this.photo,
+    this.trailingText,
+    this.leadingIcon,
     this.icon,
     this.iconColor,
     this.iconFilled = false,
@@ -89,13 +151,22 @@ class ListRow extends StatelessWidget {
             decoration: neuDecoration(radius: radiusRow),
             child: Row(
               children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: neuDecoration(color: cSoft, radius: 12),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.restaurant, size: 20, color: cInk),
-                ),
+                if (photo != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(photo!, width: 52, height: 52, fit: BoxFit.cover),
+                  )
+                else
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: cSoft,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(leadingIcon ?? Icons.menu_book_outlined, size: 20, color: cOnAccent.withValues(alpha: 0.72)),
+                  ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -109,6 +180,14 @@ class ListRow extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (trailingText != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      trailingText!,
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cBody),
+                    ),
+                  ),
                 if (icon != null)
                   GestureDetector(
                     onTap: onIconTap,
@@ -128,11 +207,136 @@ class ListRow extends StatelessWidget {
       );
 }
 
-/// Kartu ringkasan kuning / kartu informasi dengan judul serif + sub + aksi.
+/// Baris menu bersih untuk Profil (sesuai FigCraft: tanpa thumbnail restoran, panah kanan →).
+class ProfileMenuRow extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Color titleColor;
+  final VoidCallback? onTap;
+
+  const ProfileMenuRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.titleColor = cInk,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 54),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            decoration: neuDecoration(radius: radiusRow),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(title, style: AppTheme.body.copyWith(color: titleColor, fontWeight: FontWeight.w500)),
+                      if (subtitle != null && subtitle!.isNotEmpty) ...[
+                        gap(2),
+                        metaText(subtitle!, size: 11.5),
+                      ],
+                    ],
+                  ),
+                ),
+                const Icon(Icons.arrow_forward, size: 18, color: cInk),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// Baris Riwayat masak sesuai FigCraft (ikon cek sage + aksi teks Batalkan merah).
+class HistoryRow extends StatelessWidget {
+  final String recipeName;
+  final String date;
+  final String detail;
+  final bool undone;
+  final VoidCallback? onUndo;
+
+  const HistoryRow({
+    super.key,
+    required this.recipeName,
+    required this.date,
+    required this.detail,
+    this.undone = false,
+    this.onUndo,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: neuDecoration(radius: radiusRow),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: undone ? cSurfaceMuted : cSage,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  undone ? Icons.undo : Icons.check,
+                  size: 16,
+                  color: undone ? cMuted : cCanvas,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      undone ? '$recipeName (dibatalkan)' : recipeName,
+                      style: AppTheme.rowTitle.copyWith(color: undone ? cMuted : cInk),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    gap(2),
+                    metaText('$date · $detail', size: 11.5),
+                  ],
+                ),
+              ),
+              if (!undone)
+                GestureDetector(
+                  onTap: onUndo,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Text(
+                      'Batalkan',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cDanger),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// Kartu ringkasan / kartu rencana dengan progress bar & badge status opsional.
 class InfoCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final String? action;
+  final double? progress;
+  final String? progressLabel;
+  final String? badgeText;
+  final Color badgeColor;
+  final Color badgeTextColor;
   final Color fill;
   final VoidCallback? onTap;
 
@@ -141,6 +345,11 @@ class InfoCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.action,
+    this.progress,
+    this.progressLabel,
+    this.badgeText,
+    this.badgeColor = cDangerSoft,
+    this.badgeTextColor = cDanger,
     this.fill = cSoft,
     this.onTap,
   });
@@ -149,24 +358,57 @@ class InfoCard extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
         child: Container(
+          width: double.infinity,
           constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: neuDecoration(color: fill, radius: radiusRow),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(title, style: AppTheme.section, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    gap(2),
-                    metaText(subtitle),
-                  ],
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(title, style: AppTheme.section, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        gap(2),
+                        metaText(subtitle),
+                      ],
+                    ),
+                  ),
+                  if (action != null)
+                    Text(action!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cOnAccent)),
+                ],
               ),
-              if (action != null) Text(action!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cOnAccent)),
+              if (progressLabel != null) ...[
+                gap(12),
+                metaText(progressLabel!, color: cBody, size: 12),
+              ],
+              if (progress != null) ...[
+                gap(6),
+                ProgressBar(value: progress!),
+              ],
+              if (badgeText != null) ...[
+                gap(10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: badgeColor,
+                      borderRadius: BorderRadius.circular(radiusPill),
+                    ),
+                    child: Text(
+                      badgeText!,
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: badgeTextColor),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

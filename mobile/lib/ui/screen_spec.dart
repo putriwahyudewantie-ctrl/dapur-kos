@@ -17,6 +17,9 @@ class ScreenSpec {
   /// Tombol FAB chef di kanan header.
   final bool chef;
 
+  /// Tujuan khusus saat FAB chef ditekan (default: Rekomendasi).
+  final String? chefRoute;
+
   /// Tampilkan tab bar mengambang.
   final bool tabs;
   final String? activeTab;
@@ -32,6 +35,7 @@ class ScreenSpec {
     this.back = false,
     this.wordmark = false,
     this.chef = false,
+    this.chefRoute,
     this.tabs = false,
     this.activeTab,
     this.overlay = OverlayKind.none,

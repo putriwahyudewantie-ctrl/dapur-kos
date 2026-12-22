@@ -22,12 +22,15 @@ final Map<String, ScreenSpec> recipeScreens = {
         const DisplayTitle('Resep untuk', highlight: 'kamu.'),
         gap(16),
         SearchBox(
-          hint: 'Cari resep',
-          onChanged: (v) => vm.setDraft('recipeQuery', v),
+          hint: 'Cari resep...',
+          onTap: () => Navigator.of(c).pushNamed('Resep — cari'),
         ),
         gap(16),
         GestureDetector(
-          onTap: () => Navigator.of(c).pushNamed(featured.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan'),
+          onTap: () {
+            vm.selectRecipe(featured.name);
+            Navigator.of(c).pushNamed(featured.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan');
+          },
           child: Container(
             padding: const EdgeInsets.all(8),
             decoration: neuDecoration(radius: radiusCard),
@@ -40,7 +43,7 @@ final Map<String, ScreenSpec> recipeScreens = {
                 ),
                 gap(8),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -64,8 +67,9 @@ final Map<String, ScreenSpec> recipeScreens = {
             ),
             const Spacer(),
             GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.of(c).pushNamed('Rekomendasi'),
-              child: Flexible(child: metaText('Lihat semua ›', color: cBody)),
+              child: metaText('Lihat semua ›', color: cBody),
             ),
           ],
         ),
@@ -74,14 +78,16 @@ final Map<String, ScreenSpec> recipeScreens = {
           (r) => ListRow(
             title: r.name,
             meta: r.scoreLabel,
+            photo: r.photo,
             icon: vm.isFavorite(r.name) ? Icons.favorite : Icons.favorite_border,
             iconFilled: vm.isFavorite(r.name),
             onIconTap: () => vm.toggleFavorite(r.name),
-            onTap: () => Navigator.of(c).pushNamed(r.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan'),
+            onTap: () {
+              vm.selectRecipe(r.name);
+              Navigator.of(c).pushNamed(r.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan');
+            },
           ),
         ),
-        gap(8),
-        NeuLink('Lihat resep favorit', onTap: () => Navigator.of(c).pushNamed('Resep favorit')),
       ];
     },
   ),
@@ -90,21 +96,32 @@ final Map<String, ScreenSpec> recipeScreens = {
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
+      final top = vm.recipes.first;
       return [
         const DisplayTitle('Masak dari yang', highlight: 'punya.'),
         gap(16),
-        const SoftBanner('5 dari 5 bahan ada di stok', kind: SoftBannerKind.sage),
-        gap(8),
+        InfoCard(
+          title: '${top.available} dari ${top.total} bahan ada di stok',
+          subtitle: 'Urutan deterministik berdasarkan rasio stok kamu',
+          fill: cCanvas,
+          progress: top.total == 0 ? 0 : top.available / top.total,
+        ),
+        gap(10),
         const SoftBanner('Kangkung segera dipakai — resep ini naik peringkat.', kind: SoftBannerKind.sage),
         gap(14),
         ...vm.recipes.map(
           (r) => ListRow(
             title: r.name,
             meta: r.scoreLabel,
+            photo: r.photo,
+            trailingText: r.shortScore,
             icon: vm.isFavorite(r.name) ? Icons.favorite : Icons.favorite_border,
             iconFilled: vm.isFavorite(r.name),
             onIconTap: () => vm.toggleFavorite(r.name),
-            onTap: () => Navigator.of(c).pushNamed(r.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan'),
+            onTap: () {
+              vm.selectRecipe(r.name);
+              Navigator.of(c).pushNamed(r.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan');
+            },
           ),
         ),
         gap(10),
@@ -113,17 +130,17 @@ final Map<String, ScreenSpec> recipeScreens = {
     },
   ),
   'Rekomendasi kosong': ScreenSpec(
-    title: 'Rekomendasi kosong',
+    title: 'Rekomendasi',
     back: true,
     body: (c) => [
-      gap(90),
-      Center(child: emptyIllustration(Icons.soup_kitchen)),
-      gap(60),
+      gap(80),
+      Center(child: emptyIllustration(Icons.soup_kitchen_outlined)),
+      gap(50),
       const Center(child: Text('Belum ada resep yang cocok.', style: TextStyle(fontFamily: 'Georgia', fontSize: 26, color: cInk))),
       gap(14),
       const Center(child: Text('Tambah dua bahan lagi untuk membuka enam resep.', textAlign: TextAlign.center, style: AppTheme.sub)),
-      gap(12),
-      const SoftBanner('Bahan yang sering dipakai: telur, kangkung, bawang putih'),
+      gap(14),
+      const SoftBanner('Bahan yang sering dipakai: telur, bawang putih, cabe'),
       gap(20),
       NeuButton('Tambah bahan', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
       gap(8),
@@ -133,32 +150,63 @@ final Map<String, ScreenSpec> recipeScreens = {
   'Resep — cari': ScreenSpec(
     title: 'Cari resep',
     back: true,
-    body: (c) => [
-      SearchBox(
-        value: 'pisang',
-        hint: 'Cari',
-        onChanged: (v) => AppScope.of(c).setDraft('searchResep', v),
-      ),
-      gap(16),
-      ListRow(title: 'Pancake Pisang Madu', meta: '4 dari 6 bahan', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Detail resep — kurang satu bahan')),
-      ListRow(title: 'Pisang Goreng', meta: '3 dari 4 bahan', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Detail resep')),
-      gap(10),
-      NeuLink('Batal', onTap: () => Navigator.of(c).pop()),
-    ],
+    body: (c) {
+      final vm = AppScope.of(c);
+      final query = _d(c, 'searchResep', 'pisang');
+      final results = vm.searchRecipes(query);
+      return [
+        SearchBox(
+          value: query,
+          hint: 'Cari resep',
+          onChanged: (v) => vm.setDraft('searchResep', v),
+          trailing: NeuLink('Batal', color: cBody, onTap: () => Navigator.of(c).pop()),
+        ),
+        gap(16),
+        if (results.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: metaText('Tidak ada resep yang cocok dengan "$query".'),
+          )
+        else
+          ...results.map(
+            (r) => ListRow(
+              title: r.name,
+              meta: '${r.available} dari ${r.total} bahan',
+              photo: r.photo,
+              trailingText: r.shortScore,
+              icon: vm.isFavorite(r.name) ? Icons.favorite : Icons.favorite_border,
+              iconFilled: vm.isFavorite(r.name),
+              onIconTap: () => vm.toggleFavorite(r.name),
+              onTap: () {
+                vm.selectRecipe(r.name);
+                Navigator.of(c).pushNamed(r.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan');
+              },
+            ),
+          ),
+      ];
+    },
   ),
   'Detail resep': ScreenSpec(
-    title: 'Telur Dadar Sayur',
+    title: 'Detail resep',
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
-      final recipe = vm.recipes.first;
-      final tab = _d(c, 'recipeTab', 'Ada di stok (5)');
+      final recipe = vm.selectedRecipe;
+      final avail = vm.availableIngredientsFor(recipe);
+      final missing = vm.missingIngredientsFor(recipe);
+      final availLabel = 'Ada di stok (${avail.length})';
+      final missingLabel = 'Perlu beli (${missing.length})';
+      final rawTab = vm.draft('recipeTab');
+      final activeTab = rawTab == missingLabel ? missingLabel : availLabel;
+      final shown = activeTab == missingLabel ? missing : avail;
       return [
         ClipRRect(
           borderRadius: BorderRadius.circular(radiusRow),
           child: Image.asset(recipe.photo, height: 154, width: double.infinity, fit: BoxFit.cover),
         ),
         gap(12),
+        Text(recipe.name, style: AppTheme.header.copyWith(fontSize: 22)),
+        gap(10),
         NeuButton(
           vm.isFavorite(recipe.name) ? 'Difavoritkan' : 'Favorit',
           primary: false,
@@ -166,42 +214,64 @@ final Map<String, ScreenSpec> recipeScreens = {
           onTap: () => vm.toggleFavorite(recipe.name),
         ),
         gap(12),
-        const SoftBanner('5 dari 5 bahan ada di stok', kind: SoftBannerKind.sage),
+        SoftBanner('${recipe.available} dari ${recipe.total} bahan ada di stok', kind: SoftBannerKind.sage),
         gap(12),
         Segmented(
-          options: const ['Ada di stok (5)', 'Perlu beli (0)'],
-          active: tab,
+          options: [availLabel, missingLabel],
+          active: activeTab,
           onChanged: (v) => vm.setDraft('recipeTab', v),
         ),
-        gap(16),
-        DataTableBlock(
-          headers: const ['Bahan', 'Takaran'],
-          rows: recipe.ingredients.map((i) => [i.name, i.amount]).toList(),
-        ),
+        gap(14),
+        if (shown.isEmpty)
+          metaText('Semua bahan sudah tersedia di stok.')
+        else
+          DataTableBlock(
+            headers: const ['Bahan', 'Takaran'],
+            rows: shown.map((i) => [i.name, i.amount]).toList(),
+          ),
         gap(16),
         sectionTitle('Langkah'),
         gap(8),
-        ...recipe.steps.asMap().entries.map((e) => metaText('${e.key + 1}. ${e.value}', color: cBody)),
+        ...recipe.steps.asMap().entries.map(
+              (e) => Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: metaText('${e.key + 1}. ${e.value}', color: cBody),
+              ),
+            ),
         gap(18),
         NeuButton('Tambah ke rencana', onTap: () => Navigator.of(c).pushNamed('Tambah ke rencana')),
         gap(8),
-        NeuButton('Ubah resep', primary: false, onTap: () => Navigator.of(c).pushNamed('Ubah resep')),
+        NeuButton('Ubah resep', primary: false, onTap: () {
+          vm.selectRecipe(recipe.name);
+          Navigator.of(c).pushNamed('Ubah resep');
+        }),
       ];
     },
   ),
   'Detail resep — kurang satu bahan': ScreenSpec(
-    title: 'Pancake Pisang Madu',
+    title: 'Detail resep',
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
-      final recipe = vm.recipes.last;
-      final tab = _d(c, 'missingTab', 'Perlu beli (1)');
+      final recipe = vm.selectedRecipe.missing.isNotEmpty
+          ? vm.selectedRecipe
+          : vm.recipes.last;
+      final avail = vm.availableIngredientsFor(recipe);
+      final missing = vm.missingIngredientsFor(recipe);
+      final missingSummary = missing.isEmpty ? recipe.missing : '${missing.first.name} ${missing.first.amount}';
+      final availLabel = 'Ada di stok (${avail.length})';
+      final missingLabel = 'Perlu beli (${missing.length})';
+      final rawTab = vm.draft('missingTab');
+      final activeTab = rawTab == availLabel ? availLabel : missingLabel;
+      final shown = activeTab == missingLabel ? missing : avail;
       return [
         ClipRRect(
           borderRadius: BorderRadius.circular(radiusRow),
           child: Image.asset(recipe.photo, height: 154, width: double.infinity, fit: BoxFit.cover),
         ),
         gap(12),
+        Text(recipe.name, style: AppTheme.header.copyWith(fontSize: 22)),
+        gap(10),
         NeuButton(
           vm.isFavorite(recipe.name) ? 'Difavoritkan' : 'Favorit',
           primary: false,
@@ -209,24 +279,58 @@ final Map<String, ScreenSpec> recipeScreens = {
           onTap: () => vm.toggleFavorite(recipe.name),
         ),
         gap(12),
-        const SoftBanner('Kurang 1 bahan: madu 2 sdm', kind: SoftBannerKind.danger),
+        SoftBanner('Kurang ${missing.length} bahan: $missingSummary', kind: SoftBannerKind.danger),
         gap(12),
         Segmented(
-          options: const ['Ada di stok (5)', 'Perlu beli (1)'],
-          active: tab,
+          options: [availLabel, missingLabel],
+          active: activeTab,
           onChanged: (v) => vm.setDraft('missingTab', v),
         ),
-        gap(16),
-        DataTableBlock(
-          headers: const ['Bahan', 'Takaran'],
-          rows: recipe.ingredients.map((i) => [i.name, i.amount]).toList(),
-        ),
+        gap(14),
+        if (activeTab == missingLabel)
+          ...missing.map(
+            (m) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: cDangerSoft, borderRadius: BorderRadius.circular(radiusRow)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.shopping_basket_outlined, size: 18, color: cDanger),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${m.name} · ${m.amount}',
+                        style: AppTheme.body.copyWith(color: cDanger, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else
+          DataTableBlock(
+            headers: const ['Bahan', 'Takaran'],
+            rows: shown.map((i) => [i.name, i.amount]).toList(),
+          ),
+        gap(14),
+        sectionTitle('Langkah'),
+        gap(8),
+        ...recipe.steps.asMap().entries.map(
+              (e) => Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: metaText('${e.key + 1}. ${e.value}', color: cBody),
+              ),
+            ),
         gap(18),
         NeuButton('Lihat daftar belanja', onTap: () => Navigator.of(c).pushNamed('Daftar belanja')),
         gap(8),
-        NeuButton('Tetap tambah', primary: false, onTap: () => Navigator.of(c).pushNamed('Tambah ke rencana')),
-        gap(8),
-        NeuButton('Ubah resep', primary: false, onTap: () => Navigator.of(c).pushNamed('Ubah resep')),
+        NeuButton('Tetap tambah ke rencana', primary: false, onTap: () {
+          vm.selectRecipe(recipe.name);
+          Navigator.of(c).pushNamed('Tambah ke rencana');
+        }),
       ];
     },
   ),
@@ -234,16 +338,26 @@ final Map<String, ScreenSpec> recipeScreens = {
     overlay: OverlayKind.sheet,
     body: (c) {
       final vm = AppScope.of(c);
+      final recipe = vm.selectedRecipe;
+      final defaultSteps = recipe.steps.asMap().entries.map((e) => '${e.key + 1}. ${e.value}').join('\n');
+      final nameVal = _d(c, 'recipeName', recipe.name);
+      final stepsVal = _d(c, 'recipeSteps', defaultSteps);
       return [
         SheetScaffold(
           title: 'Ubah resep',
           height: 640,
           children: [
-            FormBox(label: 'Nama resep', value: _d(c, 'recipeName', 'Telur Dadar Sayur'), error: vm.error('recipeName'), onChanged: (v) => vm.setDraft('recipeName', v)),
+            FormBox(
+              label: 'Nama resep',
+              value: nameVal,
+              error: vm.error('recipeName'),
+              onChanged: (v) => vm.setDraft('recipeName', v),
+            ),
             gap(14),
             FormBox(
               label: 'Langkah',
-              value: _d(c, 'recipeSteps', '1. Kocok telur.\n2. Tambah kangkung, wortel, bawang putih, dan cabe.\n3. Tumis sampai matang.'),
+              value: stepsVal,
+              maxLines: 5,
               error: vm.error('recipeSteps'),
               onChanged: (v) => vm.setDraft('recipeSteps', v),
             ),
@@ -251,8 +365,12 @@ final Map<String, ScreenSpec> recipeScreens = {
             const SoftBanner('Perubahan tidak menghapus riwayat masak.'),
             gap(16),
             NeuButton('Simpan perubahan', onTap: () {
-              vm.saveRecipe('Telur Dadar Sayur');
-              if (vm.error('recipeName').isEmpty && vm.error('recipeSteps').isEmpty) Navigator.of(c).pushNamed('Detail resep');
+              vm.setDraft('recipeName', nameVal);
+              vm.setDraft('recipeSteps', stepsVal);
+              vm.saveRecipe(recipe.name);
+              if (vm.error('recipeName').isEmpty && vm.error('recipeSteps').isEmpty) {
+                Navigator.of(c).pop();
+              }
             }),
           ],
         ),
