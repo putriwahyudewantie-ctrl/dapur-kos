@@ -94,6 +94,7 @@ Aplikasi mobile yang menjadikan **stok pribadi per akun** sebagai pusat. Rekomen
 - **Konversi dua lapis:** pencarian konversi mengutamakan baris per-bahan, lalu jatuh ke baris global. Satuan universal (gram↔kilogram, mililiter↔liter) cukup satu baris global; satuan yang bergantung pada bahan (butir, buah) memakai baris per-bahan.
 - **`horizon_days`:** tidak ada check di database. Pratinjau boleh menerima horizon di luar 3/5/7 untuk dinilai dan disarankan memperpendek; validasi Pydantic membatasi nilai yang disimpan ke 3/5/7. Aturan ini mengikuti `AGENTS.md`: validasi input ada di Pydantic, bukan di constraint database.
 - **Tahapan implementasi:** (1) schema, model, docs, dan verifikasi hijau; (2) endpoint domain, CRUD gambar via link, dan seed katalog; (3) upload Cloudinary saat ada kebutuhan nyata.
+- **Status implementasi (2026-12-23):** tahap 2 tersedia di server: endpoint pantry, resep/rekomendasi/favorit, planner, cooked log, profil, dan preferensi. Seed idempoten hanya mengisi katalog bersama; akun tetap dibuat melalui registrasi manual. Mobile masih memakai repository mock dan belum terhubung ke API.
 - **Sumber kebenaran:** PRD dan spec ini mengikat. Jika `AGENTS.md` bertentangan, misalnya catatan tentang kalori per 100g, PRD yang menang: estimasi kalori dan ringkasan gizi berada di luar MVP sehingga tidak ada kolom kalori di skema.
 
 ## Testing Decisions

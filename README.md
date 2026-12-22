@@ -11,7 +11,7 @@ dapur-kos/
 │   └── specs/    spesifikasi teknis
 ├── design/       design system, prototype FigCraft (49 frame), referensi visual
 ├── server/       FastAPI + SQLAlchemy 2.0 async + Alembic + PostgreSQL
-│                 auth custom selesai; model domain & migrasi ada; endpoint domain menyusul
+│                 auth custom dan endpoint domain tersedia; seed katalog bersama
 ├── mobile/       Flutter — 50 layar MVVM memakai widget bawaan (tanpa paket tambahan)
 │                 Model + ViewModel (ChangeNotifier) + View (InheritedNotifier); repository mock
 └── web/          SvelteKit, landing page (rencana, belum dibuat)
@@ -28,10 +28,10 @@ Prasyarat: Python 3.12+, uv, Flutter SDK, Node.js (untuk `web/`).
 
 ```bash
 make server-install    # uv sync di server/
-make server-dev        # fastapi dev (GET / + /auth/*)
-make server-migrate    # alembic upgrade head (2 migrasi: auth + domain)
-make server-test       # pytest auth + email
-# server-seed menunggu app/seed.py diisi
+make server-migrate    # alembic upgrade head
+make server-seed       # isi katalog bahan, alias, konversi, dan resep
+make server-dev        # fastapi dev app/main.py
+make server-test       # pytest
 make mobile-get
 make mobile-test       # flutter test
 make mobile-analyze    # flutter analyze
@@ -46,6 +46,8 @@ Salin `server/.env.example` ke `server/.env` dan isi:
 - Variabel sesi, email, dan OAuth Google sesuai `server/.env.example` (lihat `AGENTS.md`). Autentikasi memakai opaque session token, bukan JWT.
 
 File `.env` tidak boleh masuk git. Migration dijalankan sebagai langkah terpisah saat deploy, bukan pada setiap request.
+
+Seed tidak membuat akun maupun data milik pengguna. Daftar melalui `/auth/register`; endpoint domain memakai bearer token untuk mengakses data akun tersebut. Ringkasan endpoint tersedia di [server/README.md](server/README.md).
 
 ## Dokumen
 

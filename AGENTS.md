@@ -52,7 +52,7 @@ dapur-kos/
 │   │   ├── models/      tabel SQLAlchemy
 │   │   ├── schemas/     kontrak request/response Pydantic
 │   │   ├── services/    logika bisnis
-│   │   ├── repositories/ query data (placeholder)
+│   │   ├── repositories/ query data
 │   │   └── seed_data/   katalog awal
 │   ├── migrations/      Alembic (env.py, versions/)
 │   ├── scripts/         utilitas mandiri
@@ -60,7 +60,7 @@ dapur-kos/
 └── mobile/              Flutter MVVM (50 route, repository mock; belum terhubung API)
 ```
 
-Satu vertical slice backend: `api/routes` → `services` → `models`, dengan `schemas` sebagai kontrak. Jangan menaruh logika bisnis di route atau query mentah di route.
+Vertical slice backend domain: `api/routes` → `services` → `repositories` → `models`, dengan `schemas` sebagai kontrak. Auth dapat memakai service dan repository sesuai kebutuhan. Jangan menaruh logika bisnis di route atau query mentah di route.
 
 ## Architecture & UI Rules
 
@@ -113,23 +113,23 @@ Ditolak / ditunda (jangan dihidupkan lagi tanpa keputusan user):
 
 ## Data Fetching, Tables & Cache Policy
 
-- Mobile saat ini memakai repository mock (`mobile/lib/data/repository.dart`); integrasi Dio + `flutter_secure_storage` menyusul saat endpoint domain backend siap.
+- Mobile saat ini memakai repository mock (`mobile/lib/data/repository.dart`). Endpoint domain server tersedia; integrasi Dio + `flutter_secure_storage` belum dilakukan.
 - Server tidak memakai cookie/cookie cache. Setiap request bearer divalidasi ke database.
 - Tidak ada cache layer di MVP. Jangan menambah Redis untuk cache tanpa kebutuhan yang jelas.
-- Response list domain nanti harus scoped per user; jangan pernah mengembalikan data akun lain.
+- Response list domain harus scoped per user; jangan pernah mengembalikan data akun lain.
 - Rate limiter menyimpan hitungan di memori proses dan dibatasi jumlah entri; jangan dijadikan satu-satunya kontrol produksi.
 
 ## Database, ERD & Migrations
 
 - Database: Neon Postgres 18.7. `DATABASE_URL` di `server/.env` (jangan commit, jangan print).
-- Schema: `auth` untuk identitas/sesi; `public` untuk tabel domain nanti. `alembic_version` tetap di `public`.
+- Schema: `auth` untuk identitas/sesi; `public` untuk katalog dan tabel domain. `alembic_version` tetap di `public`.
 - PK UUIDv7 (`app/core/ids.py`). Waktu pakai `timestamptz`. Jumlah bahan `Numeric(10,3)`.
 - Foreign key memakai objek tabel (`ForeignKey(User.id)`), bukan string `auth.users.id`.
 - Naming convention Alembic ada di `app/core/db.py` (`ix_<table>_<column>`, `fk_<table>_<column>_<referred>`, dst).
 - Model wajib diimpor di `app/models/__init__.py` agar Alembic melihatnya.
 - Alur migrasi: ubah model → `uv run alembic revision --autogenerate -m "..."` → review file → `uv run alembic upgrade head` → `uv run alembic check`.
 - Jangan mengedit migrasi yang sudah diterapkan di DB. Buat migrasi baru.
-- Jangan menaruh tabel domain sebelum auth stabil; auth dulu.
+- Seed katalog dijalankan terpisah dari migrasi dengan `uv run python -m app.seed` (atau `make server-seed` dari root). Seed hanya mengisi data bersama; akun wajib dibuat melalui `/auth/register` dan tidak pernah dibuat oleh seed.
 
 ## Environment Variables
 
@@ -152,7 +152,8 @@ Jangan pernah menampilkan isi `.env` di chat/log.
 - Timeout pada panggilan keluar (`httpx`, 10 detik).
 - Error auth seragam: jangan membedakan "email tidak ada" dan "password salah".
 - Status: `400` token/kode invalid, `401` kredensial/sesi invalid, `409` email sudah terdaftar, `429` rate limit (+ `Retry-After`), `503` OAuth belum dikonfigurasi.
-- Mobile nanti wajib punya state loading/error/empty; jangan menampilkan spinner tanpa batas.
+- Endpoint domain server sudah tersedia untuk pantry, resep/rekomendasi/favorit, meal plan, cooked log, profil, dan preferensi. Mobile tetap memakai mock sampai integrasi repository dikerjakan.
+- Mobile wajib punya state loading/error/empty saat integrasi API; jangan menampilkan spinner tanpa batas.
 
 ## Anti-Patterns (Strict Do / Don't)
 
