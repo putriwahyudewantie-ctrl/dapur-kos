@@ -37,34 +37,6 @@ class SoftBanner extends StatelessWidget {
 
 enum SoftBannerKind { soft, danger, sage }
 
-/// Chip status kecil di baris stok.
-class StatusChip extends StatelessWidget {
-  final String label;
-  final StatusKind kind;
-
-  const StatusChip(this.label, {super.key, required this.kind});
-
-  @override
-  Widget build(BuildContext context) {
-    final color = switch (kind) {
-      StatusKind.soon => cAccentStrong,
-      StatusKind.danger => cDanger,
-      StatusKind.safe => cSage,
-    };
-    final fill = kind == StatusKind.danger ? cDangerSoft : cSoft;
-    return Container(
-      width: 102,
-      height: 24,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: neuDecoration(color: fill, radius: radiusPill),
-      alignment: Alignment.center,
-      child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color)),
-    );
-  }
-}
-
-enum StatusKind { soon, danger, safe }
-
 /// Badge kecil (mis. "Perkiraan · 2 hari lagi").
 class SoftBadge extends StatelessWidget {
   final String label;

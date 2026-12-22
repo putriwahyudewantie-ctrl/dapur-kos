@@ -24,7 +24,6 @@ final Map<String, ScreenSpec> recipeScreens = {
         SearchBox(
           hint: 'Cari resep',
           onChanged: (v) => vm.setDraft('recipeQuery', v),
-          onFilterTap: () => Navigator.of(c).pushNamed('Resep — cari'),
         ),
         gap(16),
         GestureDetector(
@@ -47,29 +46,13 @@ final Map<String, ScreenSpec> recipeScreens = {
                       Expanded(
                         child: Text(featured.name, style: AppTheme.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
-                      GestureDetector(
-                        onTap: () => vm.toggleSaved(featured.name),
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: Icon(
-                            vm.isSaved(featured.name) ? Icons.bookmark : Icons.bookmark_border,
-                            size: 20,
-                            color: vm.isSaved(featured.name) ? cAccentStrong : cInk,
-                          ),
-                        ),
-                      ),
+                      const SizedBox(width: 20),
                     ],
                   ),
                 ),
               ],
             ),
           ),
-        ),
-        gap(16),
-        FilterChips(
-          labels: const ['Sarapan', 'Makan siang', 'Makan malam', 'Dessert'],
-          active: _d(c, 'category', 'Sarapan'),
-          onTap: (v) => vm.setDraft('category', v),
         ),
         gap(16),
         Row(
@@ -96,7 +79,7 @@ final Map<String, ScreenSpec> recipeScreens = {
           ),
         ),
         gap(8),
-        NeuLink('Lihat resep disimpan & favorit', onTap: () => Navigator.of(c).pushNamed('Resep tersimpan')),
+        NeuLink('Lihat resep favorit', onTap: () => Navigator.of(c).pushNamed('Resep favorit')),
       ];
     },
   ),
@@ -153,13 +136,6 @@ final Map<String, ScreenSpec> recipeScreens = {
         value: 'pisang',
         hint: 'Cari',
         onChanged: (v) => AppScope.of(c).setDraft('searchResep', v),
-        onFilterTap: () => Navigator.of(c).pushNamed('Resep'),
-      ),
-      gap(12),
-      FilterChips(
-        labels: const ['Semua', 'Sarapan'],
-        active: _d(c, 'searchCategory', 'Semua'),
-        onTap: (v) => AppScope.of(c).setDraft('searchCategory', v),
       ),
       gap(16),
       ListRow(title: 'Pancake Pisang Madu', meta: '4 dari 6 bahan', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Detail resep — kurang satu bahan')),
@@ -181,26 +157,11 @@ final Map<String, ScreenSpec> recipeScreens = {
           child: Image.asset(recipe.photo, height: 154, width: double.infinity, fit: BoxFit.cover),
         ),
         gap(12),
-        Row(
-          children: [
-            Expanded(
-              child: NeuButton(
-                vm.isSaved(recipe.name) ? 'Disimpan ✓' : 'Simpan',
-                primary: false,
-                height: 44,
-                onTap: () => vm.toggleSaved(recipe.name),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: NeuButton(
-                vm.isFavorite(recipe.name) ? 'Favorit ✓' : 'Favorit',
-                primary: false,
-                height: 44,
-                onTap: () => vm.toggleFavorite(recipe.name),
-              ),
-            ),
-          ],
+        NeuButton(
+          vm.isFavorite(recipe.name) ? 'Favorit ✓' : 'Favorit',
+          primary: false,
+          height: 44,
+          onTap: () => vm.toggleFavorite(recipe.name),
         ),
         gap(12),
         const SoftBanner('5 dari 5 bahan ada di stok', kind: SoftBannerKind.sage),

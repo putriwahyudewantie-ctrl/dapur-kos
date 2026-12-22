@@ -57,7 +57,7 @@ dapur-kos/
 │   ├── migrations/      Alembic (env.py, versions/)
 │   ├── scripts/         utilitas mandiri
 │   └── tests/           test HTTP end-to-end
-└── mobile/              Flutter (masih scaffold)
+└── mobile/              Flutter MVVM (50 route, repository mock; belum terhubung API)
 ```
 
 Satu vertical slice backend: `api/routes` → `services` → `models`, dengan `schemas` sebagai kontrak. Jangan menaruh logika bisnis di route atau query mentah di route.
@@ -75,7 +75,10 @@ Backend:
 UI (mobile):
 
 - Ikuti `design/design.md`: kanvas `#FAF1E8`, aksi kuning madu `#F2C96B`, terracotta `#A8442F` hanya untuk peringatan, kartu radius 24px, satu aksi kuning per layar.
-- Stack mobile yang dikunci: Riverpod, Dio, go_router, flutter_secure_storage.
+- Mobile memakai **MVVM tanpa package state**: `data/` (Model + repository mock), `viewmodels/` (`AppViewModel`), `ui/` + `ui/design/` + `ui/screens/` (View via `AppScope`). View tidak mengubah repository langsung.
+- Status bar (jam/sinyal/baterai) dan home indicator **tidak digambar** — disediakan perangkat saat di-run.
+- Tidak ada chip kategori makan, chip filter/status stok (`Segera`/`Aman`), ikon filter di search, maupun tombol Simpan/bookmark. Favorit (hati) tetap aktif dengan daftar di `Resep favorit`.
+- Field email/kata sandi hanya placeholder; normalisasi alias nama (`baput` → `Bawang putih`) berlaku saat input stok; `Rencana` menampilkan pengingat jadwal masak harian.
 - Jangan memakai warna/typography di luar token design tanpa alasan yang dicatat.
 
 ## Tech Stack & Rejected Alternatives
@@ -85,7 +88,7 @@ Dipakai:
 - Backend: Python 3.12+, FastAPI, SQLAlchemy 2.0 async, Alembic, asyncpg, Pydantic v2/pydantic-settings, uv.
 - Auth: custom di `server/` (opaque session token, Argon2id, tabel di schema `auth`).
 - Database: Neon PostgreSQL 18.7.
-- Mobile: Flutter/Dart (Riverpod, Dio, go_router, flutter_secure_storage).
+- Mobile: Flutter/Dart (MVVM: Model + `ChangeNotifier` ViewModel + View `InheritedNotifier`; repository mock; 50 route).
 - Test: pytest + pytest-asyncio + httpx.
 
 Ditolak / ditunda (jangan dihidupkan lagi tanpa keputusan user):
@@ -110,7 +113,7 @@ Ditolak / ditunda (jangan dihidupkan lagi tanpa keputusan user):
 
 ## Data Fetching, Tables & Cache Policy
 
-- Mobile memakai Dio ke API, menyimpan token di `flutter_secure_storage`; belum ada implementasi.
+- Mobile saat ini memakai repository mock (`mobile/lib/data/repository.dart`); integrasi Dio + `flutter_secure_storage` menyusul saat endpoint domain backend siap.
 - Server tidak memakai cookie/cookie cache. Setiap request bearer divalidasi ke database.
 - Tidak ada cache layer di MVP. Jangan menambah Redis untuk cache tanpa kebutuhan yang jelas.
 - Response list domain nanti harus scoped per user; jangan pernah mengembalikan data akun lain.

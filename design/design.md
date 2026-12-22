@@ -118,7 +118,7 @@ Frame 390×844 disusun dalam grid per section, jarak antar frame 120px horizonta
 |---|---|
 | Kartu, dialog | 24px |
 | Media, thumbnail besar | 20px |
-| Chip kategori, field kecil | 16px |
+| Field kecil | 16px |
 | Tombol, search, tab bar, badge | 9999px (pil) |
 | Sheet | 28px di sudut atas |
 | Tab bar mengambang | 32px |
@@ -128,7 +128,7 @@ Frame 390×844 disusun dalam grid per section, jarak antar frame 120px horizonta
 | Nama | Nilai | Pemakaian |
 |---|---|---|
 | Kartu timbul | `8px 8px 18px rgba(120,96,62,0.16), -8px -8px 18px rgba(255,255,255,0.85)` | Kartu resep, kartu stok, tile kategori |
-| Kontrol timbul | `5px 5px 12px rgba(120,96,62,0.18), -5px -5px 12px rgba(255,255,255,0.9)` | Tombol ikon bulat, hati, bookmark, chip |
+| Kontrol timbul | `5px 5px 12px rgba(120,96,62,0.18), -5px -5px 12px rgba(255,255,255,0.9)` | Tombol ikon bulat, hati, segmented |
 | Ditekan / inset | `inset 4px 4px 10px rgba(120,96,62,0.18), inset -4px -4px 10px rgba(255,255,255,0.9)` | Search field aktif, track segmented |
 | Tab bar mengambang | `10px 12px 28px rgba(120,96,62,0.22), -6px -6px 18px rgba(255,255,255,0.7)` | Tab bar |
 | Sheet | `0 -20px 60px -30px rgba(27,8,8,0.35)` | Bottom sheet |
@@ -141,11 +141,11 @@ Desain ini memakai **neumorphism**. Kedalaman bukan berasal dari perbedaan warna
 - **Tombol utama** — pil, tinggi 48, padding 0 20, fill `accent`, teks `on-accent` weight 600. State: hover `accent-strong`, pressed `scale(0.98)`, disabled opacity 40%.
 - **Tombol sekunder** — pil, tinggi 44, fill `surface`, bayangan ganda kontrol timbul, teks `ink`. Dipakai untuk "Nanti" / aksi pendamping.
 - **Tombol ikon bulat** — 44px, fill `surface`, ikon outline 20px. Contoh: back, tutup, filter. Tidak ada tombol bulat kuning; satu-satunya lingkaran aksen adalah tab aktif.
-- **Search field** — tinggi 48, pil, fill `surface-muted`, bayangan inset (ditekan ke permukaan), ikon kiri 20px, placeholder `muted` 14px, ikon filter di kanan yang bisa diklik (buka filter/clear pencarian).
-- **Chip kategori** — tinggi 64 (tile berikon) atau 36 (chip filter teks), radius 16 atau pil. Default: fill `surface`, bayangan ganda kontrol timbul, ikon `ink`. Active: fill `accent`, teks/ikon `on-accent`, bayangan tetap tipis.
-- **Kartu media unggulan** — lebar penuh, padding 8, radius 24, fill `surface`. Foto 3:2 radius 20 (sementara; tiap resep punya foto sendiri). Di bawah foto: judul serif 18px tanpa baris meta waktu; tombol bookmark di kanan harus bisa diklik dan mengubah status disimpan. Lingkaran kuning dekoratif dan dot indicator dihapus.
+- **Search field** — tinggi 48, pil, fill `surface-muted`, bayangan inset (ditekan ke permukaan), ikon kiri 20px, placeholder `muted` 14px. Tidak ada ikon filter di kanan (kategori filter belum diputuskan).
+- **Chip kategori** — **dihapus** dari UI; fokus aplikasi adalah memasak dari bahan seadanya, bukan kategori makan atau filter stok.
+- **Kartu media unggulan** — lebar penuh, padding 8, radius 24, fill `surface`. Foto 3:2 radius 20 (sementara; tiap resep punya foto sendiri). Di bawah foto: judul serif 18px tanpa baris meta waktu dan tanpa bookmark. Lingkaran kuning dekoratif dan dot indicator dihapus.
 - **Kartu baris daftar** — tinggi 84, radius 20, fill `surface`, padding 12. Thumbnail 64×64 radius 14, judul row-title, meta 11.5 dengan ikon 14px, tombol hati 40px di kanan.
-- **Baris stok** — seperti kartu baris, tetapi kanan bawah memuat jumlah + satuan dan chip kedaluwarsa. Chip: `Segera · 2 hari` (warn), `Perkiraan 5 hari` (sage), `Kedaluwarsa` (danger).
+- **Baris stok** — seperti kartu baris, hanya nama + jumlah dan satuan. Chip status `Segera`/`Aman` **dihapus** karena konsep status stok masih dipikirkan.
 - **Tab bar** — mengambang, tinggi 68, radius 32, fill `surface`, bayangan ganda. Empat item; item aktif: lingkaran 40px `accent` + label 11px; item pasif: ikon outline + label `muted`.
 - **FAB chef** — 56px bulat, fill `surface`, bayangan ganda kontrol timbul, ikon chef-hat 24px. Hanya di layar hub.
 - **FAB plus** — dihapus. Menambah bahan memakai tombol utama atau FAB chef.
@@ -175,7 +175,9 @@ Desain ini memakai **neumorphism**. Kedalaman bukan berasal dari perbedaan warna
 - Tekan kartu/tombol: `scale(0.98)` 120ms.
 - Sheet naik/turun: 320ms, easing yang sama; scrim fade 200ms.
 - Pindah tab: 200ms cross-fade konten, tab aktif bergerak dengan 260ms.
-- Toggle bookmark/hati: 180ms.
+- Toggle hati (favorit): 180ms.
+
+- **Pengingat rencana harian** — banner `sage` di `Rencana`: `Hari ini kamu ada jadwal masak. Jangan lupa masak, ya!`
 - Hormati reduced motion: hilangkan slide, sisakan fade.
 
 ## Writing
@@ -231,4 +233,5 @@ Contoh microcopy:
 - 2026-12-20: revisi alur — overlay memakai latar terang, tombol back tanpa lingkaran, bulatan kuning/FAB plus dihapus, baris meta waktu masak dan fitur kalori dihapus, teks "katalog" diganti "resep", panah Profil menghadap kanan, font dirapikan.
 - 2026-12-21: komponen baru — dialog konfirmasi dua tombol untuk hapus rencana/undo catatan, baris aksi "Batalkan" pada riwayat, field profil, segmented aktif/nonaktif, dan toast teks. Semua memakai latar terang dan satu aksi kuning per layar.
 - 2026-12-21: microcopy satuan diselaraskan dengan kode mobile — satuan dapur dipakai apa adanya, berat gram hanya perkiraan opsional yang ditampilkan di samping nilai asli.
-- 2026-12-22: status bar & home indicator dihapus (disiagakan perangkat); field akun jadi placeholder; chip filter lurus satu baris; ikon filter/search, bookmark, dan hati wajib interaktif; tiap resep punya foto sementara + langkah masak.
+- 2026-12-22: status bar & home indicator dihapus (disiagakan perangkat); field akun jadi placeholder; tiap resep punya foto sementara + langkah masak; normalisasi alias nama; hati/favorit tetap interaktif.
+- 2026-12-22: tombol Simpan/bookmark, kategori makan, chip filter/status stok, dan ikon filter dihapus; banner pengingat jadwal masak harian ditambahkan di `Rencana`.

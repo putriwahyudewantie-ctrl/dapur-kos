@@ -73,6 +73,10 @@ final Map<String, ScreenSpec> plannerScreens = {
             fill: cDangerSoft,
             onTap: () => Navigator.of(c).pushNamed('Detail rencana'),
           ),
+        if (plan != null && _d(c, 'planFilter', 'Aktif (1)') == 'Aktif (1)') ...[
+          gap(12),
+          const SoftBanner('Hari ini kamu ada jadwal masak. Jangan lupa masak, ya!', kind: SoftBannerKind.sage),
+        ],
         gap(20),
         NeuButton('Buat rencana baru', onTap: () => Navigator.of(c).pushNamed('Buat rencana')),
         NeuLink('Lihat daftar belanja', onTap: () => Navigator.of(c).pushNamed('Daftar belanja')),
@@ -197,7 +201,6 @@ final Map<String, ScreenSpec> plannerScreens = {
             SearchBox(
               hint: 'Cari resep',
               onChanged: (v) => vm.setDraft('plannerQuery', v),
-              onFilterTap: () => vm.setDraft('plannerQuery', ''),
             ),
             gap(14),
             ...vm.recipes.map(

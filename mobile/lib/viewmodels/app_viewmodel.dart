@@ -58,16 +58,9 @@ class AppViewModel extends ChangeNotifier {
     return _aliases[key] ?? raw.trim();
   }
 
-  Set<String> get savedRecipes => Set.unmodifiable(_repo.savedRecipes);
   Set<String> get favoriteRecipes => Set.unmodifiable(_repo.favoriteRecipes);
 
-  bool isSaved(String name) => _repo.savedRecipes.contains(name);
   bool isFavorite(String name) => _repo.favoriteRecipes.contains(name);
-
-  void toggleSaved(String name) {
-    if (!_repo.savedRecipes.remove(name)) _repo.savedRecipes.add(name);
-    notifyListeners();
-  }
 
   void toggleFavorite(String name) {
     if (!_repo.favoriteRecipes.remove(name)) _repo.favoriteRecipes.add(name);

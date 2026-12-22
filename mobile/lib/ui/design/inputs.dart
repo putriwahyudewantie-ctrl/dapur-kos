@@ -8,9 +8,8 @@ class SearchBox extends StatefulWidget {
   final String value;
   final String hint;
   final ValueChanged<String>? onChanged;
-  final VoidCallback? onFilterTap;
 
-  const SearchBox({super.key, this.value = '', this.hint = 'Cari', this.onChanged, this.onFilterTap});
+  const SearchBox({super.key, this.value = '', this.hint = 'Cari', this.onChanged});
 
   @override
   State<SearchBox> createState() => _SearchBoxState();
@@ -51,13 +50,7 @@ class _SearchBoxState extends State<SearchBox> {
                 ),
               ),
             ),
-            GestureDetector(
-              onTap: widget.onFilterTap,
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.tune, size: 20, color: cInk),
-              ),
-            ),
+            const SizedBox(width: 20),
           ],
         ),
       );
@@ -136,35 +129,6 @@ class _FormBoxState extends State<FormBox> {
               child: Text(widget.error!, style: const TextStyle(fontSize: 12, color: cDanger)),
             ),
         ],
-      );
-}
-
-/// Filter chip 36px radius 16; aktif kuning penuh.
-class FilterChips extends StatelessWidget {
-  final List<String> labels;
-  final String active;
-  final ValueChanged<String>? onTap;
-
-  const FilterChips({super.key, required this.labels, required this.active, this.onTap});
-
-  @override
-  Widget build(BuildContext context) => Row(
-        children: labels.map((label) {
-          final on = label == active;
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: GestureDetector(
-              onTap: () => onTap?.call(label),
-              child: Container(
-                width: 76,
-                height: 36,
-                decoration: neuDecoration(color: on ? cAccent : cCanvas, radius: radiusChip),
-                alignment: Alignment.center,
-                child: Text(label, style: on ? AppTheme.chipActive : AppTheme.chip),
-              ),
-            ),
-          );
-        }).toList(),
       );
 }
 

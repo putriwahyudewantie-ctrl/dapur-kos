@@ -45,14 +45,14 @@ Frame mobile: **390×844**. Pembagian vertikal yang dipakai konsisten di semua l
 
 **Status bar (jam, sinyal, baterai) dan home indicator (garis bawah) tidak digambar di frame mana pun** — keduanya disediakan perangkat saat aplikasi di-run, jadi menggambarnya akan dobel. Layer tersebut sudah dihapus dari semua frame.
 
-Inset samping konten: **24px** → konten selebar 342px. Inset tab bar: **16px** → lebar 358px. Overlay menutupi seluruh frame (scrim + sheet/dialog). Baris chip lurus dalam satu baris, tidak menurun.
+Inset samping konten: **24px** → konten selebar 342px. Inset tab bar: **16px** → lebar 358px. Overlay menutupi seluruh frame (scrim + sheet/dialog). Tidak ada chip kategori/filter maupun chip status stok; tidak ada ikon filter di search field.
 
 Grid kanvas page `Prototype`: frame berjarak **120px** horizontal dan **160px** vertikal. Overlay dikumpulkan di kolom terpisah di kanan kanvas (x=3200), bertumpuk vertikal tiap 1004px, supaya tidak menutupi frame layar mana pun. Section dikelompokkan dengan Section layer per area.
 
 ## 4. Penamaan layer
 
 - Nama frame = nama layar persis seperti di inventaris.
-- Nama layer pakai peran, bukan nomor: `Judul utama`, `Search field`, `Baris stok — Tomat`, `Chip segera dipakai`, `Tab bar`, `Tombol simpan`.
+- Nama layer pakai peran, bukan nomor: `Judul utama`, `Search field`, `Baris stok — Tomat`, `Tab bar`, `Tombol favorit`.
 - Overlay nama frame persis `Tambah bahan`, `Hapus bahan`, dst. Kata "(overlay)" hanya di dokumen ini, bukan di FigCraft.
 - Komponen master di page `Design System` diberi awalan `DS /`, misalnya `DS / Tombol utama`.
 - Variable warna memakai token `design.md`: `--color-accent`, `--color-ink`, dst., atau nama tanpa awalan `--` bila dibuat di FigCraft.
@@ -65,7 +65,7 @@ Grid kanvas page `Prototype`: frame berjarak **120px** horizontal dan **160px** 
 - Navigasi mundur (tombol back): `navigate` ke frame tujuan dengan transisi `moveOut`/`back` 240ms.
 - Sheet/dialog: frame penuh dengan latar terang `#F4EADE`; sheet/dialog memakai `surface`. Dibuka dan ditutup dengan `navigate`/`back`, bukan `openOverlay`, supaya HTML export tetap bisa diklik.
 - Tutup overlay: `navigate`/`back` pada tombol tutup atau Batal.
-- Toggle (hati/bookmark/checkbox/eye): `setVariable` pada boolean variable, bukan navigate.
+- Toggle (hati/checkbox/eye): `setVariable` pada boolean variable, bukan navigate.
 - Toast: overlay dengan latar terang, lalu `afterDelay {ms: 2500}` yang menutupnya.
 - Flow mulai (`proto.flow.add`) untuk tiga kumpulan: `Onboarding & akun`, `Core loop`, `Edge & error`.
 - Satu layar boleh menjadi tujuan dari banyak layar; itu diperbolehkan. Hindari duplikasi frame.
@@ -217,26 +217,23 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Stok
 
 - **Tujuan:** hub stok; melihat bahan, filter, dan menambah bahan.
-- **Blok:** status bar; header wordmark `Dapur Kos` 18px + FAB chef kanan (y≈60); judul `Stok dapur.` dengan `dapur` kuning (y≈132); ringkasan `7 bahan tersimpan · 3 segera dipakai` (y≈178); search field (y≈214); chip row `Semua` (aktif), `Segera`, `Habis`, `Pribadi` (y≈274); kartu ringkasan "3 bahan perlu dipakai dulu" dengan progress dan arrow (y≈326); daftar baris stok mulai y≈420: Tomat, Bayam, Ayam, Telur; tab bar `Dapur` aktif. Tidak ada FAB plus.
-- **Konten:** chip `Semua`, `Segera`, `Habis`, `Pribadi`. Baris: `Tomat · 3 buah · Segera · 2 hari`; `Bayam · 100 g · Segera · 3 hari`; `Ayam · 200 g · Segera · 1 hari`; `Telur · 6 butir · Aman`; `Terigu · 500 g · Aman`; `Bawang merah · 5 butir · Aman`. Kartu ringkasan `3 bahan mendekati perkiraan kedaluwarsa` + `Lihat`.
-- **Komponen:** wordmark serif, FAB chef, display, search field, chip kategori, kartu ringkasan, baris stok, tab bar.
+- **Blok:** header wordmark `Dapur Kos` 18px + FAB chef kanan; judul `Stok dapur.`; ringkasan `7 bahan tersimpan`; search field tanpa ikon filter; kartu ringkasan "3 bahan perlu dipakai dulu" dengan progress dan arrow; daftar baris stok (nama + jumlah, tanpa chip status); tab bar `Dapur` aktif. Tidak ada FAB plus.
+- **Konten:** baris `Tomat · 3 buah`; `Kangkung · 1 iket`; `Ayam · 2 potong`; `Telur · 6 butir`; `Bawang putih · 5 siung`. Kartu ringkasan `3 bahan mendekati perkiraan kedaluwarsa` + `Lihat`.
+- **Komponen:** wordmark serif, FAB chef, display, search field, kartu ringkasan, baris stok, tab bar.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
 | FAB chef | onClick | navigate push | Rekomendasi |
 | Search field | onClick | navigate push | Stok — cari bahan |
-| Chip `Segera` | onClick | navigate push | Stok — segera dipakai |
-| Chip `Habis` | onClick | navigate | Stok kosong |
-| Chip `Pribadi` | onClick | navigate | Stok — cari bahan |
 | Kartu ringkasan | onClick | navigate push | Stok — segera dipakai |
-| Baris Tomat / Bayam / Ayam / Telur / Terigu / Bawang | onClick | navigate push | Detail bahan |
+| Baris Tomat / Kangkung / Ayam / Telur / Terigu / Bawang | onClick | navigate push | Detail bahan |
 | Tombol `Tambah bahan` | onClick | navigate | Tambah bahan |
 | Tab `Resep` | onClick | navigate | Resep |
 | Tab `Rencana` | onClick | navigate | Rencana |
 | Tab `Profil` | onClick | navigate | Profil |
 
-- **Catatan:** user story 2, 5. Chip aktif = kuning penuh; hanya satu chip aktif. Baris diurutkan dari yang paling mendesak.
+- **Catatan:** user story 2, 5. Tidak ada chip filter maupun chip status `Segera`/`Aman` — konsep status stok masih dipikirkan.
 
 #### Stok kosong
 
@@ -255,13 +252,12 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Stok — segera dipakai
 
 - **Tujuan:** fokus pada bahan mendesak tanpa menghilangkannya dari daftar.
-- **Blok:** header back + judul `Segera dipakai`; chip `Segera` aktif, chip `Semua` pasif; banner `warn` `Perkiraan, bukan tanggal pasti. Cek label kemasan bila ada.`; daftar Ayam (1 hari), Tomat (2 hari), Tahu (2 hari), Bayam (3 hari).
+- **Blok:** header back + judul `Segera dipakai`; banner `warn` `Perkiraan, bukan tanggal pasti. Cek label kemasan bila ada.`; daftar Ayam, Tomat, Tahu, Kangkung (tanpa chip status).
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
 | Back | onClick | navigate back | Stok |
-| Chip `Semua` | onClick | navigate back | Stok |
 | Baris bahan | onClick | navigate push | Detail bahan |
 | `+` | onClick | navigate | Tambah bahan |
 
@@ -270,14 +266,13 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Stok — cari bahan
 
 - **Tujuan:** mencari bahan di stok dan katalog.
-- **Blok:** search field aktif dengan teks `tom`; tombol `Batal`; chip `Di stok` aktif / `Resep`; hasil `Tomat · 3 buah`; `Tomat merah · 3 buah` (alias dikenali sebagai satu bahan); kartu hint `Nama yang berbeda tetap dikenali sebagai satu bahan.`; tombol `+ Tambah baru`.
+- **Blok:** search field aktif dengan teks `tom`, tanpa ikon filter; hasil `Tomat · 3 buah`; `Tomat merah · 3 buah` (alias dikenali sebagai satu bahan); kartu hint `Nama yang berbeda tetap dikenali sebagai satu bahan.`; tombol `+ Tambah baru`.
 - **Konten:** query `tom`; hasil `Tomat · 3 buah · Segera 2 hari`; alias `tomat merah` → `Tomat`.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
 | `Batal` | onClick | navigate back | Stok |
-| Chip `Resep` | onClick | navigate | Rekomendasi |
 | Baris hasil | onClick | navigate push | Detail bahan |
 | `+ Tambah baru` | onClick | navigate | Tambah bahan |
 
@@ -303,7 +298,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Tambah bahan (overlay)
 
 - **Tujuan:** satu jalur input bahan dari daftar dengan satuan dapur, perkiraan berat, dan tanggal beli.
-- **Blok:** latar terang; sheet radius atas 28px, tinggi 86% layar; handle; header `Tambah bahan` + tombol tutup; search field `Cari resep`; daftar hasil katalog (Tomat, Telur, Bayam, Terigu, Bawang merah) dengan tanda cek di `Tomat`; kartu jumlah: angka `3` + segmented satuan `buah | gram?`; teks `Opsional: 3 buah ≈ 300 g (perkiraan)`; baris `Tanggal beli` dengan segmented `Hari ini | Kemarin | Pilih tanggal`; banner `Pakai satuan yang kamu lihat di dapur. Berat hanya perkiraan untuk menghitung.`; baris perkiraan `Perkiraan habis 26 Des 2026 · perkiraan`; footer tombol utama `Simpan ke stok`; link `Bahan tidak ditemukan?`.
+- **Blok:** latar terang; sheet radius atas 28px, tinggi 86% layar; handle; header `Tambah bahan` + tombol tutup; search field `Cari resep`; daftar hasil katalog (Tomat, Telur, Kangkung, Terigu, Bawang merah) dengan tanda cek di `Tomat`; kartu jumlah: angka `3` + segmented satuan `buah | gram?`; teks `Opsional: 3 buah ≈ 300 g (perkiraan)`; baris `Tanggal beli` dengan segmented `Hari ini | Kemarin | Pilih tanggal`; banner `Pakai satuan yang kamu lihat di dapur. Berat hanya perkiraan untuk menghitung.`; baris perkiraan `Perkiraan habis 26 Des 2026 · perkiraan`; footer tombol utama `Simpan ke stok`; link `Bahan tidak ditemukan?`.
 - **Konten:** `Cari resep`, `Tomat`, `3`, `buah`, `Opsional: 3 buah ≈ 300 g (perkiraan)`, `Kemarin`, `Perkiraan habis 26 Des 2026 · perkiraan`, `Simpan ke stok`, `Bahan tidak ditemukan?`.
 - **Komponen:** bottom sheet, search field, baris katalog, stepper/angka, segmented control, hint card, tombol utama.
 - **Interaksi:**
@@ -377,8 +372,8 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Resep
 
 - **Tujuan:** katalog resep kurasi sebagai inspirasi.
-- **Blok:** header wordmark + FAB chef; judul `Resep untuk kamu.` dengan `kamu` kuning; search field; kartu unggulan `Pancake Pisang Madu` foto 3:2 + judul (tanpa baris meta) + tombol simpan; chip kategori `Sarapan` (aktif), `Makan siang`, `Makan malam`, `Dessert`; baris `Resep populer` + `Lihat semua ›`; daftar kartu baris `Telur Dadar Sayur`, `Tumis Tahu Tomat`, `Nasi Goreng Bawang`; tab bar `Resep` aktif.
-- **Komponen:** kartu media unggulan, chip kategori, kartu baris daftar, heart, bookmark.
+- **Blok:** header wordmark + FAB chef; judul `Resep untuk kamu.` dengan `kamu` kuning; search field tanpa ikon filter; kartu unggulan `Pancake Pisang Madu` foto 3:2 + judul (tanpa bookmark); baris `Resep populer` + `Lihat semua ›`; daftar kartu baris `Telur Dadar Sayur`, `Tumis Tahu Tomat`, `Nasi Goreng Bawang`; tab bar `Resep` aktif.
+- **Komponen:** kartu media unggulan, kartu baris daftar, heart.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -386,8 +381,6 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 | FAB chef | onClick | navigate push | Rekomendasi |
 | Search field | onClick | navigate push | Resep — cari |
 | Kartu unggulan | onClick | navigate push | Detail resep |
-| Bookmark | onClick | setVariable `disimpan` | tetap di layar |
-| Chip kategori | onClick | setVariable kategori | tetap di layar |
 | `Lihat semua` | onClick | navigate push | Resep — cari |
 | Baris resep | onClick | navigate push | Detail resep |
 | Heart | onClick | setVariable `favorit` | tetap di layar |
@@ -400,7 +393,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Rekomendasi
 
 - **Tujuan:** menyajikan resep yang diurutkan dari seberapa banyak stok kepakai.
-- **Blok:** header back + judul `Masak dari yang kamu punya.` dengan `punya` kuning; kartu skor `5 dari 5 bahan ada di stok` dengan progress; banner `sage` `Bayam segera dipakai — resep ini naik peringkat.`; daftar kartu resep: `Telur Dadar Sayur (5/5)`, `Tumis Tahu Tomat (5/5)`, `Nasi Goreng Bawang (4/5, kurang kecap)`, `Pancake Pisang Madu (4/6, kurang madu & susu)`; tombol `Lihat semua resep` di bawah.
+- **Blok:** header back + judul `Masak dari yang kamu punya.` dengan `punya` kuning; kartu skor `5 dari 5 bahan ada di stok` dengan progress; banner `sage` `Kangkung segera dipakai — resep ini naik peringkat.`; daftar kartu resep: `Telur Dadar Sayur (5/5)`, `Tumis Tahu Tomat (5/5)`, `Nasi Goreng Bawang (4/5, kurang kecap)`, `Pancake Pisang Madu (4/6, kurang madu & susu)`; tombol `Lihat semua resep` di bawah.
 - **Komponen:** display, lead, kartu skor, progress, banner, kartu baris daftar dengan badge skor.
 - **Interaksi:**
 
@@ -431,14 +424,13 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Detail resep
 
 - **Tujuan:** memberi gambaran lengkap sebelum memasak atau menjadwalkan.
-- **Blok:** header back + bookmark; foto 3:2; judul serif `Telur Dadar Sayur`; banner `sage` `5 dari 5 bahan ada di stok`; segmented `Ada di stok (5)` / `Perlu beli (0)`; daftar bahan dengan takaran (`Telur 2 butir`, `Bayam 50 g`, `Wortel 1 buah`, `Bawang merah 2 butir`, `Garam ½ sdt`); judul `Langkah` + daftar 1–4; tombol utama `Tambah ke rencana`; tombol sekunder `Ubah resep`.
+- **Blok:** header back; foto 3:2; judul serif `Telur Dadar Sayur`; tombol Favorit; banner `sage` `5 dari 5 bahan ada di stok`; segmented `Ada di stok (5)` / `Perlu beli (0)`; daftar bahan dengan takaran (`Telur 2 butir`, `Kangkung 1 iket`, `Wortel 1 buah`, `Bawang putih 2 siung`, `Cabe 2 buah`); judul `Langkah` + daftar 1–4; tombol utama `Tambah ke rencana`; tombol sekunder `Ubah resep`.
 - **Komponen:** foto, serif, badge, segmented, daftar bahan, daftar langkah, tombol utama, tombol sekunder.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
 | Back | onClick | navigate back | Rekomendasi |
-| Bookmark | onClick | setVariable `disimpan` | tetap di layar |
 | `Tambah ke rencana` | onClick | navigate | Tambah ke rencana |
 | `Ubah resep` | onClick | navigate | Ubah resep |
 
@@ -461,21 +453,20 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Resep — cari
 
 - **Tujuan:** mencari resep berdasarkan nama resep atau bahan (keputusan §14.2).
-- **Blok:** header back + judul `Cari resep`; search field aktif berisi `pisang`; tombol `Batal`; chip `Semua` aktif / `Sarapan`; hasil `Pancake Pisang Madu · 4 dari 6 bahan`, `Pisang Goreng · 3 dari 4 bahan`.
+- **Blok:** header back + judul `Cari resep`; search field aktif berisi `pisang`, tanpa ikon filter; tombol `Batal`; hasil `Pancake Pisang Madu · 4 dari 6 bahan`, `Pisang Goreng · 3 dari 4 bahan`.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
 | Back / `Batal` | onClick | navigate back | Resep |
 | Baris hasil | onClick | navigate push | Detail resep / Detail resep — kurang satu bahan |
-| Chip `Sarapan` | onClick | setVariable kategori | tetap di layar |
 
 - **Catatan:** user story 7. Pintu cari resep tidak lagi memakai `Stok — cari bahan`.
 
 #### Tambah ke rencana (overlay)
 
 - **Tujuan:** memilih hari dan porsi sebelum menu masuk planner.
-- **Blok:** latar terang; sheet; header `Tambah ke rencana`; kartu resep mini `Telur Dadar Sayur · 2 porsi`; label `Hari`; segmented `Sen 22 | Sel 23 | Rab 24`; label `Porsi`; stepper `− 2 +`; kartu pratinjau `Stok setelah masak: Telur 4 butir · Bayam 50 g`; footer `Tambahkan`.
+- **Blok:** latar terang; sheet; header `Tambah ke rencana`; kartu resep mini `Telur Dadar Sayur · 2 porsi`; label `Hari`; segmented `Sen 22 | Sel 23 | Rab 24`; label `Porsi`; stepper `− 2 +`; kartu pratinjau `Stok setelah masak: Telur 4 butir · Kangkung ½ iket`; footer `Tambahkan`.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -492,7 +483,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Rencana
 
 - **Tujuan:** hub untuk rencana tersimpan.
-- **Blok:** header judul `Rencana`; segmented `Aktif (1)` / `Selesai (0)`; kartu rencana `Rencana 5 hari · 22–26 Des` dengan progress `3 dari 5 hari disusun`, badge `1 hari butuh restock`; tombol utama `Buat rencana baru`; link `Lihat daftar belanja`; tab bar `Rencana` aktif.
+- **Blok:** header judul `Rencana`; segmented `Aktif (1)` / `Selesai (0)`; kartu rencana `Rencana 5 hari · 22–26 Des` dengan progress `3 dari 5 hari disusun`, badge `1 hari butuh restock`; banner pengingat `Hari ini kamu ada jadwal masak. Jangan lupa masak, ya!`; tombol utama `Buat rencana baru`; link `Lihat daftar belanja`; tab bar `Rencana` aktif.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -536,7 +527,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Planner
 
 - **Tujuan:** menyusun menu per hari tanpa mengubah stok.
-- **Blok:** header back + judul `Rencana 5 hari`; tanggal `22–26 Des 2026`; tab hari horizontal `Sen 22 | Sel 23 | Rab 24 | Kam 25 | Jum 26` (Sen aktif); kartu hari: `Senin, 22 Desember`; menu `Telur Dadar Sayur · 2 porsi` (dengan stepper), `Tumis Tahu Tomat · 2 porsi`; tombol `+ Tambah menu`; ringkasan `Sisa stok setelah hari ini: Telur 2 butir, Bayam 0 g`; footer tombol utama `Pratinjau rencana`; tombol sekunder `Simpan draf`.
+- **Blok:** header back + judul `Rencana 5 hari`; tanggal `22–26 Des 2026`; tab hari horizontal `Sen 22 | Sel 23 | Rab 24 | Kam 25 | Jum 26` (Sen aktif); kartu hari: `Senin, 22 Desember`; menu `Telur Dadar Sayur · 2 porsi` (dengan stepper), `Tumis Tahu Tomat · 2 porsi`; tombol `+ Tambah menu`; ringkasan `Sisa stok setelah hari ini: Telur 2 butir, Kangkung 0 iket`; footer tombol utama `Pratinjau rencana`; tombol sekunder `Simpan draf`.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -553,7 +544,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Pilih resep (overlay)
 
 - **Tujuan:** memilih resep untuk hari yang sedang disusun.
-- **Blok:** latar terang; sheet; header `Pilih resep · Senin 22 Des`; search field; daftar resep dengan skor `5/5`, `5/5`, `4/5`, `4/6`; badge `Bayam segera dipakai`.
+- **Blok:** latar terang; sheet; header `Pilih resep · Senin 22 Des`; search field; daftar resep dengan skor `5/5`, `5/5`, `4/5`, `4/6`; badge `Kangkung segera dipakai`.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -581,7 +572,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Pratinjau — butuh restock
 
 - **Tujuan:** merinci hari yang tidak tercukupi stok.
-- **Blok:** header back; judul `Hari 3 butuh restock.` dengan `restock` terracotta; banner `Perkiraan konsumsi hari 3 melebihi sisa stok.`; tabel `Bahan | Kebutuhan | Sisa | Kurang`: Telur `2 butir | 1 butir | 1 butir`, Bayam `50 g | 0 g | 50 g`; kartu `Menu terdampak: Telur Dadar Sayur · 2 porsi`; tombol utama `Buat daftar belanja`; tombol sekunder `Kembali ke planner`.
+- **Blok:** header back; judul `Hari 3 butuh restock.` dengan `restock` terracotta; banner `Perkiraan konsumsi hari 3 melebihi sisa stok.`; tabel `Bahan | Kebutuhan | Sisa | Kurang`: Telur `2 butir | 1 butir | 1 butir`, Kangkung `50 g | 0 g | 50 g`; kartu `Menu terdampak: Telur Dadar Sayur · 2 porsi`; tombol utama `Buat daftar belanja`; tombol sekunder `Kembali ke planner`.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -609,7 +600,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Daftar belanja
 
 - **Tujuan:** mengumpulkan bahan kurang jadi daftar yang bisa dicentang.
-- **Blok:** header back; judul `Daftar belanja.` dengan `belanja` kuning; lead `3 bahan untuk menutup rencana 5 hari.`; daftar checkbox: `Telur 1 butir`, `Bayam 50 g`, `Madu 2 sdm`; progress `0 dari 3 dibeli`; kartu info `Madu tidak ada resep lain yang memakainya minggu ini.`; tombol utama `Sudah belanja, tambah stok`; tombol sekunder `Kembali ke rencana`.
+- **Blok:** header back; judul `Daftar belanja.` dengan `belanja` kuning; lead `3 bahan untuk menutup rencana 5 hari.`; daftar checkbox: `Telur 1 butir`, `Kangkung ½ iket`, `Madu 2 sdm`; progress `0 dari 3 dibeli`; kartu info `Madu tidak ada resep lain yang memakainya minggu ini.`; tombol utama `Sudah belanja, tambah stok`; tombol sekunder `Kembali ke rencana`.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -641,7 +632,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Sudah dimasak (overlay)
 
 - **Tujuan:** konfirmasi pencatatan yang akan memotong stok.
-- **Blok:** latar terang; dialog; judul `Tandai sudah dimasak?`; body `Telur Dadar Sayur · 2 porsi`; kartu rincian pemotongan `Telur 2 butir · Bayam 50 g · Wortel 1 buah`; hint `Stok dipotong sekali untuk pencatatan ini.`; tombol sekunder `Batal`; tombol utama `Tandai & potong stok`.
+- **Blok:** latar terang; dialog; judul `Tandai sudah dimasak?`; body `Telur Dadar Sayur · 2 porsi`; kartu rincian pemotongan `Telur 2 butir · Kangkung ½ iket · Wortel 1 buah`; hint `Stok dipotong sekali untuk pencatatan ini.`; tombol sekunder `Batal`; tombol utama `Tandai & potong stok`.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -654,7 +645,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Stok setelah masak
 
 - **Tujuan:** menunjukkan hasil pemotongan stok.
-- **Blok:** header back; judul `Stok setelah masak.` dengan `setelah` kuning; tabel sebelum→sesudah: `Telur 6 → 4 butir`, `Bayam 100 → 50 g`, `Tahu 3 → 2 potong`; banner `sage` `Dipotong sekali. Menandai lagi tidak memotong dua kali.`; tombol utama `Lihat stok`; tombol sekunder `Lihat rencana`.
+- **Blok:** header back; judul `Stok setelah masak.` dengan `setelah` kuning; tabel sebelum→sesudah: `Telur 6 → 4 butir`, `Kangkung 1 → ½ iket`, `Tahu 3 → 2 potong`; banner `sage` `Dipotong sekali. Menandai lagi tidak memotong dua kali.`; tombol utama `Lihat stok`; tombol sekunder `Lihat rencana`.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -713,7 +704,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Riwayat masak
 
 - **Tujuan:** daftar permanen pencatatan menu yang sudah dimasak (keputusan §14.3).
-- **Blok:** header back; judul `Riwayat` / `masak.` kuning; lead `Stok dipotong sekali untuk setiap pencatatan.`; tiga baris `22 Des 2026 · Telur Dadar Sayur · Telur 2 butir, Bayam 50 g`, `22 Des 2026 · Tumis Tahu Tomat · Tahu 1 potong, Tomat 2 buah`, `21 Des 2026 · Nasi Goreng Bawang · Telur 1 butir, Nasi 100 g`; kartu `Menandai lagi tidak memotong stok dua kali.`; tombol sekunder `Kembali ke profil`.
+- **Blok:** header back; judul `Riwayat` / `masak.` kuning; lead `Stok dipotong sekali untuk setiap pencatatan.`; tiga baris `22 Des 2026 · Telur Dadar Sayur · Telur 2 butir, Kangkung ½ iket`, `22 Des 2026 · Tumis Tahu Tomat · Tahu 1 potong, Tomat 2 buah`, `21 Des 2026 · Nasi Goreng Bawang · Telur 1 butir, Nasi 100 g`; kartu `Menandai lagi tidak memotong stok dua kali.`; tombol sekunder `Kembali ke profil`.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
@@ -929,7 +920,10 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 15. **Field akun** — email dan kata sandi pada `Masuk`/`Daftar`/`Lupa kata sandi` hanya contoh: field dikosongkan dan contoh ditampilkan sebagai placeholder.
 16. **Bahan & resep sementara** — foto, resep, dan bahan adalah data contoh; fitur tetap dipakai. Bahan inti saja (kangkung, cabe, bawang putih, dll.), bahan dasar seperti garam tidak dipakai. Setiap resep punya foto sendiri dan langkah masak di `Detail resep`.
 17. **Normalisasi nama** — alias seperti `baput` dikenali sebagai `Bawang putih`; berlaku untuk semua bahan yang punya nama pendek/nama lain.
-18. **Simpan & favorit** — bookmark dan hati berfungsi dan punya daftar terpisah di layar `Resep tersimpan` (`Disimpan` / `Favorit`). Semua tombol wajib bisa diklik dengan tujuan jelas; chip filter lurus satu baris.
+18. **Simpan dihapus, favorit tetap** — tombol Simpan/bookmark dihapus dari semua layer karena sudah ada rencana harian; hati/favorit tetap berfungsi dan punya daftar di layar mobile `Resep favorit`.
+19. **Kategori makan dihapus** — chip `Sarapan`, `Makan siang`, `Makan malam`, `Dessert` dihapus. Fokus aplikasi adalah memasak dengan bahan seadanya untuk anak kos dan rumah tangga, bukan mencari resep lengkap berdasar kategori.
+20. **Filter & status stok belum diputuskan** — chip filter/filter di search, chip `Semua/Segera/Habis/Pribadi`, dan chip status `Segera`/`Aman` di baris stok dihapus sementara.
+21. **Pengingat rencana harian** — banner `Hari ini kamu ada jadwal masak. Jangan lupa masak, ya!` tampil di `Rencana`. Semua tombol wajib bisa diklik dengan tujuan jelas.
 
 ## 15. Changelog
 
@@ -942,4 +936,5 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 - 2026-12-20: revisi alur menyeluruh — kalori/gizi dihapus; overlay jadi layar terang dengan konfirmasi tetap; tombol back panah polos; bulatan kuning dan FAB plus dihapus; stepper dirapikan; meta waktu masak dihapus; "katalog" → "resep"; panah Profil kanan; tambah `Ubah resep` dan `Ubah rencana`; keluar dari menu masak melalui `Selesai masak & keluar`; semua klik di-wire dan teks tidak penting dibuang.
 - 2026-12-20: koreksi lanjutan — lingkaran ikon oranye/terracotta di banner, chip, dan dialog dihapus semua; judul header dipusatkan agar panah back tidak terkesan sebagai tombol "Masuk"/"Daftar"; jarak antar label, helper, dan field form diperlonggar.
 - 2026-12-21: sinkronisasi spesifikasi dengan implementasi mobile — link `Lupa kata sandi?` aktif di `Masuk`; FAB plus dan dot indicator dihapus dari daftar komponen; tab `Resep` menuju `Resep`; `Akun & keamanan` menuju `Ubah profil`; satuan dapur dipakai apa adanya dengan berat gram sebagai perkiraan; jumlah frame per batch disesuaikan menjadi 8/11/7/17/6 (total 49).
-- 2026-12-22: keputusan §14.14–18 — status bar & garis bawah dihapus dari semua frame FigCraft dan kode; field akun jadi placeholder; bahan inti tanpa garam; normalisasi alias nama; simpan/favorit berfungsi dengan daftar terpisah; tiap resep punya foto & langkah masak; semua tombol diberi aksi. Catatan tebal ditulis di page `Catatan`.
+- 2026-12-22: keputusan §14.14–18 — status bar & garis bawah dihapus dari semua frame FigCraft dan kode; field akun jadi placeholder; bahan inti tanpa garam; normalisasi alias nama; tiap resep punya foto & langkah masak; semua tombol diberi aksi. Catatan tebal ditulis di page `Catatan`.
+- 2026-12-22: keputusan §14.18–21 — tombol Simpan/bookmark, kategori makan, chip filter/status stok, dan ikon filter dihapus dari UI & FigCraft; favorit tetap di `Resep favorit`; ditambahkan banner pengingat jadwal masak harian di `Rencana`; teks bahan disinkronkan ke kangkung.

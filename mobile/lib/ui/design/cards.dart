@@ -2,15 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import 'chrome.dart';
-import 'feedback.dart';
 import 'scope.dart';
 
 /// Baris stok 72px dengan thumbnail 56px dan chip status.
 class PantryRow extends StatelessWidget {
   final String name;
   final String meta;
-  final String status;
-  final StatusKind kind;
   final Color thumb;
   final VoidCallback? onTap;
 
@@ -18,8 +15,6 @@ class PantryRow extends StatelessWidget {
     super.key,
     required this.name,
     required this.meta,
-    required this.status,
-    required this.kind,
     this.thumb = cSoft,
     this.onTap,
   });
@@ -40,7 +35,7 @@ class PantryRow extends StatelessWidget {
                   height: 56,
                   decoration: neuDecoration(color: thumb, radius: 14),
                   alignment: Alignment.center,
-                  child: Icon(kind == StatusKind.safe ? Icons.eco : Icons.restaurant, size: 20, color: cInk),
+                  child: const Icon(Icons.restaurant, size: 20, color: cInk),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -55,7 +50,6 @@ class PantryRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                StatusChip(status, kind: kind),
               ],
             ),
           ),

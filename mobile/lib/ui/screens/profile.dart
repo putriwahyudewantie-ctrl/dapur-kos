@@ -23,7 +23,7 @@ final Map<String, ScreenSpec> profileScreens = {
         gap(6),
         ListRow(title: 'Stok & satuan', meta: 'Normalisasi dan perkiraan', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi & perkiraan')),
         ListRow(title: 'Tentang normalisasi & perkiraan', meta: 'Angka yang jujur', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi & perkiraan')),
-        ListRow(title: 'Resep tersimpan', meta: 'Disimpan & favorit', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Resep tersimpan')),
+        ListRow(title: 'Resep favorit', meta: 'Menu yang kamu tandai hati', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Resep favorit')),
         ListRow(title: 'Riwayat masak', meta: 'Catatan pemotongan stok', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Riwayat masak')),
         ListRow(title: 'Akun & keamanan', meta: 'Nama, email, kata sandi', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Ubah profil')),
         ListRow(title: 'Ubah profil', meta: 'Nama dan email', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Ubah profil')),

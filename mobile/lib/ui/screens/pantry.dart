@@ -9,12 +9,6 @@ String _d(BuildContext c, String key, String fallback) {
   return v.isEmpty ? fallback : v;
 }
 
-StatusKind _kind(String status) {
-  if (status.contains('1 hari') || status == 'Habis') return StatusKind.danger;
-  if (status.contains('Segera')) return StatusKind.soon;
-  return StatusKind.safe;
-}
-
 List<Widget> _pantryRows(BuildContext c) => AppScope.of(c)
     .pantry
     .where((p) => !p.isOutOfStock)
@@ -22,8 +16,6 @@ List<Widget> _pantryRows(BuildContext c) => AppScope.of(c)
       (p) => PantryRow(
         name: p.name,
         meta: p.amountLabel,
-        status: p.status == 'Aman' ? 'Aman' : p.status,
-        kind: _kind(p.status),
         onTap: () => Navigator.of(c).pushNamed('Detail bahan'),
       ),
     )
@@ -37,22 +29,14 @@ final Map<String, ScreenSpec> pantryScreens = {
     activeTab: 'Dapur',
     body: (c) {
       final vm = AppScope.of(c);
-      final chip = _d(c, 'chip', 'Semua');
       return [
         const DisplayTitle('Stok dapur.'),
         gap(6),
-        metaText('7 bahan tersimpan · 3 segera dipakai'),
+        metaText('7 bahan tersimpan'),
         gap(16),
         SearchBox(
           hint: 'Cari bahan di stok',
           onChanged: (v) => vm.setDraft('pantryQuery', v),
-          onFilterTap: () => Navigator.of(c).pushNamed('Stok — segera dipakai'),
-        ),
-        gap(12),
-        FilterChips(
-          labels: const ['Semua', 'Segera', 'Habis', 'Pribadi'],
-          active: chip,
-          onTap: (label) => vm.setDraft('chip', label),
         ),
         gap(16),
         InfoCard(
@@ -88,17 +72,11 @@ final Map<String, ScreenSpec> pantryScreens = {
     back: true,
     body: (c) {
       return [
-        FilterChips(
-          labels: const ['Semua', 'Segera', 'Habis', 'Pribadi'],
-          active: 'Segera',
-          onTap: (label) => Navigator.of(c).pushNamed(label == 'Semua' ? 'Stok' : label == 'Habis' ? 'Stok — habis' : 'Stok — cari bahan'),
-        ),
-        gap(12),
         const SoftBanner('Perkiraan, bukan tanggal pasti. Cek label kemasan bila ada.'),
         gap(12),
-        PantryRow(name: 'Ayam', meta: '2 potong', status: 'Segera · 1 hari', kind: StatusKind.danger, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
-        PantryRow(name: 'Tomat', meta: '3 buah', status: 'Segera · 2 hari', kind: StatusKind.soon, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
-        PantryRow(name: 'Kangkung', meta: '1 iket', status: 'Segera · 3 hari', kind: StatusKind.soon, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
+        PantryRow(name: 'Ayam', meta: '2 potong', onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
+        PantryRow(name: 'Tomat', meta: '3 buah', onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
+        PantryRow(name: 'Kangkung', meta: '1 iket', onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
         gap(4),
         NeuButton('Tambah bahan', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
       ];
@@ -112,10 +90,7 @@ final Map<String, ScreenSpec> pantryScreens = {
         value: 'tom',
         hint: 'Cari',
         onChanged: (v) => AppScope.of(c).setDraft('searchBahan', v),
-        onFilterTap: () => Navigator.of(c).pushNamed('Stok'),
       ),
-      gap(12),
-      FilterChips(labels: const ['Di stok', 'Resep'], active: 'Di stok', onTap: (l) => Navigator.of(c).pushNamed(l == 'Resep' ? 'Rekomendasi' : 'Stok')),
       gap(16),
       ListRow(title: 'Tomat', meta: '3 buah · Segera 2 hari', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
       ListRow(title: 'Tomat merah', meta: 'Alias → Tomat', icon: Icons.arrow_forward_ios, iconColor: cMuted, onTap: () => Navigator.of(c).pushNamed('Detail bahan')),
@@ -137,8 +112,6 @@ final Map<String, ScreenSpec> pantryScreens = {
           (p) => PantryRow(
             name: p.name,
             meta: '0 ${p.unit}',
-            status: p.personal ? 'bahan pribadi' : 'tidak ada resep lain',
-            kind: StatusKind.danger,
             onTap: () => Navigator.of(c).pushNamed('Tambah bahan'),
           ),
         ),
@@ -237,7 +210,6 @@ final Map<String, ScreenSpec> pantryScreens = {
             SearchBox(
               hint: 'Cari resep',
               onChanged: (v) => vm.setDraft('catalogQuery', v),
-              onFilterTap: () => vm.setDraft('catalogQuery', ''),
             ),
             if (typed.isNotEmpty) ...[
               gap(8),

@@ -118,7 +118,6 @@ class AppRepository {
   String activeDay = 'Sen 22';
   int portions = 2;
 
-  /// Dua folder data terpisah: bookmark/disimpan vs hati/favorit.
-  final Set<String> savedRecipes = {};
+  /// Folder data favorit (hati).
   final Set<String> favoriteRecipes = {};
 }
