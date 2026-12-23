@@ -17,15 +17,30 @@ class DapurKosScreen extends StatelessWidget {
       listenable: vm,
       builder: (context, _) => Scaffold(
         backgroundColor: cCanvas,
-        body: Center(
-          child: FittedBox(
-            fit: BoxFit.contain,
-            child: SizedBox(
-              width: frameWidth,
-              height: frameHeight,
-              child: spec.overlay == OverlayKind.none ? _frame(context) : _overlay(context),
-            ),
-          ),
+        resizeToAvoidBottomInset: false,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+            return Padding(
+              padding: EdgeInsets.only(bottom: keyboard),
+              child: SingleChildScrollView(
+                child: SizedBox(
+                  width: constraints.maxWidth,
+                  height: constraints.maxHeight,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: SizedBox(
+                        width: frameWidth,
+                        height: frameHeight,
+                        child: spec.overlay == OverlayKind.none ? _frame(context) : _overlay(context),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

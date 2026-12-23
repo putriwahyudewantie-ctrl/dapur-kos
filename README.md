@@ -26,16 +26,31 @@ Satu git untuk seluruh proyek. Tidak memakai Turborepo; setiap aplikasi memakai 
 
 Prasyarat: Python 3.12+, uv, Flutter SDK, Node.js (untuk `web/`).
 
+Di Windows, klik 2x file di root tanpa perlu install GNU Make atau `cd` manual:
+
+- `server-run.bat` — menyalakan server API di `http://localhost:8000`
+- `mobile-run.bat` — pilih Flutter di Web (Edge), Emulator Android, atau HP lewat kabel
+
+Atau jalankan langsung di terminal:
+
 ```bash
-make server-install    # uv sync di server/
-make server-migrate    # alembic upgrade head
-make server-seed       # isi katalog bahan, alias, konversi, dan resep
-make server-dev        # fastapi dev app/main.py
-make server-test       # pytest
-make mobile-get
-make mobile-test       # flutter test
-make mobile-analyze    # flutter analyze
-# web-dev / web-build menunggu folder web/ dibuat
+cd server
+uv sync
+uv run alembic upgrade head
+uv run python -m app.seed
+uv run fastapi dev app/main.py
+
+cd ../mobile
+flutter pub get
+flutter run -d edge
+```
+
+Perintah lain yang tadinya ada di Makefile:
+
+```bash
+cd server && uv run pytest
+cd mobile && flutter test
+cd mobile && flutter analyze
 ```
 
 ## Konfigurasi server

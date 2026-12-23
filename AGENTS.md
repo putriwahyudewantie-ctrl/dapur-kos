@@ -1,6 +1,6 @@
 # AGENTS.md — Dapur Kos
 
-> Baca dulu sebelum mengubah kode. Routing cepat: Frontend (`mobile/`) | Backend (`server/`) | Shared (`docs/`, `design/`, `Makefile`).
+> Baca dulu sebelum mengubah kode. Routing cepat: Frontend (`mobile/`) | Backend (`server/`) | Shared (`docs/`, `design/`).
 
 Proyek ini satu git untuk seluruh aplikasi. Jangan menganggap folder mana pun sebagai repo terpisah. Setiap app punya toolchain dan lockfile sendiri; tidak ada Turborepo.
 
@@ -133,7 +133,7 @@ Ditolak / ditunda (jangan dihidupkan lagi tanpa keputusan user):
 - Model wajib diimpor di `app/models/__init__.py` agar Alembic melihatnya.
 - Alur migrasi: ubah model → `uv run alembic revision --autogenerate -m "..."` → review file → `uv run alembic upgrade head` → `uv run alembic check`.
 - Jangan mengedit migrasi yang sudah diterapkan di DB. Buat migrasi baru.
-- Seed katalog dijalankan terpisah dari migrasi dengan `uv run python -m app.seed` (atau `make server-seed` dari root). Seed hanya mengisi data bersama; akun wajib dibuat melalui `/auth/register` dan tidak pernah dibuat oleh seed.
+- Seed katalog dijalankan terpisah dari migrasi dengan `uv run python -m app.seed`. Seed hanya mengisi data bersama; akun wajib dibuat melalui `/auth/register` dan tidak pernah dibuat oleh seed.
 
 ## Environment Variables
 

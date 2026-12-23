@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class AuthUser {
@@ -52,7 +53,10 @@ class AuthFailure implements Exception {
 
 class AuthRepository {
   static const _tokenKey = 'auth.session_token';
-  static const _apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8000');
+  static const _apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: kIsWeb ? 'http://localhost:8000' : 'http://10.0.2.2:8000',
+  );
 
   final FlutterSecureStorage _storage;
   late final Dio _dio;
