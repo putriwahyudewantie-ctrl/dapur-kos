@@ -99,5 +99,3 @@ class CookedLogItem(Base):
     quantity_original: Mapped[Decimal] = mapped_column(Numeric(10, 3))
     unit_original: Mapped[str] = mapped_column(String(16))
     quantity_base: Mapped[Decimal] = mapped_column(Numeric(10, 3))
-    purchased_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
-    exact_expiry: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))

@@ -15,7 +15,6 @@ from app.models.recipe import (
     RecipeStep,
 )
 from app.models.user import User
-from app.models.user_preference import UserPreference
 
 __all__ = [
     "AuthAccount",
@@ -36,5 +35,4 @@ __all__ = [
     "RecipeImage",
     "RecipeStep",
     "User",
-    "UserPreference",
 ]

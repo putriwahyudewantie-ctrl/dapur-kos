@@ -2,20 +2,19 @@ import 'models.dart';
 
 class AppRepository {
   final List<PantryItem> pantry = [
-    const PantryItem(name: 'Tomat', amount: 3, unit: 'buah', status: 'Segera · 2 hari', shelfLifeDays: 7),
-    const PantryItem(name: 'Kangkung', amount: 1, unit: 'iket', status: 'Segera · 3 hari', shelfLifeDays: 3),
-    const PantryItem(name: 'Ayam', amount: 2, unit: 'potong', status: 'Segera · 1 hari', shelfLifeDays: 2),
-    const PantryItem(name: 'Tahu', amount: 3, unit: 'potong', status: 'Segera · 2 hari', shelfLifeDays: 3),
-    const PantryItem(name: 'Telur', amount: 6, unit: 'butir', status: 'Aman', shelfLifeDays: 7),
-    const PantryItem(name: 'Bawang putih', amount: 5, unit: 'siung', status: 'Aman', shelfLifeDays: 14),
-    const PantryItem(name: 'Wortel', amount: 4, unit: 'buah', status: 'Aman', shelfLifeDays: 14),
-    const PantryItem(name: 'Madu', amount: 0, unit: 'g', status: 'Habis', shelfLifeDays: 365),
+    const PantryItem(name: 'Tomat', amount: 3, unit: 'buah', status: 'Aman'),
+    const PantryItem(name: 'Kangkung', amount: 1, unit: 'iket', status: 'Aman'),
+    const PantryItem(name: 'Ayam', amount: 2, unit: 'potong', status: 'Aman'),
+    const PantryItem(name: 'Tahu', amount: 3, unit: 'potong', status: 'Aman'),
+    const PantryItem(name: 'Telur', amount: 6, unit: 'butir', status: 'Aman'),
+    const PantryItem(name: 'Bawang putih', amount: 5, unit: 'siung', status: 'Aman'),
+    const PantryItem(name: 'Wortel', amount: 4, unit: 'buah', status: 'Aman'),
+    const PantryItem(name: 'Madu', amount: 0, unit: 'g', status: 'Habis'),
     const PantryItem(
       name: 'Saus sambal botolan',
       amount: 0,
       unit: 'botol',
       status: 'Habis',
-      shelfLifeDays: 90,
       personal: true,
     ),
   ];
@@ -192,7 +191,6 @@ class AppRepository {
   List<StockDelta> lastCookDeltas = const [];
 
   UserProfile profile = const UserProfile(name: 'Dewantie', email: 'name@example.com');
-  ReminderSettings reminder = ReminderSettings(active: true, time: '08.00');
 
   String toast = '';
   int horizon = 5;

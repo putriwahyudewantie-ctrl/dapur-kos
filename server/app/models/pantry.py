@@ -1,10 +1,8 @@
 import uuid
-from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     CheckConstraint,
-    DateTime,
     ForeignKey,
     ForeignKeyConstraint,
     Numeric,
@@ -48,5 +46,3 @@ class PantryItem(Base, TimestampMixin):
     quantity_original: Mapped[Decimal] = mapped_column(Numeric(10, 3))
     unit_original: Mapped[str] = mapped_column(String(16))
     quantity_base: Mapped[Decimal] = mapped_column(Numeric(10, 3))
-    purchased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    exact_expiry: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

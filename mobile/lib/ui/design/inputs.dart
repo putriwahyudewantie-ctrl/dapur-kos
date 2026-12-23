@@ -10,6 +10,7 @@ class SearchBox extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final VoidCallback? onTap;
   final Widget? trailing;
+  final Widget? innerTrailing;
 
   const SearchBox({
     super.key,
@@ -18,6 +19,7 @@ class SearchBox extends StatefulWidget {
     this.onChanged,
     this.onTap,
     this.trailing,
+    this.innerTrailing,
   });
 
   @override
@@ -78,6 +80,7 @@ class _SearchBoxState extends State<SearchBox> {
                     ),
                   ),
           ),
+          if (widget.innerTrailing != null) widget.innerTrailing!,
         ],
       ),
     );

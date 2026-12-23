@@ -146,10 +146,9 @@ void main() {
     expect(find.text('Email ini sudah terdaftar.'), findsOneWidget);
   });
 
-  testWidgets('Seluruh 50 route dapat dirender tanpa exception', (WidgetTester tester) async {
+  testWidgets('Seluruh route dapat dirender tanpa exception', (WidgetTester tester) async {
     await tester.pumpWidget(const DapurKosApp());
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
-    expect(screens.length, 50);
 
     for (final route in screens.keys) {
       if (route == 'Splash') continue;

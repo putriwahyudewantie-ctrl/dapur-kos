@@ -38,16 +38,6 @@
    - Hint bahwa data dinormalisasi muncul di form dan di detail stok.
    - Konversi memakai satu tabel yang sama untuk stok, resep, dan planner.
 
-4. **Sebagai pengguna, saya bisa menginput tanggal beli, agar perkiraan kedaluwarsa dihitung dari waktu yang tepat meski saya baru menginput belakangan.**
-   - Default tanggal beli adalah hari ini dan bisa diubah ke "kemarin" atau tanggal tertentu.
-   - Perkiraan kedaluwarsa dihitung dari tanggal beli, bukan dari tanggal input.
-   - Jika tanggal beli tidak diisi, tanggal input yang dipakai.
-
-5. **Sebagai pengguna, saya ingin melihat perkiraan kedaluwarsa dan bisa menggantinya dengan tanggal pasti, agar saya tahu mana yang harus segera dipakai.**
-   - Setiap stok menampilkan perkiraan kedaluwarsa dengan label "perkiraan".
-   - Tanggal pasti dari label kemasan bisa meng-overwrite perkiraan.
-   - Bahan yang mendekati perkiraan kedaluwarsa naik peringkatnya, bukan hilang dari daftar.
-
 6. **Sebagai pengguna, saya ingin menyimpan bahan yang belum ada di katalog sebagai bahan pribadi, agar stok saya tetap lengkap.**
    - Bahan pribadi hanya terlihat oleh akun yang menginputnya.
    - Bahan diberi label "belum ada resep yang pakai ini".
@@ -117,10 +107,6 @@
     - Permintaan memberi konfirmasi tanpa membocorkan apakah email terdaftar.
     - Tautan reset berlaku sekali dan kedaluwarsa.
 
-23. **Sebagai pengguna, saya ingin mengatur pengingat kedaluwarsa, agar bahan yang segera dipakai tidak terlewat.**
-    - Pengingat bisa aktif atau nonaktif dan memiliki jam pengingat.
-    - Pengingat memakai kata "perkiraan", bukan tanggal pasti.
-
 24. **Sebagai pengembang, saya ingin skema bisa dijalankan ulang dan katalog bisa di-seed, agar fondasi data dapat berubah tanpa kehilangan data.**
     - Migrasi berhasil dijalankan dari database kosong.
     - Seed katalog menghasilkan data yang sama di semua lingkungan.
@@ -132,9 +118,17 @@
 
 26. **Sebagai pengguna, saya ingin menandai resep favorit dan melihat resep yang paling banyak disukai, agar tahu resep mana yang paling disukai banyak orang.**
     - Satu akun hanya bisa memberi satu hati per resep dan dapat membatalkannya (toggle idempoten).
-    - Jumlah favorit dihitung global lintas akun; resep dengan jumlah favorit terbanyak ditampilkan sebagai "Resep unggulan" (kartu unggulan dan seksi `Resep unggulan`).
+    - Jumlah favorit dihitung global lintas akun; resep dengan jumlah favorit terbanyak ditampilkan sebagai "Resep unggulan" (kartu unggulan di halaman `Resep`).
     - Jumlah favorit global **tidak** mengubah urutan rekomendasi deterministik berbasis stok pada user story 8.
     - Daftar `Resep favorit` hanya menampilkan hati milik akun yang sedang login.
+
+### Alur Beranda, Dapur, dan Rekomendasi
+
+Setelah login, pengguna masuk ke `Beranda` (tab pertama dari empat: `Beranda · Resep · Rencana · Profil`), bukan langsung ke daftar stok lengkap. `Beranda` menyapa pengguna, menampilkan 2–3 resep yang 100% bisa dimasak dari stok saat ini sebagai kartu foto carousel (urutan deterministik yang sama dengan rekomendasi, user story 8), serta ringkasan `Sisa stokmu` maksimal 3 bahan dan tautan `Lihat semua stok ›`. Halaman `Dapur` (`Stok`) dibuka dari tautan tersebut dan menampilkan seluruh stok aktif tanpa batas jumlah, pencarian bahan, serta pintu tambah/ubah/hapus bahan.
+
+Pemisahan ini hanya lapisan UI/navigasi mobile. Kontrak backend tidak berubah: rekomendasi tetap deterministik dari rasio bahan tersedia, stok tetap di-scoped per `user_id`, dan tidak ada endpoint atau tabel baru yang diperlukan. Pencarian bahan (dengan normalisasi alias) dan pengurutan sisa stok ASC/DESC dilakukan di klien atas data stok akun; form tambah bahan dibuka sebagai drawer dan memakai katalog bahan dari seed yang sudah ada, jadi API tidak butuh parameter baru.
+
+Estimasi kedaluwarsa (tanggal beli, tanggal pasti, `shelf_life_days`, pengingat kedaluwarsa) dihapus dari produk pada 23 Des 2026: pengguna tahu sendiri kapan bahan layak dipakai dan estimasi otomatis tidak bisa dijamin akurat. Rekomendasi tidak lagi memakai bobot kedaluwarsa; skor murni rasio bahan tersedia.
 
 ### Non-Goals
 
@@ -154,7 +148,7 @@ Pada MVP tidak ada sistem AI/ML — peringkat resep dihitung secara deterministi
 - **Evaluation Strategy:**
   - 50 skenario stok dengan hasil urutan yang diharapkan; 100% harus reproducible untuk input yang sama.
   - Penandaan "butuh restock" dibandingkan dengan simulasi manual pada 50 skenario; target sesuai Success Criteria nomor 4.
-  - Perubahan urutan akibat faktor kedaluwarsa harus bisa dijelaskan dari nilai `shelf_life_days`, bukan dari angka yang tidak dapat dilacak.
+  - Urutan hanya bergantung pada rasio bahan tersedia per resep dengan tie-break judul yang deterministik, tanpa faktor kedaluwarsa.
   - Ranking berbasis embedding baru dievaluasi pada v2.0, setelah ada data histories pengguna.
 
 ## 4. Technical Specifications
@@ -188,13 +182,13 @@ Pendekatan schema-first berarti tahap 1 hanya membangun fondasi data dan relasi:
 - **Tahap 1 — fondasi data:** seluruh tabel domain dan tabel gambar dibuat lewat Alembic, model SQLAlchemy didaftarkan, spec dan PRD diselaraskan, serta `pytest` dan `alembic check` hijau. Belum ada kode upload dan belum ada endpoint domain.
 - **Tahap 2 — API tipis dan seed:** endpoint stok, rekomendasi, favorit & resep unggulan, planner, catatan masak, dan preferensi; gambar diisi via seed/tautan; seed katalog dipanggil terpisah dari migrasi; perilaku diuji lewat seam HTTP.
 - **Tahap 3 — upload gambar:** implementasi `StorageService` dengan Cloudinary, endpoint upload, validasi tipe dan ukuran, serta test tiruan — hanya saat ada kebutuhan nyata. Schema tidak berubah.
-- **v1.1:** aplikasi Flutter penuh — kelola stok, rekomendasi, dan planner dengan antarmuka yang menampilkan hint normalisasi dan perkiraan kedaluwarsa.
+- **v1.1:** aplikasi Flutter penuh — kelola stok, rekomendasi, dan planner dengan antarmuka yang menampilkan hint normalisasi.
 - **v2.0:** fitur sosial, pemindaian gambar, dan peringkat berbasis embedding/ML.
 
 ### Technical Risks
 
 - **Tabel konversi belum lengkap.** Mitigasi: seed satuan yang umum dipakai dan menandai bahan pribadi yang tidak bisa dicocokkan.
-- **Perkiraan kedaluwarsa meleset**, terutama untuk sayur pasar. Mitigasi: label "perkiraan", opsi overwrite dengan tanggal pasti, dan perlakuan sebagai bobot halus, bukan filter keras.
+- **Pengguna membiarkan bahan terlalu lama**: tanpa estimasi, aplikasi tidak bisa memperingatkan. Mitigasi: stok tetap terlihat lengkap dan rekomendasi selalu memprioritaskan bahan yang tersedia; fitur pengingat bisa ditambahkan lagi nanti dengan data yang lebih akurat.
 - **Simulasi kumulatif salah** sehingga hari berikutnya memakai stok yang sudah terpakai. Mitigasi: 50 skenario uji pada Success Criteria nomor 4.
 - **Kualitas data katalog resep** belum terkontrol karena referensi masih akan dicari tim. Mitigasi: kolom sumber referensi dan proses kurasi sebelum seed.
 - **Tanpa target tanggal**, ruang lingkup bisa berkembang. Mitigasi: daftar Non-Goals dipakai sebagai pagar dan urutan fase dipertahankan.

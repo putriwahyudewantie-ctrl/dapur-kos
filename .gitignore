@@ -40,4 +40,3 @@ build/
 .DS_Store
 opencode.json
 skills-lock.json
-.agents/

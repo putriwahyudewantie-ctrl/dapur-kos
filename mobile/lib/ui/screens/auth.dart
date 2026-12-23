@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../common.dart';
+import '../drawers/add_ingredient.dart';
 import '../screen_spec.dart';
 
 String _d(BuildContext c, String key, String fallback) {
@@ -287,7 +288,7 @@ final Map<String, ScreenSpec> authScreens = {
               ? null
               : () async {
                   if (await vm.verifyEmailOtp() && c.mounted) {
-                    Navigator.of(c).pushNamedAndRemoveUntil('Stok', (_) => false);
+                    Navigator.of(c).pushNamedAndRemoveUntil(vm.authDestination, (_) => false);
                   }
                 },
         ),
@@ -485,7 +486,7 @@ final Map<String, ScreenSpec> authScreens = {
         ),
       ),
       gap(110),
-      NeuButton('Tambah bahan pertama', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
+      NeuButton('Tambah bahan pertama', onTap: () => showAddIngredientDrawer(c)),
       NeuLink('Nanti saja', onTap: () => Navigator.of(c).pushNamed('Stok kosong')),
     ],
   ),

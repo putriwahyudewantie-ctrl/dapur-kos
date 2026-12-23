@@ -29,11 +29,10 @@ Invariant domain yang tidak boleh dilanggar:
 
 - Stok, rencana, dan bahan pribadi selalu dimiliki satu akun. Semua query domain wajib difilter `user_id` (atau `owner_id` untuk bahan pribadi).
 - Bahan pribadi (`ingredients.owner_id` terisi) tidak pernah menaikkan skor resep akun lain dan tidak terlihat akun lain.
-- Rekomendasi resep deterministik: rasio bahan tersedia / total bahan, dengan bobot halus untuk yang segera kedaluwarsa. Tidak ada ML/embedding di MVP.
+- Rekomendasi resep deterministik: rasio bahan tersedia / total bahan, dengan tie-break judul yang stabil. Tidak ada ML/embedding di MVP.
 - Planner bersifat simulasi: pratinjau dan perubahan rencana tidak mengubah stok.
 - Pengurangan stok hanya lewat `cooked_log`, satu kali per `meal_plan_entry_id` (kolom unique).
 - Satuan dinormalisasi ke satuan dasar saat disimpan; nilai asli tetap disimpan dan ditampilkan berdampingan.
-- Kedaluwarsa adalah perkiraan (`COALESCE(purchased_at, created_at) + shelf_life_days`) dan `exact_expiry` boleh menimpanya.
 - Kalori disimpan per 100g di master bahan; kalori per porsi dihitung saat request.
 
 Role saat ini hanya pemilik akun. Belum ada RBAC admin/organisasi; jangan menambahkannya tanpa keputusan user.
@@ -57,7 +56,7 @@ dapur-kos/
 │   ├── migrations/      Alembic (env.py, versions/)
 │   ├── scripts/         utilitas mandiri
 │   └── tests/           test HTTP end-to-end
-└── mobile/              Flutter MVVM (50 route; auth memakai API, domain masih mock)
+└── mobile/              Flutter MVVM (route prototype + `Beranda`; auth memakai API, domain masih mock)
 ```
 
 Vertical slice backend domain: `api/routes` → `services` → `repositories` → `models`, dengan `schemas` sebagai kontrak. Auth dapat memakai service dan repository sesuai kebutuhan. Jangan menaruh logika bisnis di route atau query mentah di route.
@@ -75,9 +74,12 @@ Backend:
 UI (mobile):
 
 - Ikuti `design/design.md`: kanvas `#FAF1E8`, aksi kuning madu `#F2C96B`, terracotta `#A8442F` hanya untuk peringatan, kartu radius 24px, satu aksi kuning per layar.
+- Tab bar 4 item: `Beranda · Resep · Rencana · Profil`. `Beranda` adalah layar pertama setelah login (sambutan + carousel rekomendasi siap masak + ringkasan `Sisa stokmu` 3 baris); `Dapur` (`Stok`) bukan tab, dibuka dari `Beranda` untuk daftar stok lengkap tanpa limit. Pemisahan ini UI-only — backend tetap menyajikan stok dan rekomendasi deterministik yang sama.
+- Cari di `Stok` diketik langsung (inline) dan hanya memfilter stok milik akun ini; pencarian katalog global hanya di drawer `Tambah bahan`. Kontrol urutan sisa stok ASC/DESC ada di dalam search field (perbandingan memakai satuan dasar).
+- Form cepat seperti `Tambah bahan` dibuka sebagai drawer (`BottomDrawer` di `ui/design/drawer.dart`), bukan route baru; pilihan panjang memakai `SelectBox` (`ui/design/select.dart`), bukan button group. Komponen dinamai per peran tanpa prefix `App` (kecuali `AppHeader` yang sudah ada).
 - Mobile memakai **MVVM tanpa package state**: `data/` (Model + repository mock), `viewmodels/` (`AppViewModel`), `ui/` + `ui/design/` + `ui/screens/` (View via `AppScope`). View tidak mengubah repository langsung.
 - Status bar (jam/sinyal/baterai) dan home indicator **tidak digambar** — disediakan perangkat saat di-run.
-- Tidak ada chip kategori makan, chip filter/status stok (`Segera`/`Aman`), ikon filter di search, maupun tombol Simpan/bookmark. Favorit (hati) tetap aktif dengan daftar di `Resep favorit`.
+- Tidak ada chip kategori makan, chip filter/status stok, ikon filter di search, maupun tombol Simpan/bookmark. Favorit (hati) tetap aktif dengan daftar di `Resep favorit`. Estimasi kedaluwarsa sudah dihapus: jangan tampilkan tanggal beli, tanggal pasti, `shelf_life_days`, atau pengingat kedaluwarsa.
 - Field email/kata sandi auth terhubung ke server; teks contoh hanya placeholder. Normalisasi alias nama (`baput` → `Bawang putih`) berlaku saat input stok; `Rencana` menampilkan pengingat jadwal masak harian.
 - Jangan memakai warna/typography di luar token design tanpa alasan yang dicatat.
 
@@ -88,7 +90,7 @@ Dipakai:
 - Backend: Python 3.12+, FastAPI, SQLAlchemy 2.0 async, Alembic, asyncpg, Pydantic v2/pydantic-settings, uv.
 - Auth: custom di `server/` (opaque session token, Argon2id, tabel di schema `auth`).
 - Database: Neon PostgreSQL 18.7.
-- Mobile: Flutter/Dart (MVVM: Model + `ChangeNotifier` ViewModel + View `InheritedNotifier`; auth memakai API dan domain memakai repository mock; 50 route).
+- Mobile: Flutter/Dart (MVVM: Model + `ChangeNotifier` ViewModel + View `InheritedNotifier`; auth memakai API dan domain memakai repository mock; route prototype + `Beranda` + route auth tambahan).
 - Test: pytest + pytest-asyncio + httpx.
 
 Ditolak / ditunda (jangan dihidupkan lagi tanpa keputusan user):

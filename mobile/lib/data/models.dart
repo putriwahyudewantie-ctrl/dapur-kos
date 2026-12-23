@@ -19,9 +19,6 @@ class PantryItem {
   final double amount;
   final String unit;
   final String status;
-  final String purchasedAt;
-  final String exactExpiry;
-  final int shelfLifeDays;
   final bool personal;
 
   const PantryItem({
@@ -29,9 +26,6 @@ class PantryItem {
     required this.amount,
     required this.unit,
     required this.status,
-    this.purchasedAt = '21 Des 2026',
-    this.exactExpiry = '',
-    this.shelfLifeDays = 7,
     this.personal = false,
   });
 
@@ -43,16 +37,11 @@ class PantryItem {
 
   bool get isOutOfStock => amount <= 0 || status == 'Habis';
 
-  bool get isExpiringSoon => !isOutOfStock && status.startsWith('Segera');
-
   PantryItem copyWith({
     String? name,
     double? amount,
     String? unit,
     String? status,
-    String? purchasedAt,
-    String? exactExpiry,
-    int? shelfLifeDays,
     bool? personal,
   }) =>
       PantryItem(
@@ -60,9 +49,6 @@ class PantryItem {
         amount: amount ?? this.amount,
         unit: unit ?? this.unit,
         status: status ?? this.status,
-        purchasedAt: purchasedAt ?? this.purchasedAt,
-        exactExpiry: exactExpiry ?? this.exactExpiry,
-        shelfLifeDays: shelfLifeDays ?? this.shelfLifeDays,
         personal: personal ?? this.personal,
       );
 }
@@ -223,11 +209,4 @@ class UserProfile {
 
   UserProfile copyWith({String? name, String? email}) =>
       UserProfile(name: name ?? this.name, email: email ?? this.email);
-}
-
-class ReminderSettings {
-  bool active;
-  String time;
-
-  ReminderSettings({required this.active, required this.time});
 }

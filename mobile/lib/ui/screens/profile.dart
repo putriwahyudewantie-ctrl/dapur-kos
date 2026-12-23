@@ -57,21 +57,16 @@ final Map<String, ScreenSpec> profileScreens = {
         gap(14),
         ProfileMenuRow(
           title: 'Stok & satuan',
-          onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi & perkiraan'),
+          onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi'),
         ),
         ProfileMenuRow(
-          title: 'Tentang normalisasi & perkiraan',
-          onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi & perkiraan'),
+          title: 'Tentang normalisasi',
+          onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi'),
         ),
         ProfileMenuRow(title: 'Resep favorit', onTap: () => Navigator.of(c).pushNamed('Resep favorit')),
         ProfileMenuRow(title: 'Riwayat masak', onTap: () => Navigator.of(c).pushNamed('Riwayat masak')),
         ProfileMenuRow(title: 'Akun & keamanan', onTap: () => Navigator.of(c).pushNamed('Akun & keamanan')),
         ProfileMenuRow(title: 'Ubah profil', onTap: () => Navigator.of(c).pushNamed('Ubah profil')),
-        ProfileMenuRow(
-          title: 'Pengingat kedaluwarsa',
-          subtitle: '${vm.reminder.active ? 'Aktif' : 'Nonaktif'} · ${vm.reminder.time}',
-          onTap: () => Navigator.of(c).pushNamed('Pengingat kedaluwarsa'),
-        ),
         gap(8),
         NeuButton(
           'Keluar',
@@ -123,37 +118,8 @@ final Map<String, ScreenSpec> profileScreens = {
       ];
     },
   ),
-  'Pengingat kedaluwarsa': ScreenSpec(
-    title: 'Pengingat kedaluwarsa',
-    back: true,
-    body: (c) {
-      final vm = AppScope.of(c);
-      final timeVal = _d(c, 'reminderTime', vm.reminder.time);
-      return [
-        const DisplayTitle('Pengingat', highlight: 'kedaluwarsa.'),
-        gap(16),
-        Segmented(
-          options: const ['Aktif', 'Nonaktif'],
-          active: vm.reminder.active ? 'Aktif' : 'Nonaktif',
-          onChanged: (v) => vm.setReminder(active: v == 'Aktif'),
-        ),
-        gap(18),
-        FormBox(label: 'Jam pengingat', value: timeVal, onChanged: (v) => vm.setDraft('reminderTime', v)),
-        gap(14),
-        const SoftBanner('Kami mengingatkan bahan yang mendekati perkiraan kedaluwarsa.'),
-        gap(22),
-        NeuButton(
-          'Simpan',
-          onTap: () {
-            vm.setReminder(time: timeVal);
-            Navigator.of(c).pushNamed('Profil');
-          },
-        ),
-      ];
-    },
-  ),
-  'Tentang normalisasi & perkiraan': ScreenSpec(
-    title: 'Tentang normalisasi & perkiraan',
+  'Tentang normalisasi': ScreenSpec(
+    title: 'Tentang normalisasi',
     back: true,
     body: (c) => [
       const DisplayTitle('Angka yang', highlight: 'jujur.'),
@@ -162,13 +128,6 @@ final Map<String, ScreenSpec> profileScreens = {
       gap(8),
       metaText(
         '3 buah tomat = 300 g. Tabel konversi yang sama dipakai stok, resep, dan planner. Nilai asli tetap ditampilkan.',
-        color: cBody,
-      ),
-      gap(20),
-      sectionTitle('Perkiraan kedaluwarsa'),
-      gap(8),
-      metaText(
-        'Tanggal beli + shelf_life_days. Ini perkiraan. Tanggal pasti dari label kemasan bisa meng-overwrite.',
         color: cBody,
       ),
       gap(20),

@@ -9,7 +9,6 @@ class IngredientOut(BaseModel):
     id: UUID
     name: str
     base_unit: str
-    shelf_life_days: int | None
     personal: bool
 
 
@@ -17,16 +16,12 @@ class PantryCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     quantity: Decimal = Field(gt=0, max_digits=10, decimal_places=3)
     unit: str = Field(min_length=1, max_length=16)
-    purchased_at: date | None = None
-    exact_expiry: date | None = None
     personal: bool = False
 
 
 class PantryUpdate(BaseModel):
     quantity: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=3)
     unit: str | None = Field(default=None, min_length=1, max_length=16)
-    purchased_at: date | None = None
-    exact_expiry: date | None = None
 
     @model_validator(mode="after")
     def require_update(self):
@@ -43,11 +38,6 @@ class PantryOut(BaseModel):
     unit: str
     quantity_base: Decimal
     base_unit: str
-    purchased_at: datetime | None
-    exact_expiry: datetime | None
-    estimated_expiry: datetime | None
-    expiry_is_estimate: bool
-    shelf_life_days: int | None
     personal: bool
     status: str
 
@@ -203,17 +193,4 @@ class ProfileUpdate(BaseModel):
         return self
 
 
-class PreferenceOut(BaseModel):
-    expiry_reminder_enabled: bool
-    expiry_reminder_hour: int | None
 
-
-class PreferenceUpdate(BaseModel):
-    expiry_reminder_enabled: bool | None = None
-    expiry_reminder_hour: int | None = Field(default=None, ge=0, le=23)
-
-    @model_validator(mode="after")
-    def require_update(self):
-        if not self.model_fields_set:
-            raise ValueError("Minimal satu field harus diubah")
-        return self

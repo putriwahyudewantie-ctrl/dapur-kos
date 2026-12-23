@@ -14,11 +14,11 @@ Dapur Kos adalah aplikasi masak yang berangkat dari stok bahan milik pengguna. A
 - Frame mobile **390×844**, inset samping **24px**, konten selebar **342px**. Status bar (jam/sinyal/baterai) dan home indicator (garis bawah) **tidak digambar** — disediakan perangkat saat di-run; menggambarnya akan dobel.
 - Kanvas krem `#FAF1E8`. Permukaan kartu sedikit lebih terang `#FBF6EC`. Tidak ada gradient mesh; kedalaman dibangun dengan **neumorphism**: elemen timbul dari permukaan yang hampir sama warnanya memakai bayangan ganda — sorotan terang di kiri-atas dan bayangan hangat di kanan-bawah. Ini diambil langsung dari `app.jpeg` pada elemen yang tetap ada, tombol hati, search field, dan tab bar.
 - Kuning madu `#F2C96B` adalah satu-satunya warna aksi. Maksimal satu elemen kuning solid per layar (tombol utama, chip aktif, atau tab aktif).
-- Terracotta `#A8442F` khusus peringatan: bahan kedaluwarsa, hari "butuh restock", rencana ditolak. Tidak untuk dekorasi.
+- Terracotta `#A8442F` khusus peringatan: hari "butuh restock", rencana ditolak, aksi hapus. Tidak untuk dekorasi.
 - Judul besar serif dengan **satu kata** di-highlight kuning. Contoh: "Masak dari yang kamu *punya*."
 - Kartu radius **24px**, media **20px**, chip **16px**, kontrol pil **9999px**.
 - Foto makanan hangat, latar krem, cahaya lembut dari kiri. Thumbnail 1:1, kartu unggulan 3:2.
-- Tab bar mengambang di bawah: `Dapur · Resep · Rencana · Profil`, item aktif berupa lingkaran kuning.
+- Tab bar mengambang di bawah: `Beranda · Resep · Rencana · Profil`, item aktif berupa lingkaran kuning. `Beranda` memuat sambutan, carousel rekomendasi, dan ringkasan stok; halaman stok lengkap (`Dapur` / `Stok`) dibuka dari sana tanpa menambah tab.
 - Label kecil uppercase hanya untuk eyebrow dan metadata, dengan tracking 0.12em.
 
 ## Warna
@@ -50,8 +50,8 @@ Dapur Kos adalah aplikasi masak yang berangkat dari stok bahan milik pengguna. A
 | Nama | Nilai | Token | Peran |
 |---|---|---|---|
 | Segar | `#7E8B6F` | `--color-sage` | Bahan aman, hari tercukupi, tanda centang |
-| Mendesak | `#E9B84E` | `--color-warn` | Segera dipakai, sisa 2–3 hari |
-| Kedaluwarsa / butuh restock | `#A8442F` | `--color-danger` | Bahan lewat perkiraan, hari tidak tercukupi, rencana ditolak — versi gelap dari `#C0553B` agar teks helper memenuhi kontras |
+| Mendesak | `#E9B84E` | `--color-warn` | Peringatan ringan, mis. hari yang mendekati kekurangan stok |
+| Butuh restock / hapus | `#A8442F` | `--color-danger` | Hari tidak tercukupi, rencana ditolak, aksi hapus — versi gelap dari `#C0553B` agar teks helper memenuhi kontras |
 | Latar peringatan | `#F7E3DC` | `--color-danger-soft` | Banner dan chip peringatan |
 
 Aturan pemakaian: satu aksi kuning per layar; terracotta hanya untuk peringatan; jangan memutihkan seluruh teks ke hitam pekat (`#000`) atau mendinginkan abu-abu menjadi slate.
@@ -188,16 +188,14 @@ Nada: hangat, jujur, ringkas, seperti teman yang paham dapur kos. Bahasa Indones
 - Gunakan "kamu" untuk pengguna, "kami" untuk pembuat.
 - Judul 3–8 kata. Contoh: "Masak dari yang kamu punya", "Stok aman, rencana jalan".
 - Jelaskan keputusan sulit, bukan hanya kecepatan.
-- Kata yang dipakai: stok, rencana, hemat, segar, perkiraan, ternormalisasi, cukup, restock.
+- Kata yang dipakai: stok, rencana, hemat, segar, ternormalisasi, cukup, restock.
 - Hindari: revolusioner, mulus tanpa batas, ekosistem menyeluruh, sihir, 10x.
-- Semua angka kedaluwarsa selalu menyebut "perkiraan" kecuali diisi tanggal pasti.
 - Satuan dapur dipakai apa adanya (`butir`, `buah`, `iket`, `potong`, `genggam`, `sendok`); gram/kg hanya perkiraan opsional di belakang layar dan ditampilkan di samping nilai asli.
 
 Contoh microcopy:
 
 - Empty stok: "Dapur masih kosong. Tambahkan bahan pertamamu, nanti kami carikan resep yang cocok."
 - Hint satuan: "3 buah tomat ≈ 300 g (perkiraan) · pakai satuan yang kamu lihat di dapur"
-- Kedaluwarsa: "Perkiraan habis 3 hari lagi" / "Kedaluwarsa 24 Des (pasti)"
 - Butuh restock: "Hari ini kurang 2 bahan. Lihat daftar belanja."
 - Rencana ditolak: "Rencana 7 hari ini butuh lebih banyak stok daripada yang ada. Coba 3 hari dulu, atau lihat daftar belanja."
 - Sudah masak: "Stok sudah dipotong sesuai porsi. Bisa dibatalkan dari riwayat."
@@ -224,7 +222,7 @@ Contoh microcopy:
 - Jangan menaruh teks di atas foto tanpa scrim.
 - Jangan memakai terracotta untuk tombol aksi biasa.
 - Jangan memadatkan seluruh form stok ke satu layar tanpa hierarki.
-- Jangan mengubah angka kedaluwarsa perkiraan menjadi tanggal pasti tanpa label.
+- Jangan menampilkan tanggal beli, tanggal pasti, atau estimasi kedaluwarsa; fitur itu sudah dihapus (23 Des 2026).
 
 ## Changelog
 
@@ -237,3 +235,4 @@ Contoh microcopy:
 - 2026-12-22: status bar & home indicator dihapus (disiagakan perangkat); field akun jadi placeholder; tiap resep punya foto sementara + langkah masak; normalisasi alias nama; hati/favorit tetap interaktif.
 - 2026-12-22: hati/favorit di-wire di prototype (`variable favorit`), frame `Resep favorit` ditambahkan, dan kartu/seksi `Resep unggulan` menjadi hasil jumlah favorit global (Opsi B).
 - 2026-12-22: tombol Simpan/bookmark, kategori makan, chip filter/status stok, dan ikon filter dihapus; banner pengingat jadwal masak harian ditambahkan di `Rencana`.
+- 2026-12-23: estimasi kedaluwarsa dihapus dari copy dan komponen; `warn` tidak lagi dipakai untuk status bahan.

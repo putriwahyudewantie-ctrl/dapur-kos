@@ -1,6 +1,5 @@
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import delete, exists, func, select
@@ -137,9 +136,7 @@ async def _recipe_card(
     rows = await recipe_repository.recipe_ingredients(session, recipe.id)
     outputs: list[RecipeIngredientOut] = []
     available_count = 0
-    expiring_count = 0
     missing: list[str] = []
-    now = datetime.now(UTC)
     for recipe_ingredient, ingredient in rows:
         required_base, _ = await to_base_quantity(
             session, ingredient, recipe_ingredient.quantity, recipe_ingredient.unit
@@ -152,13 +149,6 @@ async def _recipe_card(
         has_enough = stock is not None and available_base >= required_base
         if has_enough:
             available_count += 1
-            expiry = stock.exact_expiry
-            if expiry is None and ingredient.shelf_life_days is not None:
-                expiry = (stock.purchased_at or stock.created_at) + timedelta(
-                    days=ingredient.shelf_life_days
-                )
-            if expiry is not None and expiry <= now + timedelta(days=3):
-                expiring_count += 1
         else:
             missing.append(ingredient.name)
         outputs.append(
@@ -176,7 +166,6 @@ async def _recipe_card(
         )
     total = len(outputs)
     ratio = available_count / total if total else 0.0
-    expiry_boost = min(0.1, expiring_count / total * 0.1) if total else 0.0
     steps = await recipe_repository.recipe_steps(session, recipe.id)
     images = await recipe_repository.recipe_images(session, recipe.id)
     return RecipeCardOut(
@@ -186,7 +175,7 @@ async def _recipe_card(
         source_reference=recipe.source_reference,
         favorite_count=favorite_count,
         is_favorite=recipe.id in favorite_ids,
-        score=round(min(1.0, ratio + expiry_boost), 4),
+        score=round(ratio, 4),
         available_ingredients=available_count,
         total_ingredients=total,
         missing_ingredients=missing,

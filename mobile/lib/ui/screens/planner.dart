@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../common.dart';
+import '../drawers/add_ingredient.dart';
 import '../screen_spec.dart';
 
 String _d(BuildContext c, String key, String fallback) {
@@ -421,7 +422,7 @@ final Map<String, ScreenSpec> plannerScreens = {
         gap(12),
         const SoftBanner('Madu tidak ada resep lain yang memakainya minggu ini.'),
         gap(18),
-        NeuButton('Sudah belanja, tambah stok', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
+        NeuButton('Sudah belanja, tambah stok', onTap: () => showAddIngredientDrawer(c)),
         gap(8),
         NeuButton('Kembali ke rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Rencana')),
       ];
@@ -632,7 +633,7 @@ final Map<String, ScreenSpec> plannerScreens = {
         gap(14),
         const SoftBanner('Dipotong sekali. Menandai lagi tidak memotong dua kali.', kind: SoftBannerKind.sage),
         gap(18),
-        NeuButton('Lihat stok', onTap: () => Navigator.of(c).pushNamedAndRemoveUntil('Stok', (_) => false)),
+        NeuButton('Lihat stok', onTap: () => Navigator.of(c).pushNamed('Stok')),
         gap(8),
         NeuButton('Lihat rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Detail rencana')),
       ];

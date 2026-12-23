@@ -97,7 +97,7 @@ class DapurKosScreen extends StatelessWidget {
               ),
             ],
           ),
-          if (spec.tabs) FloatingTabBar(active: spec.activeTab ?? 'Dapur', rootContext: context),
+          if (spec.tabs) FloatingTabBar(active: spec.activeTab ?? 'Beranda', rootContext: context),
         ],
       );
 

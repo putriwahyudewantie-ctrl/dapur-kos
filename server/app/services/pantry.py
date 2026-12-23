@@ -1,4 +1,3 @@
-from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -15,33 +14,11 @@ from app.schemas.domain import IngredientOut, PantryCreate, PantryOut, PantryUpd
 from app.services.domain_units import to_base_quantity
 
 
-def _as_datetime(value: date | None) -> datetime | None:
-    if value is None:
-        return None
-    return datetime.combine(value, time.min, tzinfo=UTC)
+def _status(item: PantryItem) -> str:
+    return "Habis" if item.quantity_base <= 0 else "Aman"
 
 
-def _expiry(item: PantryItem, ingredient: Ingredient) -> datetime | None:
-    if item.exact_expiry is not None:
-        return item.exact_expiry
-    if ingredient.shelf_life_days is None:
-        return None
-    start = item.purchased_at or item.created_at
-    return start + timedelta(days=ingredient.shelf_life_days)
-
-
-def _status(item: PantryItem, ingredient: Ingredient, now: datetime) -> str:
-    if item.quantity_base <= 0:
-        return "Habis"
-    expiry = _expiry(item, ingredient)
-    if expiry is not None and expiry <= now + timedelta(days=3):
-        return "Segera"
-    return "Aman"
-
-
-def _pantry_out(
-    item: PantryItem, ingredient: Ingredient, now: datetime
-) -> PantryOut:
+def _pantry_out(item: PantryItem, ingredient: Ingredient) -> PantryOut:
     return PantryOut(
         id=item.id,
         ingredient_id=ingredient.id,
@@ -50,13 +27,8 @@ def _pantry_out(
         unit=item.unit_original,
         quantity_base=item.quantity_base,
         base_unit=ingredient.base_unit,
-        purchased_at=item.purchased_at,
-        exact_expiry=item.exact_expiry,
-        estimated_expiry=_expiry(item, ingredient),
-        expiry_is_estimate=item.exact_expiry is None,
-        shelf_life_days=ingredient.shelf_life_days,
         personal=ingredient.owner_id is not None,
-        status=_status(item, ingredient, now),
+        status=_status(item),
     )
 
 
@@ -69,7 +41,6 @@ async def list_ingredients(
             id=row.id,
             name=row.name,
             base_unit=row.base_unit,
-            shelf_life_days=row.shelf_life_days,
             personal=row.owner_id is not None,
         )
         for row in rows
@@ -103,8 +74,7 @@ async def list_pantry(
             )
         ).all()
     }
-    now = datetime.now(UTC)
-    return [_pantry_out(row, ingredients[row.ingredient_id], now) for row in rows]
+    return [_pantry_out(row, ingredients[row.ingredient_id]) for row in rows]
 
 
 async def add_pantry_item(
@@ -120,7 +90,6 @@ async def add_pantry_item(
                 owner_id=user.id,
                 name=normalized_name,
                 base_unit=data.unit.strip(),
-                shelf_life_days=None,
             )
             session.add(ingredient)
             await session.flush()
@@ -137,8 +106,6 @@ async def add_pantry_item(
     existing = await pantry_repository.get_for_ingredient(
         session, user.id, ingredient.id
     )
-    purchased_at = _as_datetime(data.purchased_at) or datetime.now(UTC)
-    exact_expiry = _as_datetime(data.exact_expiry)
     if existing is None:
         item = PantryItem(
             user_id=user.id,
@@ -147,8 +114,6 @@ async def add_pantry_item(
             quantity_original=data.quantity,
             unit_original=data.unit.strip(),
             quantity_base=base_quantity,
-            purchased_at=purchased_at,
-            exact_expiry=exact_expiry,
         )
         session.add(item)
     else:
@@ -158,13 +123,10 @@ async def add_pantry_item(
             existing.quantity_original = existing.quantity_base + base_quantity
             existing.unit_original = ingredient.base_unit
         existing.quantity_base += base_quantity
-        existing.purchased_at = purchased_at
-        if exact_expiry is not None:
-            existing.exact_expiry = exact_expiry
         item = existing
     await session.commit()
     await session.refresh(item)
-    return _pantry_out(item, ingredient, datetime.now(UTC))
+    return _pantry_out(item, ingredient)
 
 
 async def update_pantry_item(
@@ -182,13 +144,9 @@ async def update_pantry_item(
     item.quantity_original = quantity
     item.unit_original = unit.strip()
     item.quantity_base = base_quantity
-    if "purchased_at" in data.model_fields_set:
-        item.purchased_at = _as_datetime(data.purchased_at)
-    if "exact_expiry" in data.model_fields_set:
-        item.exact_expiry = _as_datetime(data.exact_expiry)
     await session.commit()
     await session.refresh(item)
-    return _pantry_out(item, ingredient, datetime.now(UTC))
+    return _pantry_out(item, ingredient)
 
 
 async def delete_pantry_item(

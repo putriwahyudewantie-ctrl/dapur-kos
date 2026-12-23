@@ -197,7 +197,7 @@ async def test_saved_plans_are_scoped_and_return_entry_ids(client, db_session):
     assert deleted.status_code == 204
 
 
-async def test_profile_and_expiry_preferences(client, db_session):
+async def test_profile_update(client, db_session):
     headers = await seeded(client, db_session, "profile@example.com")
     profile = await client.patch(
         "/users/me",
@@ -207,14 +207,3 @@ async def test_profile_and_expiry_preferences(client, db_session):
     assert profile.status_code == 200
     assert profile.json()["email"] == "Dewantie@example.com"
     assert profile.json()["email_verified"] is False
-
-    preference = await client.patch(
-        "/users/me/preferences",
-        headers=headers,
-        json={"expiry_reminder_enabled": True, "expiry_reminder_hour": 8},
-    )
-    assert preference.status_code == 200
-    assert preference.json() == {
-        "expiry_reminder_enabled": True,
-        "expiry_reminder_hour": 8,
-    }

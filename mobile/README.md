@@ -20,8 +20,9 @@ lib/
     ├── common.dart            barrel design system (ekspor ui/design/*)
     ├── screen_spec.dart       kontrak satu layar = satu ScreenSpec
     ├── dapur_kos_screen.dart  View shell: header, body, tab bar
-    ├── screens.dart           barrel + daftar 50 route
-    └── screens/               layar per fitur (auth, pantry, recipes, planner, profile)
+    ├── screens.dart           barrel + daftar route
+    ├── drawers/               drawer form (tambah bahan, tambah bahan pribadi)
+    └── screens/               layar per fitur (auth, home, pantry, recipes, planner, profile, saved)
 ```
 
 - **Model** hanya data; tidak tahu widget.
@@ -45,6 +46,7 @@ Dependensi Flutter mencakup Dio, `flutter_secure_storage`, `app_links`, dan `url
 
 ## Keselarasan desain
 
-Nama route persis mengikuti nama frame prototype (tanpa numbering). Token warna, copy, dan alur klik
-disamakan dengan `design/flow.md`. Perubahan prototype harus diikuti oleh perubahan `ScreenSpec`
-dan, bila ada state baru, oleh Model + ViewModel.
+Nama route persis mengikuti nama frame prototype (tanpa numbering), ditambah `Beranda` (`ui/screens/home.dart`).
+Tab bar 4 item: `Beranda · Resep · Rencana · Profil`; `Dapur` (`Stok`) dibuka dari `Beranda` lewat `Lihat semua stok ›`.
+Token warna, copy, dan alur klik disamakan dengan `design/flow.md`. Perubahan prototype harus diikuti oleh
+perubahan `ScreenSpec` dan, bila ada state baru, oleh Model + ViewModel.

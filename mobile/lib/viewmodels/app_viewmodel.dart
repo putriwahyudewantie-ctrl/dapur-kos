@@ -13,7 +13,7 @@ class AppViewModel extends ChangeNotifier {
 
   // =============================================================
   // DEV ONLY — HAPUS SEBELUM FINAL / PRODUCTION
-  // true = lewati seluruh auth server, langsung masuk Stok pakai
+  // true = lewati seluruh auth server, langsung masuk Beranda pakai
   // user dummy (tanpa input email/password, tanpa panggil API).
   // Cara pakai: ubah ke true saat development UI, lalu KEMBALIKAN
   // ke false (atau hapus flag + _applyDevBypass + guard di
@@ -48,7 +48,6 @@ class AppViewModel extends ChangeNotifier {
 
   List<PantryItem> get pantry => List.unmodifiable(_repo.pantry);
   List<PantryItem> get activePantry => _repo.pantry.where((p) => !p.isOutOfStock).toList();
-  List<PantryItem> get expiringSoon => _repo.pantry.where((p) => p.isExpiringSoon).toList();
   List<PantryItem> get outOfStock => _repo.pantry.where((p) => p.isOutOfStock).toList();
   List<Recipe> get recipes => List.unmodifiable(_repo.recipes);
   List<Recipe> get allSearchableRecipes => List.unmodifiable([..._repo.recipes, ..._repo.searchCatalogExtras]);
@@ -56,9 +55,8 @@ class AppViewModel extends ChangeNotifier {
   List<StockDelta> get lastCookDeltas => List.unmodifiable(_repo.lastCookDeltas);
   MealPlan? get plan => _repo.plan;
   UserProfile get profile => _repo.profile;
-  ReminderSettings get reminder => _repo.reminder;
   bool get loggedIn => _currentUser != null;
-  String get authDestination => _currentUser?.emailVerified == true ? 'Stok' : 'Verifikasi email';
+  String get authDestination => _currentUser?.emailVerified == true ? 'Beranda' : 'Verifikasi email';
   bool get authInitializing => _authInitializing;
   bool get authBusy => _authBusy;
   AuthUser? get currentUser => _currentUser;
@@ -120,20 +118,6 @@ class AppViewModel extends ChangeNotifier {
     'ml': 1,
   };
 
-  static const Map<String, int> _shelfLifeByName = {
-    'Tomat': 7,
-    'Kangkung': 3,
-    'Ayam': 2,
-    'Tahu': 3,
-    'Telur': 7,
-    'Bawang putih': 14,
-    'Wortel': 14,
-    'Pisang': 5,
-    'Susu': 7,
-    'Terigu': 90,
-    'Madu': 365,
-  };
-
   static const List<String> catalogIngredients = [
     'Tomat',
     'Telur',
@@ -170,26 +154,9 @@ class AppViewModel extends ChangeNotifier {
     return '≈ ${_fmtNum(amount * factor)} g';
   }
 
-  String estimateExpiryText(String ingredientName, String purchaseLabel) {
-    final days = _shelfLifeByName[normalizeName(ingredientName)] ?? 7;
-    final baseDay = purchaseLabel == 'Kemarin' ? 21 : 22;
-    final expDay = baseDay + days;
-    if (expDay <= 31) {
-      return 'Perkiraan habis $expDay Des 2026 · perkiraan';
-    }
-    final janDay = expDay - 31;
-    return 'Perkiraan habis $janDay Jan 2027 · perkiraan';
-  }
-
-  String expiryBadgeFor(PantryItem item) {
-    if (item.exactExpiry.isNotEmpty && item.exactExpiry != '—') {
-      return 'Kedaluwarsa ${item.exactExpiry} (pasti)';
-    }
-    if (item.status.startsWith('Segera')) {
-      return item.status.replaceFirst('Segera', 'Perkiraan');
-    }
-    if (item.isOutOfStock) return 'Habis';
-    return 'Perkiraan · aman';
+  double stockAmountInBaseUnit(PantryItem item) {
+    final factor = _gramsPerUnit[item.unit.trim().toLowerCase()];
+    return factor == null ? item.amount : item.amount * factor;
   }
 
   int recipeUsageCount(String ingredientName) {
@@ -215,8 +182,6 @@ class AppViewModel extends ChangeNotifier {
     final item = selectedIngredient;
     _draft['editAmount'] = _fmtNum(item.amount);
     _draft['editUnit'] = item.unit;
-    _draft['editPurchaseDate'] = item.purchasedAt;
-    _draft['editExactExpiry'] = item.exactExpiry.isEmpty ? '—' : item.exactExpiry;
     _errors.clear();
     notifyListeners();
   }
@@ -268,7 +233,7 @@ class AppViewModel extends ChangeNotifier {
     final seen = <String>{};
     for (final p in _repo.pantry) {
       if (p.name.toLowerCase().contains(q)) {
-        results.add((item: p, displayName: p.name, meta: '${p.amountLabel} · ${expiryBadgeFor(p)}', isAlias: false));
+        results.add((item: p, displayName: p.name, meta: p.amountLabel, isAlias: false));
         seen.add(p.name.toLowerCase());
       }
     }
@@ -693,7 +658,6 @@ class AppViewModel extends ChangeNotifier {
     }
     final normalized = normalizeName(draft('name'));
     final unit = draft('unit').replaceAll('?', '').trim();
-    final purchased = draft('purchaseDate').isEmpty ? '21 Des 2026' : draft('purchaseDate');
     final isPersonal = draft('personal') == 'true';
     final existingIdx = _repo.pantry.indexWhere((p) => p.name.toLowerCase() == normalized.toLowerCase());
     if (existingIdx != -1) {
@@ -702,7 +666,6 @@ class AppViewModel extends ChangeNotifier {
         amount: old.amount + parsed,
         unit: unit,
         status: old.isOutOfStock ? 'Aman' : old.status,
-        purchasedAt: purchased,
       );
     } else {
       _repo.pantry.add(
@@ -711,8 +674,6 @@ class AppViewModel extends ChangeNotifier {
           amount: parsed,
           unit: unit,
           status: 'Aman',
-          purchasedAt: purchased,
-          shelfLifeDays: _shelfLifeByName[normalized] ?? 7,
           personal: isPersonal,
         ),
       );
@@ -741,8 +702,6 @@ class AppViewModel extends ChangeNotifier {
         amount: parts.amount,
         unit: parts.unit,
         status: 'Aman',
-        purchasedAt: '22 Des 2026',
-        shelfLifeDays: 90,
         personal: true,
       ),
     );
@@ -755,8 +714,6 @@ class AppViewModel extends ChangeNotifier {
     String name, {
     String? amountText,
     String? unitText,
-    String? purchaseDate,
-    String? exactExpiry,
   }) {
     final index = _repo.pantry.indexWhere((p) => p.name == name);
     if (index == -1) return false;
@@ -771,15 +728,10 @@ class AppViewModel extends ChangeNotifier {
       notifyListeners();
       return false;
     }
-    final cleanedExpiry = (exactExpiry ?? draft('editExactExpiry')).trim();
     _repo.pantry[index] = old.copyWith(
       amount: parsed,
       unit: effectiveUnit,
       status: parsed <= 0 ? 'Habis' : old.status,
-      purchasedAt: (purchaseDate ?? draft('editPurchaseDate')).trim().isEmpty
-          ? old.purchasedAt
-          : (purchaseDate ?? draft('editPurchaseDate')).trim(),
-      exactExpiry: cleanedExpiry == '—' ? '' : cleanedExpiry,
     );
     _repo.toast = 'Perubahan disimpan · $name ${_fmtNum(parsed)} $effectiveUnit';
     notifyListeners();
@@ -1091,12 +1043,6 @@ class AppViewModel extends ChangeNotifier {
       _authBusy = false;
       notifyListeners();
     }
-  }
-
-  void setReminder({bool? active, String? time}) {
-    if (active != null) _repo.reminder.active = active;
-    if (time != null && time.isNotEmpty) _repo.reminder.time = time;
-    notifyListeners();
   }
 
   void setRecipeField(String key, String value) => setDraft(key, value);

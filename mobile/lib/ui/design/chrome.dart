@@ -108,7 +108,7 @@ class FloatingTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const tabs = [
-      (label: 'Dapur', route: 'Stok', icon: Icons.home_outlined, activeIcon: Icons.home_outlined),
+      (label: 'Beranda', route: 'Beranda', icon: Icons.home_outlined, activeIcon: Icons.home_outlined),
       (label: 'Resep', route: 'Resep', icon: Icons.menu_book_outlined, activeIcon: Icons.menu_book_outlined),
       (label: 'Rencana', route: 'Rencana', icon: Icons.calendar_today_outlined, activeIcon: Icons.calendar_today_outlined),
       (label: 'Profil', route: 'Profil', icon: Icons.person_outline, activeIcon: Icons.person_outline),

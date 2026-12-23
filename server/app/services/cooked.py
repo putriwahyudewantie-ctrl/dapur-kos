@@ -143,8 +143,6 @@ async def create_log(
                 quantity_original=needed_original,
                 unit_original=pantry_item.unit_original,
                 quantity_base=needed_base,
-                purchased_at=pantry_item.purchased_at,
-                exact_expiry=pantry_item.exact_expiry,
             )
         )
     await session.commit()
@@ -176,7 +174,6 @@ async def _restore_item(
             owner_id=user.id,
             name=item.ingredient_name,
             base_unit=item.base_unit,
-            shelf_life_days=None,
         )
         session.add(ingredient)
         await session.flush()
@@ -198,8 +195,6 @@ async def _restore_item(
                 quantity_original=quantity,
                 unit_original=unit,
                 quantity_base=item.quantity_base,
-                purchased_at=item.purchased_at,
-                exact_expiry=item.exact_expiry,
             )
         )
         return

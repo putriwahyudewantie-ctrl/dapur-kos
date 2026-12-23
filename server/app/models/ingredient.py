@@ -33,7 +33,6 @@ class Ingredient(Base, TimestampMixin):
     )
     name: Mapped[str] = mapped_column(String(120))
     base_unit: Mapped[str] = mapped_column(String(16))
-    shelf_life_days: Mapped[int | None] = mapped_column(Integer)
 
 
 class IngredientAlias(Base, TimestampMixin):

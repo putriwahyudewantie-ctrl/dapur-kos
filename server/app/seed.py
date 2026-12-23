@@ -24,7 +24,6 @@ async def _seed_ingredient(session: AsyncSession, row: dict) -> Ingredient:
         ingredient = Ingredient(
             name=row["name"],
             base_unit=row["base_unit"],
-            shelf_life_days=row["shelf_life_days"],
         )
         session.add(ingredient)
         await session.flush()

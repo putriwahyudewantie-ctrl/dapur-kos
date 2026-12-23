@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../common.dart';
+import '../drawers/add_ingredient.dart';
 import '../screen_spec.dart';
 
 String _d(BuildContext c, String key, String fallback) {
@@ -18,6 +19,14 @@ final Map<String, ScreenSpec> recipeScreens = {
     body: (c) {
       final vm = AppScope.of(c);
       final featured = vm.featuredRecipe;
+      final byFavorites = _d(c, 'recipeSort', 'default') == 'favorit';
+      final listed = [...vm.recipes];
+      if (byFavorites) {
+        listed.sort((a, b) {
+          final diff = vm.favoriteCount(b.name).compareTo(vm.favoriteCount(a.name));
+          return diff == 0 ? a.name.compareTo(b.name) : diff;
+        });
+      }
       return [
         const DisplayTitle('Resep untuk', highlight: 'kamu.'),
         gap(16),
@@ -58,26 +67,24 @@ final Map<String, ScreenSpec> recipeScreens = {
           ),
         ),
         gap(10),
-        NeuLink('Lihat resep favorit ›', onTap: () => Navigator.of(c).pushNamed('Resep favorit')),
-        gap(16),
+        NeuLink('Lihat resep favorit kamu ›', onTap: () => Navigator.of(c).pushNamed('Resep favorit')),
+        gap(20),
         Row(
           children: [
-            Flexible(
-              child: Text('Resep unggulan', style: AppTheme.section, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
+            Text('Semua resep', style: AppTheme.section),
             const Spacer(),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.of(c).pushNamed('Rekomendasi'),
-              child: metaText('Lihat semua ›', color: cBody),
+              onTap: () => vm.setDraft('recipeSort', byFavorites ? 'default' : 'favorit'),
+              child: metaText(byFavorites ? 'Urutan tersimpan ›' : 'Paling disukai ›', color: cBody),
             ),
           ],
         ),
         gap(10),
-        ...vm.recipes.take(2).map(
+        ...listed.map(
           (r) => ListRow(
             title: r.name,
-            meta: r.scoreLabel,
+            meta: '${r.servings} porsi · ${vm.favoriteCount(r.name)} favorit',
             photo: r.photo,
             icon: vm.isFavorite(r.name) ? Icons.favorite : Icons.favorite_border,
             iconFilled: vm.isFavorite(r.name),
@@ -106,8 +113,6 @@ final Map<String, ScreenSpec> recipeScreens = {
           fill: cCanvas,
           progress: top.total == 0 ? 0 : top.available / top.total,
         ),
-        gap(10),
-        const SoftBanner('Kangkung segera dipakai — resep ini naik peringkat.', kind: SoftBannerKind.sage),
         gap(14),
         ...vm.recipes.map(
           (r) => ListRow(
@@ -142,7 +147,7 @@ final Map<String, ScreenSpec> recipeScreens = {
       gap(14),
       const SoftBanner('Bahan yang sering dipakai: telur, bawang putih, cabe'),
       gap(20),
-      NeuButton('Tambah bahan', onTap: () => Navigator.of(c).pushNamed('Tambah bahan')),
+      NeuButton('Tambah bahan', onTap: () => showAddIngredientDrawer(c)),
       gap(8),
       NeuButton('Lihat semua resep', primary: false, onTap: () => Navigator.of(c).pushNamed('Resep')),
     ],
