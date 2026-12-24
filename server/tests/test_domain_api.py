@@ -205,5 +205,5 @@ async def test_profile_update(client, db_session):
         json={"name": "Dewantie", "email": "Dewantie@example.com"},
     )
     assert profile.status_code == 200
-    assert profile.json()["email"] == "Dewantie@example.com"
+    assert profile.json()["email"] == "dewantie@example.com"
     assert profile.json()["email_verified"] is False

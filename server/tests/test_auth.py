@@ -145,18 +145,20 @@ async def test_otp_attempts_and_single_use(client, sender):
 async def test_email_verification(client, sender):
     response = await register(client)
     token = response.json()["token"]
-    verification_token = extract_token(sender.sent[-1]["text"])
+    code = extract_otp(sender.sent[-1]["text"])
     assert sender.sent[-1]["html"] is not None
-    assert verification_token in sender.sent[-1]["html"]
+    assert code in sender.sent[-1]["html"]
 
     verified = await client.post(
-        "/auth/email-verification/verify", json={"token": verification_token}
+        "/auth/otp/verify",
+        json={"email": "koki@example.com", "code": code, "purpose": "email-verification"},
     )
     assert verified.status_code == 200
     assert verified.json()["email_verified"] is True
 
     replay = await client.post(
-        "/auth/email-verification/verify", json={"token": verification_token}
+        "/auth/otp/verify",
+        json={"email": "koki@example.com", "code": code, "purpose": "email-verification"},
     )
     assert replay.status_code == 400
 
