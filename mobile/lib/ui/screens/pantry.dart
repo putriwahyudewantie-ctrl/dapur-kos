@@ -35,7 +35,7 @@ final Map<String, ScreenSpec> pantryScreens = {
       final filtering = query.isNotEmpty;
       final sort = _d(c, 'stockSort', 'default');
       final shown = filtering
-          ? activeItems.where((p) => vm.normalizeName(p.name).toLowerCase().contains(query)).toList()
+          ? activeItems.where((p) => vm.matchesPantryQuery(query, p.name)).toList()
           : [...activeItems];
       if (sort != 'default') {
         shown.sort((a, b) {
@@ -56,11 +56,14 @@ final Map<String, ScreenSpec> pantryScreens = {
           innerTrailing: PopupMenuButton<String>(
             initialValue: sort,
             tooltip: 'Urutkan stok',
+            color: cSurface,
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusChip)),
             onSelected: (v) => vm.setDraft('stockSort', v),
             itemBuilder: (_) => const [
-              PopupMenuItem(value: 'default', child: Text('Urutan tersimpan')),
-              PopupMenuItem(value: 'asc', child: Text('Sisa tersedikit dulu')),
-              PopupMenuItem(value: 'desc', child: Text('Sisa terbanyak dulu')),
+              PopupMenuItem(value: 'default', child: Text('Urutan tersimpan', style: AppTheme.body)),
+              PopupMenuItem(value: 'asc', child: Text('Sisa tersedikit dulu', style: AppTheme.body)),
+              PopupMenuItem(value: 'desc', child: Text('Sisa terbanyak dulu', style: AppTheme.body)),
             ],
             child: Padding(
               padding: const EdgeInsets.only(left: 8),
@@ -78,12 +81,13 @@ final Map<String, ScreenSpec> pantryScreens = {
           ),
         ),
         gap(16),
-        if (filtering && shown.isEmpty)
+        if (filtering && shown.isEmpty) ...[
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 20),
             child: metaText('Tidak ada bahan di stok yang cocok.'),
-          )
-        else
+          ),
+          NeuLink('Hapus pencarian', onTap: () => vm.setDraft('stockQuery', '')),
+        ] else
           ...shown.map(
             (p) => PantryRow(
               name: p.name,
@@ -113,51 +117,6 @@ final Map<String, ScreenSpec> pantryScreens = {
       NeuButton('Tambah bahan', onTap: () => showAddIngredientDrawer(c)),
       NeuLink('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Resep')),
     ],
-  ),
-  'Stok — cari bahan': ScreenSpec(
-    title: 'Cari bahan',
-    back: true,
-    body: (c) {
-      final vm = AppScope.of(c);
-      final query = _d(c, 'searchBahan', 'tom');
-      final results = vm.searchPantry(query);
-      return [
-        SearchBox(
-          value: query,
-          hint: 'Cari bahan',
-          onChanged: (v) => vm.setDraft('searchBahan', v),
-          trailing: NeuLink(
-            'Batal',
-            color: cBody,
-            onTap: () => Navigator.of(c).pop(),
-          ),
-        ),
-        gap(16),
-        if (results.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: metaText('Tidak ditemukan. Tambah sebagai bahan baru di bawah.'),
-          )
-        else
-          ...results.map(
-            (r) => ListRow(
-              title: r.displayName,
-              meta: r.meta,
-              leadingIcon: r.isAlias ? Icons.link : Icons.kitchen_outlined,
-              icon: Icons.arrow_forward_ios,
-              iconColor: cMuted,
-              onTap: () {
-                if (r.item != null) vm.selectIngredient(r.item!.name);
-                Navigator.of(c).pushNamed('Detail bahan');
-              },
-            ),
-          ),
-        gap(8),
-        const SoftBanner('Nama yang berbeda tetap dikenali sebagai satu bahan.'),
-        gap(14),
-        NeuButton('+ Tambah baru', onTap: () => showAddIngredientDrawer(c)),
-      ];
-    },
   ),
   'Detail bahan': ScreenSpec(
     title: 'Detail bahan',
@@ -298,8 +257,7 @@ final Map<String, ScreenSpec> pantryScreens = {
           dangerPrimary: true,
           onPrimary: () {
             vm.deletePantryItem(item.name);
-            Navigator.of(c).pushNamedAndRemoveUntil('Beranda', (_) => false);
-            Navigator.of(c).pushNamed('Stok');
+            Navigator.of(c).pop();
             Navigator.of(c).pushNamed('Stok tersimpan');
           },
         ),
@@ -308,6 +266,6 @@ final Map<String, ScreenSpec> pantryScreens = {
   ),
   'Stok tersimpan': ScreenSpec(
     overlay: OverlayKind.toast,
-    body: (c) => [ToastPill(message: AppScope.of(c).toast.isEmpty ? 'Stok tersimpan · Tomat 3 buah' : AppScope.of(c).toast)],
+    body: (c) => [ToastPill(message: AppScope.of(c).toast.isEmpty ? 'Stok tersimpan.' : AppScope.of(c).toast)],
   ),
 };

@@ -56,8 +56,8 @@ final Map<String, ScreenSpec> profileScreens = {
         ),
         gap(14),
         ProfileMenuRow(
-          title: 'Stok & satuan',
-          onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi'),
+          title: 'Kelola stok',
+          onTap: () => Navigator.of(c).pushNamed('Stok'),
         ),
         ProfileMenuRow(
           title: 'Tentang normalisasi',

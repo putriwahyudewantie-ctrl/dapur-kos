@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme.dart';
 import '../../viewmodels/app_viewmodel.dart';
 import '../common.dart';
 
@@ -26,27 +27,35 @@ Widget _listening(BuildContext c, List<Widget> Function() build) {
 
 List<Widget> _addIngredientFields(BuildContext c) {
   final vm = AppScope.of(c);
-  final selected = _d(c, 'addSelected', 'Tomat');
-  final defaultUnit = AppViewModel.defaultUnitByName[selected] ?? 'buah';
+  final selected = _d(c, 'addSelected', '');
+  final defaultUnit = selected.isEmpty ? 'buah' : (AppViewModel.defaultUnitByName[selected] ?? 'buah');
   final unit = _d(c, 'addUnit', defaultUnit);
-  final amountText = _d(c, 'addAmount', '3');
-  final parsedAmount = double.tryParse(amountText.replaceAll(',', '.')) ?? 3;
-  final unitOptions = defaultUnit == 'gram' ? const ['gram'] : [defaultUnit, 'gram'];
-  final weightHint = vm.estimateWeightLabel(parsedAmount, unit);
+  final amountText = _d(c, 'addAmount', '');
+  final parsedAmount = double.tryParse(amountText.replaceAll(',', '.')) ?? 0;
+  final unitOptions = selected.isEmpty
+      ? const ['buah', 'butir', 'gram']
+      : (defaultUnit == 'gram' ? const ['gram'] : [defaultUnit, 'gram']);
+  final effectiveUnit = unitOptions.contains(unit) ? unit : unitOptions.first;
+  final weightHint = parsedAmount > 0 ? vm.estimateWeightLabel(parsedAmount, effectiveUnit) : '';
   return [
     SelectBox<String>(
       label: 'Bahan dari katalog',
       value: selected,
-      options: [for (final name in AppViewModel.catalogIngredients) SelectOption(name, name)],
+      options: [
+        const SelectOption('', 'Pilih bahan'),
+        for (final name in AppViewModel.catalogIngredients) SelectOption(name, name),
+      ],
       onChanged: (v) {
         vm.setDraft('addSelected', v);
-        vm.setDraft('addUnit', AppViewModel.defaultUnitByName[v] ?? 'buah');
+        vm.setDraft('addUnit', v.isEmpty ? '' : (AppViewModel.defaultUnitByName[v] ?? 'buah'));
       },
     ),
+    if (vm.error('name').isNotEmpty) ...[gap(4), metaText(vm.error('name'), color: cDanger, size: 12)],
     gap(12),
     FormBox(
       label: 'Jumlah',
       value: amountText,
+      hint: 'mis. 3',
       keyboardType: TextInputType.number,
       error: vm.error('amount'),
       onChanged: (v) => vm.setDraft('addAmount', v),
@@ -54,19 +63,24 @@ List<Widget> _addIngredientFields(BuildContext c) {
     gap(8),
     SelectBox<String>(
       label: 'Satuan',
-      value: unitOptions.contains(unit) ? unit : unitOptions.first,
+      value: effectiveUnit,
       options: [for (final u in unitOptions) SelectOption(u, u)],
       onChanged: (v) => vm.setDraft('addUnit', v),
     ),
     gap(4),
-    metaText('Opsional: $amountText $unit $weightHint (perkiraan)', size: 11.5),
+    metaText(
+      parsedAmount > 0
+          ? 'Opsional: $amountText $effectiveUnit $weightHint (perkiraan)'
+          : 'Opsional: perkiraan berat muncul setelah mengisi jumlah.',
+      size: 11.5,
+    ),
     gap(12),
     const SoftBanner('Pakai satuan yang kamu lihat di dapur. Berat hanya perkiraan untuk menghitung.'),
     gap(14),
     NeuButton('Simpan ke stok', onTap: () {
       vm.setDraft('name', selected);
       vm.setDraft('amount', amountText);
-      vm.setDraft('unit', unitOptions.contains(unit) ? unit : unitOptions.first);
+      vm.setDraft('unit', effectiveUnit);
       vm.setDraft('personal', 'false');
       vm.addPantryItem();
       if (vm.error('name').isEmpty && vm.error('amount').isEmpty && vm.error('unit').isEmpty) {
@@ -82,17 +96,18 @@ List<Widget> _addIngredientFields(BuildContext c) {
 
 List<Widget> _addPersonalFields(BuildContext c) {
   final vm = AppScope.of(c);
-  final nameVal = _d(c, 'personalName', 'Saus sambal botolan');
-  final amountVal = _d(c, 'personalAmount', '1 botol');
-  final normalized = vm.normalizeName(nameVal);
+  final nameVal = _d(c, 'personalName', '');
+  final amountVal = _d(c, 'personalAmount', '');
+  final normalized = nameVal.trim().isEmpty ? '' : vm.normalizeName(nameVal);
   return [
     FormBox(
       label: 'Nama bahan',
       value: nameVal,
+      hint: 'mis. Saus sambal botolan',
       error: vm.error('personalName'),
       onChanged: (v) => vm.setDraft('personalName', v),
     ),
-    if (nameVal.trim().isNotEmpty && normalized.toLowerCase() != nameVal.trim().toLowerCase()) ...[
+    if (normalized.isNotEmpty && normalized.toLowerCase() != nameVal.trim().toLowerCase()) ...[
       gap(8),
       SoftBanner('"$nameVal" dikenali sebagai $normalized.'),
     ],

@@ -9,7 +9,7 @@ import '../screen_spec.dart';
 void _openRecipe(BuildContext c, Recipe recipe) {
   final vm = AppScope.of(c);
   vm.selectRecipe(recipe.name);
-  Navigator.of(c).pushNamed(recipe.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan');
+  Navigator.of(c).pushNamed('Detail resep');
 }
 
 Widget _cookTodayList(BuildContext c, List<Recipe> ready) => Column(
@@ -116,7 +116,7 @@ final Map<String, ScreenSpec> homeScreens = {
           ],
         ),
         gap(12),
-        ...activeItems.take(3).map(
+        ...activeItems.take(6).map(
           (p) => PantryRow(
             name: p.name,
             meta: p.amountLabel,

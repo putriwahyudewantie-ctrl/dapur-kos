@@ -1,13 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dapur_kos_mobile/data/auth_repository.dart';
 import 'package:dapur_kos_mobile/main.dart';
 import 'package:dapur_kos_mobile/ui/screens.dart';
 import 'package:dapur_kos_mobile/viewmodels/app_viewmodel.dart';
 
+class _OfflineAuthRepository extends AuthRepository {
+  @override
+  Future<void> clearToken() async {}
+
+  @override
+  Future<AuthSessionInfo> sessionInfo() async =>
+      throw const AuthFailure('Belum ada sesi.', code: 'unauthorized');
+
+  @override
+  Future<AuthUser> login({required String email, required String password}) async =>
+      throw const AuthFailure('Email ini belum terdaftar.', code: 'unauthorized');
+
+  @override
+  Future<AuthUser> register({required String email, required String password, String? name}) async =>
+      throw const AuthFailure('Email ini sudah terdaftar.', code: 'conflict');
+
+  @override
+  Future<void> requestPasswordReset(String email) async {}
+}
+
+Widget _offlineApp() => DapurKosApp(viewModel: AppViewModel(authRepository: _OfflineAuthRepository()));
+
+Future<void> _pumpOfflineApp(WidgetTester tester) async {
+  await tester.pumpWidget(_offlineApp());
+  await tester.pump();
+  await tester.pump();
+}
+
 void main() {
   testWidgets('Splash menampilkan wordmark dan tombol Mulai', (WidgetTester tester) async {
-    await tester.pumpWidget(const DapurKosApp());
+    await _pumpOfflineApp(tester);
 
     expect(find.text('Dapur Kos'), findsWidgets);
     expect(find.text('Mulai'), findsOneWidget);
@@ -15,8 +44,10 @@ void main() {
   });
 
   testWidgets('Tombol Mulai membuka halaman Masuk tanpa auto-login', (WidgetTester tester) async {
-    final vm = AppViewModel();
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository());
     await tester.pumpWidget(DapurKosApp(viewModel: vm));
+    await tester.pump();
+    await tester.pump();
     await tester.tap(find.text('Mulai'));
     await tester.pumpAndSettle();
 
@@ -27,7 +58,7 @@ void main() {
   });
 
   testWidgets('Lupa kata sandi membuka toast terkirim', (WidgetTester tester) async {
-    await tester.pumpWidget(const DapurKosApp());
+    await _pumpOfflineApp(tester);
     await tester.tap(find.text('Mulai'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lupa kata sandi?'));
@@ -36,7 +67,7 @@ void main() {
     await tester.tap(find.text('Kirim tautan'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tautan reset dikirim ke emailmu.'), findsOneWidget);
+    expect(find.text('Jika email terdaftar, tautan reset akan dikirim.'), findsOneWidget);
   });
 
   testWidgets('Kolom kosong memunculkan peringatan', (WidgetTester tester) async {
@@ -120,7 +151,7 @@ void main() {
   });
 
   testWidgets('Masuk dengan email belum terdaftar membuka layar error', (WidgetTester tester) async {
-    await tester.pumpWidget(const DapurKosApp());
+    await _pumpOfflineApp(tester);
     await tester.tap(find.text('Mulai'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'baru@kos.id');
@@ -132,14 +163,18 @@ void main() {
   });
 
   testWidgets('Daftar dengan email sudah dipakai membuka layar error', (WidgetTester tester) async {
-    await tester.pumpWidget(const DapurKosApp());
+    await _pumpOfflineApp(tester);
     await tester.tap(find.text('Mulai'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Daftar').last);
+    await tester.tap(find.text('Belum punya akun? Daftar sekarang'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), 'name@example.com');
-    await tester.enterText(find.byType(TextField).at(1), 'rahasia123');
+    await tester.enterText(find.byType(TextField).at(0), 'Dewi');
+    await tester.enterText(find.byType(TextField).at(1), 'name@example.com');
     await tester.enterText(find.byType(TextField).at(2), 'rahasia123');
+    await tester.enterText(find.byType(TextField).at(3), 'rahasia123');
+    await tester.tap(find.text('Setuju untuk menyimpan data stok saya'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Buat akun'));
     await tester.tap(find.text('Buat akun'));
     await tester.pumpAndSettle();
 
@@ -147,7 +182,7 @@ void main() {
   });
 
   testWidgets('Seluruh route dapat dirender tanpa exception', (WidgetTester tester) async {
-    await tester.pumpWidget(const DapurKosApp());
+    await _pumpOfflineApp(tester);
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
 
     for (final route in screens.keys) {
@@ -161,32 +196,46 @@ void main() {
     }
   });
 
-  testWidgets('Resep search box membuka Resep — cari dan detail kurang bahan menampilkan Langkah', (WidgetTester tester) async {
-    await tester.pumpWidget(const DapurKosApp());
+  testWidgets('Cari resep inline memfilter nama dan detail resep menampilkan Langkah', (WidgetTester tester) async {
+    await _pumpOfflineApp(tester);
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     nav.pushNamed('Resep');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Cari resep...'));
+    await tester.enterText(find.byType(TextField).first, 'pisang');
     await tester.pumpAndSettle();
-    expect(find.text('Cari resep'), findsWidgets);
-    expect(find.text('Batal'), findsOneWidget);
+    expect(find.text('Hasil pencarian'), findsOneWidget);
     expect(find.text('Pancake Pisang Madu'), findsOneWidget);
+    expect(find.text('Pisang Goreng'), findsOneWidget);
+    expect(find.text('Telur Dadar Sayur'), findsNothing);
 
-    nav.pushNamed('Detail resep — kurang satu bahan');
+    await tester.tap(find.text('Pancake Pisang Madu'));
     await tester.pumpAndSettle();
     expect(find.text('Langkah'), findsOneWidget);
   });
 
-  testWidgets('Lima route edge/error terhubung dan menampilkan isinya', (WidgetTester tester) async {
-    await tester.pumpWidget(const DapurKosApp());
+  testWidgets('Cari stok inline mengenali alias dan punya tombol hapus pencarian', (WidgetTester tester) async {
+    await _pumpOfflineApp(tester);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.pushNamed('Stok');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'baput');
+    await tester.pumpAndSettle();
+    expect(find.text('Bawang putih'), findsOneWidget);
+    expect(find.text('Tomat'), findsNothing);
+
+    await tester.tap(find.byTooltip('Hapus pencarian'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tomat'), findsOneWidget);
+  });
+
+  testWidgets('Route edge/error terhubung dan menampilkan isinya', (WidgetTester tester) async {
+    await _pumpOfflineApp(tester);
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     const cases = {
       'Masuk — email belum terdaftar': 'Email ini belum terdaftar.',
       'Daftar — email sudah dipakai': 'Email ini sudah terdaftar.',
-      'Stok — cari bahan': 'Alias → Tomat',
-      'Stok — habis': 'bahan sudah habis',
-      'Rekomendasi kosong': 'Belum ada resep yang cocok.',
     };
     for (final entry in cases.entries) {
       nav.pushNamed(entry.key);

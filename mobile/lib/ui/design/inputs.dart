@@ -80,6 +80,21 @@ class _SearchBoxState extends State<SearchBox> {
                     ),
                   ),
           ),
+          if (widget.onChanged != null && _c.text.isNotEmpty)
+            Semantics(
+              button: true,
+              label: 'Hapus pencarian',
+              child: IconButton(
+                tooltip: 'Hapus pencarian',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                icon: const Icon(Icons.close, size: 18, color: cMuted),
+                onPressed: () {
+                  _c.clear();
+                  widget.onChanged?.call('');
+                },
+              ),
+            ),
           if (widget.innerTrailing != null) widget.innerTrailing!,
         ],
       ),

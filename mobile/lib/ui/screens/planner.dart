@@ -153,7 +153,7 @@ final Map<String, ScreenSpec> plannerScreens = {
           onChanged: vm.setHorizon,
         ),
         gap(16),
-        const SoftBanner('Planner hanya menyimulasi. Stok belum berubah.'),
+        const SoftBanner('Rencana hanya menyimulasi. Stok belum berubah.'),
         gap(8),
         SoftBanner(
           tooFar
@@ -175,7 +175,7 @@ final Map<String, ScreenSpec> plannerScreens = {
     },
   ),
   'Planner': ScreenSpec(
-    title: 'Planner',
+    title: 'Rencana',
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
@@ -275,7 +275,14 @@ final Map<String, ScreenSpec> plannerScreens = {
               onChanged: (v) => vm.setDraft('plannerQuery', v),
             ),
             gap(14),
-            ...list.map(
+            if (list.isEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: metaText('Tidak ada resep yang cocok.'),
+              ),
+              NeuLink('Hapus pencarian', onTap: () => vm.setDraft('plannerQuery', '')),
+            ] else
+              ...list.map(
               (r) => ListRow(
                 title: r.name,
                 meta: r.scoreLabel,
@@ -367,7 +374,7 @@ final Map<String, ScreenSpec> plannerScreens = {
         gap(18),
         NeuButton('Buat daftar belanja', onTap: () => Navigator.of(c).pushNamed('Daftar belanja')),
         gap(8),
-        NeuButton('Kembali ke planner', primary: false, onTap: () => Navigator.of(c).pushNamed('Planner')),
+        NeuButton('Kembali ke rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Planner')),
       ];
     },
   ),
@@ -563,7 +570,7 @@ final Map<String, ScreenSpec> plannerScreens = {
             gap(12),
             const SoftBanner('Perubahan rencana dihitung ulang dari sisa stok harian.'),
             gap(16),
-            NeuButton('Buka planner', primary: false, onTap: () => Navigator.of(c).pushNamed('Planner')),
+            NeuButton('Buka rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Planner')),
             gap(8),
             NeuButton('Simpan perubahan', onTap: () {
               vm.savePlan(newName: nameVal);

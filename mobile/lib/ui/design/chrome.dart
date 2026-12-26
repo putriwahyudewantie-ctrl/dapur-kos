@@ -34,6 +34,7 @@ class AppHeader extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: IconButton(
+                    tooltip: 'Kembali',
                     icon: const Icon(Icons.arrow_back, size: 24, color: cInk),
                     onPressed: onBack ?? () => Navigator.of(context).pop(),
                   ),
@@ -57,13 +58,20 @@ class AppHeader extends StatelessWidget {
               if (chef)
                 Align(
                   alignment: Alignment.centerRight,
-                  child: GestureDetector(
-                    onTap: onChef ?? () => Navigator.of(context).pushNamed('Rekomendasi'),
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: neuDecoration(radius: radiusPill),
-                      child: const Icon(Icons.soup_kitchen_outlined, size: 21, color: cInk),
+                  child: Semantics(
+                    button: true,
+                    label: 'Lihat rekomendasi',
+                    child: Tooltip(
+                      message: 'Lihat rekomendasi',
+                      child: GestureDetector(
+                        onTap: onChef ?? () => Navigator.of(context).pushNamed('Rekomendasi'),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: neuDecoration(radius: radiusPill),
+                          child: const Icon(Icons.soup_kitchen_outlined, size: 21, color: cInk),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -113,10 +121,11 @@ class FloatingTabBar extends StatelessWidget {
       (label: 'Rencana', route: 'Rencana', icon: Icons.calendar_today_outlined, activeIcon: Icons.calendar_today_outlined),
       (label: 'Profil', route: 'Profil', icon: Icons.person_outline, activeIcon: Icons.person_outline),
     ];
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Positioned(
       left: 16,
       right: 16,
-      bottom: 18,
+      bottom: 12 + bottomInset,
       child: Container(
         height: 68,
         decoration: neuDecoration(radius: 32, strong: true),

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../common.dart';
-import '../drawers/add_ingredient.dart';
 import '../screen_spec.dart';
 
 String _d(BuildContext c, String key, String fallback) {
@@ -13,28 +12,35 @@ String _d(BuildContext c, String key, String fallback) {
 final Map<String, ScreenSpec> authScreens = {
   'Splash': ScreenSpec(
     wallpaper: 'assets/images/splash_wallpaper.jpg',
-    body: (c) => AppScope.of(c).authInitializing
-        ? [const SizedBox(height: 600, child: Center(child: CircularProgressIndicator()))]
-        : [
-            gap(478),
-            const Center(
-              child: Text(
-                'Dapur Kos',
-                style: TextStyle(fontFamily: 'Georgia', fontSize: 26, color: cInk),
-              ),
-            ),
-            gap(8),
-            const Center(child: Text('Masak dari yang kamu punya.', style: AppTheme.sub)),
-            gap(65),
-            NeuButton(
-              'Mulai',
-              height: 56,
-              textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: cOnAccent),
-              onTap: () => Navigator.of(c).pushNamed('Masuk'),
-            ),
-            gap(12),
-            NeuLink('Sudah punya akun? Masuk', onTap: () => Navigator.of(c).pushNamed('Masuk'), color: cFaint),
-          ],
+    body: (c) {
+      final viewHeight = MediaQuery.sizeOf(c).height - 76;
+      if (AppScope.of(c).authInitializing) {
+        return [SizedBox(height: viewHeight, child: const Center(child: CircularProgressIndicator()))];
+      }
+      final topGap = (viewHeight * 0.56).clamp(60.0, 478.0);
+      final midGap = (viewHeight * 0.08).clamp(20.0, 65.0);
+      return [
+        gap(topGap),
+        const Center(
+          child: Text(
+            'Dapur Kos',
+            style: TextStyle(fontFamily: 'Georgia', fontSize: 26, color: cInk),
+          ),
+        ),
+        gap(8),
+        const Center(child: Text('Masak dari yang kamu punya.', style: AppTheme.sub)),
+        gap(midGap),
+        NeuButton(
+          'Mulai',
+          height: 56,
+          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: cOnAccent),
+          onTap: () => Navigator.of(c).pushNamed('Masuk'),
+        ),
+        gap(12),
+        NeuLink('Sudah punya akun? Masuk', onTap: () => Navigator.of(c).pushNamed('Masuk'), color: cFaint),
+        gap(24),
+      ];
+    },
   ),
   'Masuk': ScreenSpec(
     title: 'Masuk',
@@ -44,7 +50,7 @@ final Map<String, ScreenSpec> authScreens = {
       final showPw = _d(c, 'showPassword', 'false') == 'true';
       return [
         const DisplayTitle('Selamat datang', highlight: 'kembali.'),
-        gap(36),
+        gap(24),
         FormBox(
           label: 'Email',
           hint: 'name@example.com',
@@ -76,7 +82,7 @@ final Map<String, ScreenSpec> authScreens = {
                   }
                 },
         ),
-        gap(18),
+        gap(14),
         Row(
           children: [
             const Expanded(child: Divider(color: Color(0x182B2620))),
@@ -84,7 +90,7 @@ final Map<String, ScreenSpec> authScreens = {
             const Expanded(child: Divider(color: Color(0x182B2620))),
           ],
         ),
-        gap(18),
+        gap(14),
         NeuButton(
           'Masuk dengan Google',
           primary: false,
@@ -182,7 +188,7 @@ final Map<String, ScreenSpec> authScreens = {
       final vm = AppScope.of(c);
       return [
         const DisplayTitle('Selamat datang', highlight: 'kembali.'),
-        gap(36),
+        gap(24),
         FormBox(
           label: 'Email',
           hint: 'name@example.com',
@@ -465,29 +471,5 @@ final Map<String, ScreenSpec> authScreens = {
         ),
       ];
     },
-  ),
-  'Dapur masih kosong': ScreenSpec(
-    body: (c) => [
-      gap(80),
-      Center(child: emptyIllustration(Icons.soup_kitchen_outlined)),
-      gap(70),
-      const Center(
-        child: Text(
-          'Dapur masih kosong.',
-          style: TextStyle(fontFamily: 'Georgia', fontSize: 32, color: cInk),
-        ),
-      ),
-      gap(16),
-      const Center(
-        child: Text(
-          'Tambahkan beberapa bahan. Setelah itu kami carikan resep yang bisa langsung dimasak.',
-          textAlign: TextAlign.center,
-          style: AppTheme.sub,
-        ),
-      ),
-      gap(110),
-      NeuButton('Tambah bahan pertama', onTap: () => showAddIngredientDrawer(c)),
-      NeuLink('Nanti saja', onTap: () => Navigator.of(c).pushNamed('Stok kosong')),
-    ],
   ),
 };
