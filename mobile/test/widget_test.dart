@@ -161,32 +161,46 @@ void main() {
     }
   });
 
-  testWidgets('Resep search box membuka Resep — cari dan detail kurang bahan menampilkan Langkah', (WidgetTester tester) async {
+  testWidgets('Cari resep inline memfilter nama dan detail resep menampilkan Langkah', (WidgetTester tester) async {
     await tester.pumpWidget(const DapurKosApp());
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     nav.pushNamed('Resep');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Cari resep...'));
+    await tester.enterText(find.byType(TextField).first, 'pisang');
     await tester.pumpAndSettle();
-    expect(find.text('Cari resep'), findsWidgets);
-    expect(find.text('Batal'), findsOneWidget);
+    expect(find.text('Hasil pencarian'), findsOneWidget);
     expect(find.text('Pancake Pisang Madu'), findsOneWidget);
+    expect(find.text('Pisang Goreng'), findsOneWidget);
+    expect(find.text('Telur Dadar Sayur'), findsNothing);
 
-    nav.pushNamed('Detail resep — kurang satu bahan');
+    await tester.tap(find.text('Pancake Pisang Madu'));
     await tester.pumpAndSettle();
     expect(find.text('Langkah'), findsOneWidget);
   });
 
-  testWidgets('Lima route edge/error terhubung dan menampilkan isinya', (WidgetTester tester) async {
+  testWidgets('Cari stok inline mengenali alias dan punya tombol hapus pencarian', (WidgetTester tester) async {
+    await tester.pumpWidget(const DapurKosApp());
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.pushNamed('Stok');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'baput');
+    await tester.pumpAndSettle();
+    expect(find.text('Bawang putih'), findsOneWidget);
+    expect(find.text('Tomat'), findsNothing);
+
+    await tester.tap(find.text('Hapus pencarian'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tomat'), findsOneWidget);
+  });
+
+  testWidgets('Route edge/error terhubung dan menampilkan isinya', (WidgetTester tester) async {
     await tester.pumpWidget(const DapurKosApp());
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     const cases = {
       'Masuk — email belum terdaftar': 'Email ini belum terdaftar.',
       'Daftar — email sudah dipakai': 'Email ini sudah terdaftar.',
-      'Stok — cari bahan': 'Alias → Tomat',
-      'Stok — habis': 'bahan sudah habis',
-      'Rekomendasi kosong': 'Belum ada resep yang cocok.',
     };
     for (final entry in cases.entries) {
       nav.pushNamed(entry.key);

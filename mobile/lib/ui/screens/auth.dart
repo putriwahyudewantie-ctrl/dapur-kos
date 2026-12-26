@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../common.dart';
-import '../drawers/add_ingredient.dart';
 import '../screen_spec.dart';
 
 String _d(BuildContext c, String key, String fallback) {
@@ -465,29 +464,5 @@ final Map<String, ScreenSpec> authScreens = {
         ),
       ];
     },
-  ),
-  'Dapur masih kosong': ScreenSpec(
-    body: (c) => [
-      gap(80),
-      Center(child: emptyIllustration(Icons.soup_kitchen_outlined)),
-      gap(70),
-      const Center(
-        child: Text(
-          'Dapur masih kosong.',
-          style: TextStyle(fontFamily: 'Georgia', fontSize: 32, color: cInk),
-        ),
-      ),
-      gap(16),
-      const Center(
-        child: Text(
-          'Tambahkan beberapa bahan. Setelah itu kami carikan resep yang bisa langsung dimasak.',
-          textAlign: TextAlign.center,
-          style: AppTheme.sub,
-        ),
-      ),
-      gap(110),
-      NeuButton('Tambah bahan pertama', onTap: () => showAddIngredientDrawer(c)),
-      NeuLink('Nanti saja', onTap: () => Navigator.of(c).pushNamed('Stok kosong')),
-    ],
   ),
 };

@@ -58,11 +58,14 @@ class NeuLink extends StatelessWidget {
   const NeuLink(this.label, {super.key, this.onTap, this.color = cBody, this.align = TextAlign.center});
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Text(label, textAlign: align, style: AppTheme.link.copyWith(color: color)),
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+            child: Text(label, textAlign: align, style: AppTheme.link.copyWith(color: color)),
+          ),
         ),
       );
 }

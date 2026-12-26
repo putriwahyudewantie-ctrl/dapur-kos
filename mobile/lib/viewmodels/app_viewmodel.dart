@@ -15,6 +15,9 @@ class AppViewModel extends ChangeNotifier {
   final Map<String, String> _errors = {};
   bool _authInitializing = true;
   bool _authBusy = false;
+  bool _domainLoading = false;
+  String? _domainError;
+  Future<void> Function()? _domainRetry;
   AuthUser? _currentUser;
   AuthSession? _currentSession;
   List<AuthSession> _sessions = const [];
@@ -31,6 +34,8 @@ class AppViewModel extends ChangeNotifier {
   String get authDestination => _currentUser?.emailVerified == true ? 'Beranda' : 'Verifikasi email';
   bool get authInitializing => _authInitializing;
   bool get authBusy => _authBusy;
+  bool get domainLoading => _domainLoading;
+  String? get domainError => _domainError;
   AuthUser? get currentUser => _currentUser;
   String get displayName {
     final user = _currentUser;
@@ -195,31 +200,12 @@ class AppViewModel extends ChangeNotifier {
     return [RecipeIngredient(recipe.missing, 'secukupnya')];
   }
 
-  List<({PantryItem? item, String displayName, String meta, bool isAlias})> searchPantry(String query) {
+  bool matchesPantryQuery(String query, String itemName) {
     final q = query.trim().toLowerCase();
-    if (q.isEmpty) {
-      return activePantry.map((p) => (item: p, displayName: p.name, meta: p.amountLabel, isAlias: false)).toList();
-    }
-    final results = <({PantryItem? item, String displayName, String meta, bool isAlias})>[];
-    final seen = <String>{};
-    for (final p in _repo.pantry) {
-      if (p.name.toLowerCase().contains(q)) {
-        results.add((item: p, displayName: p.name, meta: p.amountLabel, isAlias: false));
-        seen.add(p.name.toLowerCase());
-      }
-    }
-    for (final entry in _aliases.entries) {
-      if (entry.key.contains(q)) {
-        final canonical = entry.value;
-        if (entry.key == canonical.toLowerCase()) continue;
-        final matchedItem = _repo.pantry.where((p) => p.name.toLowerCase() == canonical.toLowerCase()).firstOrNull;
-        if (matchedItem != null) {
-          final label = entry.key[0].toUpperCase() + entry.key.substring(1);
-          results.add((item: matchedItem, displayName: label, meta: 'Alias → $canonical', isAlias: true));
-        }
-      }
-    }
-    return results;
+    if (q.isEmpty) return true;
+    final canonical = normalizeName(itemName).toLowerCase();
+    if (canonical.contains(q) || itemName.toLowerCase().contains(q)) return true;
+    return _aliases.entries.any((entry) => entry.value.toLowerCase() == canonical && entry.key.contains(q));
   }
 
   List<Recipe> searchRecipes(String query) {
@@ -267,6 +253,44 @@ class AppViewModel extends ChangeNotifier {
     _errors.remove(key);
     _errors.remove('auth');
     notifyListeners();
+  }
+
+  void setDomainLoading(bool value) {
+    _domainLoading = value;
+    if (value) _domainError = null;
+    notifyListeners();
+  }
+
+  void setDomainError(String message, {Future<void> Function()? retry}) {
+    _domainError = message;
+    _domainRetry = retry;
+    _domainLoading = false;
+    notifyListeners();
+  }
+
+  Future<bool> runDomainAction(Future<bool> Function() action) async {
+    setDomainLoading(true);
+    try {
+      return await action();
+    } catch (_) {
+      _domainError = 'Perubahan belum tersimpan.';
+      return false;
+    } finally {
+      _domainLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> retryDomain() async {
+    final retry = _domainRetry;
+    _domainRetry = null;
+    _domainError = null;
+    notifyListeners();
+    if (retry == null) return;
+    await runDomainAction(() async {
+      await retry();
+      return true;
+    });
   }
 
   void seedDraft(Map<String, String> values) {

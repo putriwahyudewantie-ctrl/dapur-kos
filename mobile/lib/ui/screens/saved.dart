@@ -24,7 +24,7 @@ final Map<String, ScreenSpec> savedScreens = {
           ...recipes.map(
             (r) => ListRow(
               title: r.name,
-              meta: 'Difavoritkan · ${r.scoreLabel}',
+              meta: 'Difavoritkan · ${r.servings} porsi',
               photo: r.photo,
               icon: Icons.favorite,
               iconFilled: true,
@@ -32,7 +32,7 @@ final Map<String, ScreenSpec> savedScreens = {
               onIconTap: () => vm.toggleFavorite(r.name),
               onTap: () {
                 vm.selectRecipe(r.name);
-                Navigator.of(c).pushNamed(r.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan');
+                Navigator.of(c).pushNamed('Detail resep');
               },
             ),
           ),

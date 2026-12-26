@@ -88,7 +88,7 @@ Future<T?> showBottomDrawer<T>(
         height: height ?? MediaQuery.sizeOf(context).height * 0.86,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: frameWidth),
+            constraints: const BoxConstraints(maxWidth: 520),
             child: BottomDrawer(
               title: title,
               children: children,

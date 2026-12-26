@@ -64,10 +64,13 @@ class PantryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 72),
+        child: Semantics(
+          button: true,
+          label: '$name, $meta',
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 72),
             padding: const EdgeInsets.all(8),
             decoration: neuDecoration(radius: radiusRow),
             child: Row(
@@ -97,6 +100,7 @@ class PantryRow extends StatelessWidget {
                 ),
               ],
             ),
+          ),
           ),
         ),
       );
@@ -143,10 +147,13 @@ class ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 68),
+        child: Semantics(
+          button: true,
+          label: '$title, $meta',
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 68),
             padding: const EdgeInsets.all(8),
             decoration: neuDecoration(radius: radiusRow),
             child: Row(
@@ -189,19 +196,27 @@ class ListRow extends StatelessWidget {
                     ),
                   ),
                 if (icon != null)
-                  GestureDetector(
-                    onTap: onIconTap,
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: Icon(
-                        icon,
-                        size: 20,
-                        color: iconFilled ? cAccentStrong : (iconColor ?? cInk),
+                  Semantics(
+                    button: true,
+                    label: icon == Icons.favorite
+                        ? 'Hapus dari favorit'
+                        : (icon == Icons.favorite_border ? 'Tambah ke favorit' : 'Aksi'),
+                    child: InkWell(
+                      onTap: onIconTap,
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(
+                          icon,
+                          size: 20,
+                          color: iconFilled ? cAccentStrong : (iconColor ?? cInk),
+                        ),
                       ),
                     ),
                   ),
               ],
             ),
+          ),
           ),
         ),
       );
@@ -225,10 +240,13 @@ class ProfileMenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 54),
+        child: Semantics(
+          button: true,
+          label: title,
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 54),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             decoration: neuDecoration(radius: radiusRow),
             child: Row(
@@ -249,6 +267,7 @@ class ProfileMenuRow extends StatelessWidget {
                 const Icon(Icons.arrow_forward, size: 18, color: cInk),
               ],
             ),
+          ),
           ),
         ),
       );
@@ -311,13 +330,17 @@ class HistoryRow extends StatelessWidget {
                 ),
               ),
               if (!undone)
-                GestureDetector(
-                  onTap: onUndo,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    child: Text(
-                      'Batalkan',
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cDanger),
+                Semantics(
+                  button: true,
+                  label: 'Batalkan catatan masak $recipeName',
+                  child: GestureDetector(
+                    onTap: onUndo,
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                      child: Text(
+                        'Batalkan',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cDanger),
+                      ),
                     ),
                   ),
                 ),
