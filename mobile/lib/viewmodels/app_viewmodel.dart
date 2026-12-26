@@ -21,9 +21,8 @@ class AppViewModel extends ChangeNotifier {
 
   List<PantryItem> get pantry => List.unmodifiable(_repo.pantry);
   List<PantryItem> get activePantry => _repo.pantry.where((p) => !p.isOutOfStock).toList();
-  List<PantryItem> get outOfStock => _repo.pantry.where((p) => p.isOutOfStock).toList();
   List<Recipe> get recipes => List.unmodifiable(_repo.recipes);
-  List<Recipe> get allSearchableRecipes => List.unmodifiable([..._repo.recipes, ..._repo.searchCatalogExtras]);
+  List<Recipe> get allSearchableRecipes => List.unmodifiable(_repo.recipes);
   List<CookedLog> get cookedLogs => List.unmodifiable(_repo.cookedLogs);
   List<StockDelta> get lastCookDeltas => List.unmodifiable(_repo.lastCookDeltas);
   MealPlan? get plan => _repo.plan;
@@ -51,7 +50,6 @@ class AppViewModel extends ChangeNotifier {
   String get selectedRecipeName => _repo.selectedRecipeName;
   String get selectedCookLogId => _repo.selectedCookLogId;
   String? get selectedMealEntryId => _repo.selectedMealEntryId;
-  String get outOfStockLabel => '${outOfStock.length} bahan sudah habis';
 
   static const Map<String, String> _aliases = {
     'baput': 'Bawang putih',
@@ -227,10 +225,7 @@ class AppViewModel extends ChangeNotifier {
   List<Recipe> searchRecipes(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return allSearchableRecipes;
-    return allSearchableRecipes.where((r) {
-      if (r.name.toLowerCase().contains(q)) return true;
-      return r.ingredients.any((i) => i.name.toLowerCase().contains(q));
-    }).toList();
+    return allSearchableRecipes.where((r) => r.name.toLowerCase().contains(q)).toList();
   }
 
   bool isShoppingChecked(String name) => _repo.shoppingChecked.contains(name);

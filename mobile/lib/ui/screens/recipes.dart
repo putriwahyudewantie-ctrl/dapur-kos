@@ -20,6 +20,9 @@ final Map<String, ScreenSpec> recipeScreens = {
       final vm = AppScope.of(c);
       final featured = vm.featuredRecipe;
       final byFavorites = _d(c, 'recipeSort', 'default') == 'favorit';
+      final typed = _d(c, 'recipeQuery', '');
+      final query = typed.trim().toLowerCase();
+      final filtering = query.isNotEmpty;
       final listed = [...vm.recipes];
       if (byFavorites) {
         listed.sort((a, b) {
@@ -27,51 +30,55 @@ final Map<String, ScreenSpec> recipeScreens = {
           return diff == 0 ? a.name.compareTo(b.name) : diff;
         });
       }
+      final shown = filtering ? listed.where((r) => r.name.toLowerCase().contains(query)).toList() : listed;
       return [
         const DisplayTitle('Resep untuk', highlight: 'kamu.'),
         gap(16),
         SearchBox(
+          value: typed,
           hint: 'Cari resep...',
-          onTap: () => Navigator.of(c).pushNamed('Resep — cari'),
+          onChanged: (v) => vm.setDraft('recipeQuery', v),
         ),
         gap(16),
-        GestureDetector(
-          onTap: () {
-            vm.selectRecipe(featured.name);
-            Navigator.of(c).pushNamed(featured.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan');
-          },
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: neuDecoration(radius: radiusCard),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(radiusRow),
-                  child: Image.asset(featured.photo, height: 154, width: double.infinity, fit: BoxFit.cover),
-                ),
-                gap(8),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(featured.name, style: AppTheme.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      gap(4),
-                      metaText('Paling banyak disukai · ${vm.favoriteCount(featured.name)} favorit'),
-                    ],
+        if (!filtering) ...[
+          GestureDetector(
+            onTap: () {
+              vm.selectRecipe(featured.name);
+              Navigator.of(c).pushNamed(featured.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan');
+            },
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: neuDecoration(radius: radiusCard),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(radiusRow),
+                    child: Image.asset(featured.photo, height: 154, width: double.infinity, fit: BoxFit.cover),
                   ),
-                ),
-              ],
+                  gap(8),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(featured.name, style: AppTheme.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        gap(4),
+                        metaText('Paling banyak disukai · ${vm.favoriteCount(featured.name)} favorit'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        gap(10),
-        NeuLink('Lihat resep favorit kamu ›', onTap: () => Navigator.of(c).pushNamed('Resep favorit')),
-        gap(20),
+          gap(10),
+          NeuLink('Lihat resep favorit kamu ›', onTap: () => Navigator.of(c).pushNamed('Resep favorit')),
+          gap(20),
+        ],
         Row(
           children: [
-            Text('Semua resep', style: AppTheme.section),
+            Text(filtering ? 'Hasil pencarian' : 'Semua resep', style: AppTheme.section),
             const Spacer(),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -81,20 +88,26 @@ final Map<String, ScreenSpec> recipeScreens = {
           ],
         ),
         gap(10),
-        ...listed.map(
-          (r) => ListRow(
-            title: r.name,
-            meta: '${r.servings} porsi · ${vm.favoriteCount(r.name)} favorit',
-            photo: r.photo,
-            icon: vm.isFavorite(r.name) ? Icons.favorite : Icons.favorite_border,
-            iconFilled: vm.isFavorite(r.name),
-            onIconTap: () => vm.toggleFavorite(r.name),
-            onTap: () {
-              vm.selectRecipe(r.name);
-              Navigator.of(c).pushNamed(r.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan');
-            },
+        if (filtering && shown.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: metaText('Tidak ada resep yang cocok dengan "${typed.trim()}".'),
+          )
+        else
+          ...shown.map(
+            (r) => ListRow(
+              title: r.name,
+              meta: '${r.servings} porsi · ${vm.favoriteCount(r.name)} favorit',
+              photo: r.photo,
+              icon: vm.isFavorite(r.name) ? Icons.favorite : Icons.favorite_border,
+              iconFilled: vm.isFavorite(r.name),
+              onIconTap: () => vm.toggleFavorite(r.name),
+              onTap: () {
+                vm.selectRecipe(r.name);
+                Navigator.of(c).pushNamed(r.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan');
+              },
+            ),
           ),
-        ),
       ];
     },
   ),
@@ -151,45 +164,6 @@ final Map<String, ScreenSpec> recipeScreens = {
       gap(8),
       NeuButton('Lihat semua resep', primary: false, onTap: () => Navigator.of(c).pushNamed('Resep')),
     ],
-  ),
-  'Resep — cari': ScreenSpec(
-    title: 'Cari resep',
-    back: true,
-    body: (c) {
-      final vm = AppScope.of(c);
-      final query = _d(c, 'searchResep', 'pisang');
-      final results = vm.searchRecipes(query);
-      return [
-        SearchBox(
-          value: query,
-          hint: 'Cari resep',
-          onChanged: (v) => vm.setDraft('searchResep', v),
-          trailing: NeuLink('Batal', color: cBody, onTap: () => Navigator.of(c).pop()),
-        ),
-        gap(16),
-        if (results.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: metaText('Tidak ada resep yang cocok dengan "$query".'),
-          )
-        else
-          ...results.map(
-            (r) => ListRow(
-              title: r.name,
-              meta: '${r.available} dari ${r.total} bahan',
-              photo: r.photo,
-              trailingText: r.shortScore,
-              icon: vm.isFavorite(r.name) ? Icons.favorite : Icons.favorite_border,
-              iconFilled: vm.isFavorite(r.name),
-              onIconTap: () => vm.toggleFavorite(r.name),
-              onTap: () {
-                vm.selectRecipe(r.name);
-                Navigator.of(c).pushNamed(r.missing.isEmpty ? 'Detail resep' : 'Detail resep — kurang satu bahan');
-              },
-            ),
-          ),
-      ];
-    },
   ),
   'Detail resep': ScreenSpec(
     title: 'Detail resep',

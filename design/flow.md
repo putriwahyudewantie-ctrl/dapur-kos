@@ -236,7 +236,7 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Stok
 
 - **Tujuan:** halaman `Dapur` untuk melihat dan mengelola seluruh stok per akun tanpa batas jumlah.
-- **Blok:** header back + judul `Dapur` + FAB chef kanan; judul `Stok dapur.`; ringkasan `7 bahan tersimpan`; search field ketik langsung dengan kontrol urutan di dalamnya (`Urutan | Sisa ↑ | Sisa ↓`); daftar baris stok lengkap (nama + jumlah, tanpa chip status, di-scroll); tombol `Tambah bahan`; link `Lihat bahan habis`.
+- **Blok:** header back + judul `Dapur` + FAB chef kanan; judul `Stok dapur.`; ringkasan `7 bahan tersimpan`; search field ketik langsung dengan kontrol urutan di dalamnya (`Urutan | Sisa ↑ | Sisa ↓`); daftar baris stok lengkap (nama + jumlah, tanpa chip status, di-scroll); tombol `Tambah bahan`.
 - **Konten:** baris `Tomat · 3 buah`; `Kangkung · 1 iket`; `Ayam · 2 potong`; `Telur · 6 butir`; `Bawang putih · 5 siung`, dan seterusnya. Saat mengetik `tom`, hanya `Tomat · 3 buah` yang tampil; jika tidak ada yang cocok tampil `Tidak ada bahan di stok yang cocok.`
 - **Komponen:** back button, judul header, FAB chef, display, search field inline, select, baris stok, tombol utama, link.
 - **Interaksi:**
@@ -249,9 +249,8 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 | Kontrol urutan di search | onSelected | sort sisa stok ASC/DESC | tetap di `Stok` |
 | Baris Tomat / Kangkung / Ayam / Telur / Terigu / Bawang | onClick | navigate push | Detail bahan |
 | Tombol `Tambah bahan` | onClick | navigate | Tambah bahan |
-| `Lihat bahan habis (N) ›` | onClick | navigate push | Stok — habis |
 
-- **Catatan:** user story 2, 20. Dibuka dari `Beranda` lewat `Lihat semua stok ›` (keputusan §14.26). Pencarian dilakukan di tempat, **hanya memfilter stok milik akun ini** dengan normalisasi nama/alias (`baput` → `Bawang putih`), tidak berpindah layar dan tidak mencari katalog global; saat tidak ada hasil, tombol `Tambah bahan` membuka katalog global. Link habis disembunyikan saat query aktif. Tidak memakai tab bar; daftar tidak di-limit dan di-scroll. Bila stok kosong, tampilkan state `Stok kosong` (`Belum ada stok.` + `Tambah bahan`). Tidak ada chip filter maupun chip status stok.
+- **Catatan:** user story 2. Dibuka dari `Beranda` lewat `Lihat semua stok ›` (keputusan §14.26). Pencarian dilakukan di tempat, **hanya memfilter stok milik akun ini** dengan normalisasi nama/alias (`baput` → `Bawang putih`), tidak berpindah layar dan tidak mencari katalog global; saat tidak ada hasil, tombol `Tambah bahan` membuka katalog global. Tidak memakai tab bar; daftar tidak di-limit dan di-scroll. Bila stok kosong, tampilkan state `Stok kosong` (`Belum ada stok.` + `Tambah bahan`). Tidak ada chip filter maupun chip status stok.
 
 #### Stok kosong
 
@@ -375,24 +374,24 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Resep
 
 - **Tujuan:** katalog resep kurasi sebagai inspirasi.
-- **Blok:** header wordmark + FAB chef; judul `Resep untuk kamu.` dengan `kamu` kuning; search field tanpa ikon filter; satu kartu unggulan `Pancake Pisang Madu` foto 3:2 + judul + helper `Paling banyak disukai · 12 favorit` (tanpa bookmark, bukan carousel); `Lihat resep favorit kamu ›`; judul section `Semua resep` + tautan `Paling disukai ›` (mengurutkan daftar dari favorit terbanyak, tap lagi kembali ke `Urutan tersimpan ›`); daftar seluruh resep (foto, judul, `2 porsi · N favorit`, heart); tab bar `Resep` aktif.
-- **Komponen:** kartu media unggulan, kartu baris daftar, heart.
+- **Blok:** header wordmark + FAB chef; judul `Resep untuk kamu.` dengan `kamu` kuning; search field ketik langsung tanpa ikon filter; satu kartu unggulan `Pancake Pisang Madu` foto 3:2 + judul + helper `Paling banyak disukai · 12 favorit` (tanpa bookmark, bukan carousel); `Lihat resep favorit kamu ›`; judul section `Semua resep` + tautan `Paling disukai ›` (mengurutkan daftar dari favorit terbanyak, tap lagi kembali ke `Urutan tersimpan ›`); daftar seluruh resep (foto, judul, `2 porsi · N favorit`, heart); tab bar `Resep` aktif. Saat query aktif, kartu unggulan dan link favorit disembunyikan, judul section menjadi `Hasil pencarian`, dan hanya baris yang cocok yang tampil.
+- **Komponen:** kartu media unggulan, search field inline, kartu baris daftar, heart.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
 | FAB chef | onClick | navigate push | Rekomendasi |
-| Search field | onClick | navigate push | Resep — cari |
+| Search field | onChanged | filter inline daftar `Semua resep` berdasarkan nama resep | tetap di `Resep` |
 | Kartu unggulan | onClick | navigate push | Detail resep — kurang satu bahan |
 | `Lihat resep favorit kamu ›` | onClick | navigate push | Resep favorit |
 | `Paling disukai ›` / `Urutan tersimpan ›` | onClick | sort daftar favorit / asli | tetap di layar |
-| Baris resep di `Semua resep` | onClick | navigate push | Detail resep / Detail resep — kurang satu bahan |
+| Baris resep di `Semua resep` / `Hasil pencarian` | onClick | navigate push | Detail resep / Detail resep — kurang satu bahan |
 | Heart | onClick | setVariable `favorit` | tetap di layar |
 | Tab `Beranda` | onClick | navigate | Beranda |
 | Tab `Rencana` | onClick | navigate | Rencana |
 | Tab `Profil` | onClick | navigate | Profil |
 
-- **Catatan:** user story 7, 26. Search field menuju frame `Resep — cari` (keputusan §14.2). Halaman ini adalah katalog lengkap: hero favorit global + seluruh resep dengan meta porsi/favorit. Ranking stok tidak diulang di sini (keputusan §14.33); pintu ke `Rekomendasi` adalah FAB chef.
+- **Catatan:** user story 7, 26. Pencarian resep dilakukan di tempat tanpa pindah layar (keputusan §14.2, §14.34): hanya mencocokkan **nama resep** dari daftar `Semua resep`, bukan nama bahan. Halaman ini adalah katalog lengkap: hero favorit global + seluruh resep dengan meta porsi/favorit. Ranking stok tidak diulang di sini (keputusan §14.33); pintu ke `Rekomendasi` adalah FAB chef.
 
 #### Rekomendasi
 
@@ -454,19 +453,6 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 | `Tetap tambah ke rencana` | onClick | navigate | Tambah ke rencana |
 
 - **Catatan:** user story 9, 23, 24. Jangan menyembunyikan resep hanya karena kurang satu bahan.
-
-#### Resep — cari
-
-- **Tujuan:** mencari resep berdasarkan nama resep atau bahan (keputusan §14.2).
-- **Blok:** header back + judul `Cari resep`; search field aktif berisi `pisang`, tanpa ikon filter; tombol `Batal`; hasil `Pancake Pisang Madu · 4 dari 6 bahan`, `Pisang Goreng · 3 dari 4 bahan`.
-- **Interaksi:**
-
-| Elemen | Trigger | Aksi | Tujuan |
-|---|---|---|---|
-| Back / `Batal` | onClick | navigate back | Resep |
-| Baris hasil | onClick | navigate push | Detail resep / Detail resep — kurang satu bahan |
-
-- **Catatan:** user story 7. Pintu cari resep tidak lagi memakai `Stok — cari bahan`.
 
 #### Tambah ke rencana (overlay)
 
@@ -731,12 +717,6 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 
 - **Catatan:** user story 17. Token di perangkat dihapus; data server tidak.
 
-#### Stok — habis
-
-- **Tujuan:** daftar bahan yang jumlahnya sudah habis, dibedakan dari `Stok kosong` (akun baru).
-- **Blok:** header back terpusat; judul `Bahan habis.`; ringkasan `2 bahan sudah habis`; baris `Madu · 0 g · tidak ada resep lain` dan `Saus sambal botolan · 0 botol · bahan pribadi`; tombol utama `Tambah bahan`.
-- **Interaksi:** Back → Stok; `Tambah bahan` → Tambah bahan.
-
 #### Lupa kata sandi
 
 - **Tujuan:** meminta tautan reset saat kata sandi terlupa (membatalkan §14.1).
@@ -802,7 +782,6 @@ Beranda → [Lihat semua stok ›] → Stok
 Beranda → [Foto / rekomendasi] → Detail resep → [Tambah ke rencana] → Planner
 Beranda → [Sisa stokmu] → Detail bahan
 Stok → [cari inline] → Detail bahan
-Stok → [Habis] → Stok — habis → [Tambah bahan]
 Stok → [Tambah bahan] → Stok tersimpan → Stok
 Stok → Rekomendasi → Detail resep → [Tambah ke rencana] → Planner
 Planner → [Pilih resep] → Planner
@@ -914,12 +893,12 @@ Setiap batch dirender dulu sebelum batch berikutnya. Kalau proporsi atau warna m
 - Tombol "sudah dimasak" tidak bisa memotong stok dua kali.
 - Prototype HTML bisa diklik dari Splash sampai Keluar; setiap elemen yang terlihat seperti tombol, chip, tab, atau baris memiliki wiring; tidak ada tautan ke frame yang dihapus; enam fitur tambahan punya jalur klik sendiri.
 
-## 14. Keputusan (sudah diputuskan 2026-12-20, diperbarui 2026-12-21)
+## 14. Keputusan (sudah diputuskan 2026-12-20, diperbarui 2026-12-26)
 
 User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 
 1. **Lupa kata sandi** — keputusan lama dibatalkan: link ditambahkan di `Masuk`, frame `Lupa kata sandi` dan toast `Tautan terkirim` tersedia.
-2. **Cari resep** — frame `Resep — cari` ditambahkan; `Resep → Search field` menuju ke sana, bukan ke `Stok — cari bahan`.
+2. **Cari resep** — pencarian resep dilakukan inline di `Resep` tanpa pindah layar; lihat pembatalan frame `Resep — cari` di §14.34.
 3. **Riwayat masak** — frame `Riwayat masak` ditambahkan berisi tiga catatan; `Sudah ditandai → Lihat riwayat` menuju ke sana.
 4. **Stok & satuan / Akun & keamanan** — `Akun & keamanan` kini menuju `Ubah profil`; `Stok & satuan` tetap ke `Tentang normalisasi`.
 5. **Date picker** — cukup segmented `Hari ini | Kemarin | Pilih tanggal` di sheet; tidak ada sub-sheet tersendiri.
@@ -929,7 +908,7 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 9. **Satuan bahan** — input utama memakai satuan wajar di dapur (`butir`, `buah`, `iket`, `potong`, `genggam`, `sendok`). Gram/kg hanya perkiraan opsional di belakang layar untuk perhitungan; contoh `1 iket ≈ 100 g`, `3 buah ≈ 300 g`. Tampilan stok, detail bahan, dan sheet tambah/ubah memakai satuan wajar.
 10. **Hapus rencana** — tersedia dari `Rencana`; tidak memotong stok dan tidak menghapus riwayat masak.
 11. **Batalkan catatan masak** — tersedia per baris di `Riwayat masak`; stok dikembalikan sekali dan idempoten.
-12. **Stok habis** — dipisahkan dari `Stok kosong`; `Stok kosong` untuk akun baru, `Stok — habis` untuk bahan dengan jumlah 0.
+12. ~~**Stok habis**~~ — dibatalkan 26 Des 2026 oleh §14.35; `Stok kosong` tetap untuk akun baru.
 13. ~~**Pengingat kedaluwarsa**~~ — dibatalkan 23 Des 2026 oleh §14.32 (estimasi kedaluwarsa dihapus).
 14. **Chrome perangkat** — status bar (jam/sinyal/baterai) dan home indicator (garis bawah) tidak digambar di frame mana pun; disediakan perangkat saat di-run. Layer terkait sudah dihapus dari FigCraft.
 15. **Field akun** — email dan kata sandi pada `Masuk`/`Daftar`/`Lupa kata sandi` hanya contoh: field dikosongkan dan contoh ditampilkan sebagai placeholder.
@@ -943,7 +922,7 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 23. **Planner tetap di MVP (22 Des)** — PRD dipertahankan; rencana 3/5/7 hari tetap masuk MVP dan dikerjakan belakangan setelah stok, rekomendasi, dan favorit.
 24. **Wallpaper Splash (23 Des)** — ilustrasi panci yang kabur diganti foto nasi goreng dari Unsplash (bukan AI-generate), penuh 390×844 dengan scrim krem di bawah; layout judul/tombol diturunkan ke y≈564/676. Hanya `Splash` yang memakai wallpaper; layar lain tetap kanvas krem polos.
 25. **Sambutan & rekomendasi (23 Des)**: `Beranda` menyapa `Halo, {nama}.` satu baris dan menampilkan section `Masak hari ini` berisi 2–3 baris resep yang 100% bisa dimasak dari stok (urutan deterministik yang sama dengan `Rekomendasi`) plus `Lihat semua ›`. Tidak memakai carousel karena hanya satu kartu terlihat dan butuh swipe; daftar baris lebih mudah dipindai. Baris tidak memuat resep yang kurang bahan; bila belum ada yang cocok tampil ajakan tambah bahan, bila stok kosong tampil state `Dapur masih kosong`.
-26. **Pemisahan `Beranda` dan `Dapur` (23 Des)** — tab bar tetap 4 item: `Beranda · Resep · Rencana · Profil`. `Beranda` adalah layar pertama setelah login / tiap buka aplikasi, berisi sambutan, daftar rekomendasi `Masak hari ini`, dan ringkasan `Sisa stokmu` (3 baris pertama + `Lihat semua stok ›`). `Dapur` bukan tab melainkan halaman tersendiri (`Stok`) yang dibuka dari `Beranda`, berisi daftar lengkap seluruh stok tanpa limit, search, `Tambah bahan`, dan `Lihat bahan habis`. Tidak ada endpoint/perubahan skema baru; backend tetap menyajikan stok dan rekomendasi deterministik yang sama.
+26. **Pemisahan `Beranda` dan `Dapur` (23 Des)** — tab bar tetap 4 item: `Beranda · Resep · Rencana · Profil`. `Beranda` adalah layar pertama setelah login / tiap buka aplikasi, berisi sambutan, daftar rekomendasi `Masak hari ini`, dan ringkasan `Sisa stokmu` (3 baris pertama + `Lihat semua stok ›`). `Dapur` bukan tab melainkan halaman tersendiri (`Stok`) yang dibuka dari `Beranda`, berisi daftar lengkap seluruh stok tanpa limit, search, dan `Tambah bahan`. Tidak ada endpoint/perubahan skema baru; backend tetap menyajikan stok dan rekomendasi deterministik yang sama.
 27. **Cari stok inline, katalog global saat tambah bahan (23 Des)** — field cari di `Stok` langsung bisa diketik dan memfilter daftar stok milik akun ini (dengan normalisasi alias), tanpa pindah ke `Stok — cari bahan`. Pencarian katalog global hanya ada di sheet `Tambah bahan`.
 28. **Drawer reusable (23 Des)** — `Tambah bahan` dan `Tambah bahan pribadi` tidak lagi route/sheet penuh, melainkan dibuka sebagai drawer (`showModalBottomSheet` + komponen `BottomDrawer` di `mobile/lib/ui/design/drawer.dart`) di atas layar saat ini, dengan helper `showBottomDrawer`. Drawer dipakai berulang untuk form cepat; route lama `Tambah bahan`/`Tambah bahan pribadi` dihapus.
 29. **Select, bukan button group (23 Des)** — pilihan bahan diambil dari seluruh katalog lewat select (`SelectBox`, `mobile/lib/ui/design/select.dart`) dan satuan memakai select (satuan default bahan + `gram`), agar hemat tempat dan tetap nyaman saat stok banyak.
@@ -951,6 +930,8 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 31. ~~**Tanggal beli**~~ — dibatalkan 23 Des 2026 oleh §14.32.
 32. **Estimasi kedaluwarsa dihapus (23 Des)** — pengguna menilai sendiri kapan bahan layak dipakai dan estimasi otomatis tidak bisa dijamin akurat. Dihapus dari UI, ranking, API, dan DB: `ingredients.shelf_life_days`, `pantry_items.purchased_at/exact_expiry`, `cooked_log_items.purchased_at/exact_expiry`, tabel `user_preferences`, endpoint `/users/me/preferences`, frame `Stok — segera dipakai` dan `Pengingat kedaluwarsa`, serta date picker di drawer tambah bahan. Skor resep kini murni rasio bahan tersedia. Migrasi: `9c1e4b8a7d2f`.
 33. **Resep = katalog lengkap, bukan rekomendasi stok (23 Des)** — section `Resep unggulan` di halaman `Resep` diganti daftar `Semua resep` (seluruh katalog dengan meta porsi/favorit dan heart, bisa diurutkan `Paling disukai ›`), karena versi lamanya menduplikasi rekomendasi stok sambil memakai label favorit global yang salah. Ranking stok tetap di `Beranda` (ringkas) dan `Rekomendasi` (lengkap). Tidak ada carousel di layar mana pun.
+34. **Cari resep inline, nama resep saja (26 Des)** — frame `Resep — cari` dibatalkan; search field di `Resep` diketik langsung dan memfilter daftar `Semua resep` (= seluruh katalog resep mock, satu daftar tanpa katalog tersembunyi) berdasarkan **nama resep saja** (bukan nama bahan), tanpa pindah layar. Saat query aktif, kartu unggulan dan link favorit disembunyikan; judul section menjadi `Hasil pencarian`. Aturan nama saja juga berlaku untuk picker `Pilih resep` di planner.
+35. **Fitur `Lihat bahan habis` dihapus (26 Des)** — link `Lihat bahan habis (N) ›` di `Stok`, route `Stok — habis`, getter `outOfStock`/`outOfStockLabel`, serta PRD user story 20 dan spec story 43 dihapus. Stok dengan jumlah 0 tetap tersaring dari `activePantry` tetapi tidak punya tampilan khusus. Tidak ada perubahan endpoint atau skema.
 
 ## 15. Changelog
 
@@ -973,3 +954,4 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 - 2026-12-23: keputusan §14.28–31 — `Tambah bahan`/`Tambah bahan pribadi` jadi drawer reusable (`BottomDrawer`) tanpa pindah layar, pilihan bahan/satuan memakai select (`SelectBox`), daftar stok bisa diurutkan sisa stok ASC/DESC, dan `Pilih tanggal` benar-benar membuka date picker.
 - 2026-12-23: keputusan §14.33 — section `Resep unggulan` di `Resep` diganti daftar `Semua resep` karena versi lama menduplikasi `Beranda` dengan label yang salah; hero favorit global tetap, dan carousel Beranda diganti daftar baris karena hanya satu kartu terlihat per geser.
 - 2026-12-23: keputusan §14.32 — estimasi kedaluwarsa dihapus menyeluruh (UI, ranking, API, kolom DB, `user_preferences`); frame `Stok — segera dipakai` dan `Pengingat kedaluwarsa` dihapus, `Pilih tanggal` ikut dihapus, dan skor rekomendasi menjadi rasio bahan murni.
+- 2026-12-26: keputusan §14.34–35 — cari resep jadi inline di `Resep` (nama resep saja, dari daftar `Semua resep`, tanpa frame `Resep — cari`), dan fitur `Lihat bahan habis` / `Stok — habis` dihapus dari UI, ViewModel, PRD, dan spec.

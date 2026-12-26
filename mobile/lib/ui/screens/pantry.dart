@@ -96,8 +96,6 @@ final Map<String, ScreenSpec> pantryScreens = {
           ),
         gap(6),
         NeuButton('Tambah bahan', onTap: () => showAddIngredientDrawer(c)),
-        if (!filtering)
-          NeuLink('Lihat bahan habis (${vm.outOfStock.length}) ›', onTap: () => Navigator.of(c).pushNamed('Stok — habis')),
       ];
     },
   ),
@@ -158,34 +156,6 @@ final Map<String, ScreenSpec> pantryScreens = {
         const SoftBanner('Nama yang berbeda tetap dikenali sebagai satu bahan.'),
         gap(14),
         NeuButton('+ Tambah baru', onTap: () => showAddIngredientDrawer(c)),
-      ];
-    },
-  ),
-  'Stok — habis': ScreenSpec(
-    title: 'Stok habis',
-    back: true,
-    body: (c) {
-      final vm = AppScope.of(c);
-      return [
-        const DisplayTitle('Bahan', highlight: 'habis.'),
-        gap(6),
-        metaText(vm.outOfStockLabel),
-        gap(14),
-        ...vm.outOfStock.map(
-          (p) => PantryRow(
-            name: p.name,
-            meta: p.personal
-                ? '0 ${p.unit} · bahan pribadi'
-                : '0 ${p.unit} · dipakai ${vm.recipeUsageCount(p.name)} resep',
-            onTap: () {
-              vm.setDraft('addSelected', p.name);
-              vm.setDraft('addUnit', p.unit);
-              showAddIngredientDrawer(c);
-            },
-          ),
-        ),
-        gap(12),
-        NeuButton('Tambah bahan', onTap: () => showAddIngredientDrawer(c)),
       ];
     },
   ),

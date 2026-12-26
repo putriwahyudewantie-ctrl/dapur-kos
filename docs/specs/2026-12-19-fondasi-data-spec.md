@@ -46,7 +46,7 @@ Aplikasi mobile yang menjadikan **stok pribadi per akun** sebagai pusat. Rekomen
 
 41. Sebagai pengguna, saya ingin menghapus rencana tanpa mengubah stok dan riwayat masak.
 42. Sebagai pengguna, saya ingin membatalkan catatan masak dan mengembalikan stok sekali, dengan jaminan idempoten.
-43. Sebagai pengguna, saya ingin melihat bahan dengan jumlah habis, terpisah dari state akun baru.
+43. ~~Sebagai pengguna, saya ingin melihat bahan dengan jumlah habis, terpisah dari state akun baru.~~ — dibatalkan 26 Des 2026.
 44. Sebagai pengguna, saya ingin mengubah nama dan email akun.
 45. Sebagai pengguna, saya ingin meminta dan memakai tautan reset kata sandi yang sekali pakai dan kedaluwarsa.
 47. Sebagai pengguna, saya ingin menandai dan membatalkan favorit resep, agar daftar `Resep favorit` berisi menu yang saya sukai.

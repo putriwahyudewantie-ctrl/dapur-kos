@@ -90,9 +90,6 @@ class AppRepository {
       ],
       steps: ['Campur terigu dan susu.', 'Tambah pisang dan telur.', 'Panggang sampai keemasan.'],
     ),
-  ];
-
-  final List<Recipe> searchCatalogExtras = [
     const Recipe(
       name: 'Pisang Goreng',
       available: 3,

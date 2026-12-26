@@ -96,9 +96,7 @@
     - Pembatalan mengembalikan stok yang dipotong, hanya sekali per catatan.
     - Catatan yang sudah dibatalkan tidak bisa dibatalkan ulang.
 
-20. **Sebagai pengguna, saya ingin melihat bahan yang habis, agar saya tahu apa yang perlu dibeli.**
-    - Bahan habis dibedakan dari akun yang belum punya stok.
-    - Bahan pribadi yang habis tetap terlihat oleh pemiliknya.
+20. ~~**Sebagai pengguna, saya ingin melihat bahan yang habis, agar saya tahu apa yang perlu dibeli.**~~ — dibatalkan 26 Des 2026; daftar `Lihat bahan habis` dihapus dari UI.
 
 21. **Sebagai pengguna, saya ingin mengubah nama dan email akun, agar data profil tetap akurat.**
     - Perubahan profil tidak mengubah stok, rencana, atau riwayat.
