@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../common.dart';
 import '../screen_spec.dart';
@@ -151,18 +152,29 @@ final Map<String, ScreenSpec> profileScreens = {
         gap(10),
         metaText('Stok dipotong sekali untuk setiap pencatatan.'),
         gap(14),
-        ...vm.cookedLogs.map(
-          (log) => HistoryRow(
-            recipeName: log.recipeName,
-            date: log.date,
-            detail: log.detail,
-            undone: log.undone,
-            onUndo: () {
-              vm.selectCookLog(log.id);
-              Navigator.of(c).pushNamed('Batalkan catatan');
+        if (vm.cookedLogs.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: metaText('Belum ada riwayat masak.', color: cMuted)),
+          )
+        else
+          ...vm.cookedLogs.map(
+            (log) {
+              final detail = log.items.take(2)
+                  .map((i) => '${i.name} ${formatAmountUnit(i.amount, i.unit)}')
+                  .join(', ');
+              return HistoryRow(
+                recipeName: vm.titleForRecipe(log.recipeId ?? ''),
+                date: formatCookedAt(log.cookedAt),
+                detail: detail.isEmpty ? '${log.servings} porsi' : '$detail · ${log.servings} porsi',
+                undone: log.undone,
+                onUndo: () {
+                  vm.selectCookLog(log.id);
+                  Navigator.of(c).pushNamed('Batalkan catatan');
+                },
+              );
             },
           ),
-        ),
         gap(12),
         const SoftBanner('Menandai lagi tidak memotong stok dua kali.', kind: SoftBannerKind.sage),
         gap(18),

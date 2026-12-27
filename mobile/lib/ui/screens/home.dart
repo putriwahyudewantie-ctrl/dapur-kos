@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../common.dart';
@@ -8,7 +9,7 @@ import '../screen_spec.dart';
 
 void _openRecipe(BuildContext c, Recipe recipe) {
   final vm = AppScope.of(c);
-  vm.selectRecipe(recipe.name);
+  vm.selectRecipe(recipe.id);
   Navigator.of(c).pushNamed('Detail resep');
 }
 
@@ -29,10 +30,10 @@ Widget _cookTodayList(BuildContext c, List<Recipe> ready) => Column(
         gap(10),
         ...ready.map(
           (r) => ListRow(
-            title: r.name,
-            meta: '${r.available} dari ${r.total} bahan ada di stok',
-            photo: r.photo,
-            trailingText: r.shortScore,
+            title: r.title,
+            meta: '${r.availableIngredients} dari ${r.totalIngredients} bahan ada di stok',
+            photoUrl: r.primaryImageUrl,
+            trailingText: '${r.availableIngredients}/${r.totalIngredients}',
             onTap: () => _openRecipe(c, r),
           ),
         ),
@@ -40,7 +41,7 @@ Widget _cookTodayList(BuildContext c, List<Recipe> ready) => Column(
     );
 
 Widget _cookTodayEmpty(BuildContext c, Recipe? top) {
-  final missing = top == null ? 0 : top.total - top.available;
+  final missing = top == null ? 0 : top.totalIngredients - top.availableIngredients;
   final hint = missing > 0
       ? 'Tambah $missing bahan lagi untuk membuka resep pertama.'
       : 'Belum ada resep yang bisa langsung dimasak.';
@@ -88,7 +89,7 @@ final Map<String, ScreenSpec> homeScreens = {
           NeuLink('Nanti saja', onTap: () => Navigator.of(c).pushNamed('Stok kosong')),
         ];
       }
-      final ready = vm.recipes.where((r) => r.missing.isEmpty).take(3).toList();
+      final ready = vm.recommendations.where((r) => r.missingIngredients.isEmpty).take(3).toList();
       return [
         RichText(
           text: TextSpan(
@@ -102,7 +103,7 @@ final Map<String, ScreenSpec> homeScreens = {
         gap(6),
         metaText('${activeItems.length} bahan tersimpan'),
         gap(16),
-        if (ready.isNotEmpty) _cookTodayList(c, ready) else _cookTodayEmpty(c, vm.recipes.firstOrNull),
+        if (ready.isNotEmpty) _cookTodayList(c, ready) else _cookTodayEmpty(c, vm.recommendations.firstOrNull),
         gap(20),
         Row(
           children: [
@@ -119,9 +120,9 @@ final Map<String, ScreenSpec> homeScreens = {
         ...activeItems.take(6).map(
           (p) => PantryRow(
             name: p.name,
-            meta: p.amountLabel,
+            meta: '${formatAmountUnit(p.quantity, p.unit)} · ${formatAmountUnit(p.quantityBase, p.baseUnit)}',
             onTap: () {
-              vm.selectIngredient(p.name);
+              vm.selectIngredient(p.id);
               Navigator.of(c).pushNamed('Detail bahan');
             },
           ),

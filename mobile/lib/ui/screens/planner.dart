@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/models.dart';
 import '../common.dart';
 import '../drawers/add_ingredient.dart';
 import '../screen_spec.dart';
@@ -10,19 +12,39 @@ String _d(BuildContext c, String key, String fallback) {
   return v.isEmpty ? fallback : v;
 }
 
-const Map<String, String> _fullDayNames = {
-  'Sen 22': 'Senin, 22 Desember',
-  'Sel 23': 'Selasa, 23 Desember',
-  'Rab 24': 'Rabu, 24 Desember',
-  'Kam 25': 'Kamis, 25 Desember',
-  'Jum 26': 'Jumat, 26 Desember',
-};
+String _dayHeading(DateTime date) =>
+    '${_fullDayName(date.weekday)}, ${date.day} ${_fullMonthName(date.month)}';
 
-String _fmtAmt(double v) {
-  if (v == 0.5) return '½';
-  if (v == v.roundToDouble()) return v.round().toString();
-  return v.toStringAsFixed(1);
-}
+String _fullDayName(int weekday) => const [
+      'Senin',
+      'Selasa',
+      'Rabu',
+      'Kamis',
+      'Jumat',
+      'Sabtu',
+      'Minggu',
+    ][weekday - 1];
+
+String _fullMonthName(int month) => const [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ][month - 1];
+
+String _shortageText(List<Shortage> shortages) =>
+    shortages.map((s) => '${s.name} ${formatAmountUnit(s.shortage, s.unit)}').join(', ');
+
+List<String> _menuTitles(BuildContext c, List<String> recipeIds) =>
+    recipeIds.map((id) => AppScope.of(c).titleForRecipe(id)).toList();
 
 final Map<String, ScreenSpec> plannerScreens = {
   'Tambah ke rencana': ScreenSpec(
@@ -30,18 +52,38 @@ final Map<String, ScreenSpec> plannerScreens = {
     body: (c) {
       final vm = AppScope.of(c);
       final recipe = vm.selectedRecipe;
-      final day = _d(c, 'addDay', 'Sen 22');
-      final preview = vm.remainingPreviewForRecipe(recipe, vm.portions);
+      final days = vm.planDays.take(3).toList();
+      final dayLabel = _d(c, 'addDay', formatDayShort(vm.activeDay));
+      final selectedDay = days.firstWhere(
+        (day) => formatDayShort(day) == dayLabel,
+        orElse: () => days.first,
+      );
+      if (recipe == null || days.isEmpty) {
+        return [
+          SheetScaffold(title: 'Tambah ke rencana', height: 280, children: [
+            metaText('Pilih resep terlebih dahulu.'),
+          ]),
+        ];
+      }
       return [
         SheetScaffold(
           title: 'Tambah ke rencana',
           height: 620,
           children: [
-            ListRow(title: recipe.name, meta: '${vm.portions} porsi', photo: recipe.photo, icon: null),
+            ListRow(
+              title: recipe.title,
+              meta: '${vm.portions} porsi',
+              photoUrl: recipe.primaryImageUrl,
+              icon: null,
+            ),
             gap(16),
             metaText('Hari', color: cInk),
             gap(6),
-            Segmented(options: const ['Sen 22', 'Sel 23', 'Rab 24'], active: day, onChanged: (v) => vm.setDraft('addDay', v)),
+            Segmented(
+              options: days.map(formatDayShort).toList(),
+              active: formatDayShort(selectedDay),
+              onChanged: (v) => vm.setDraft('addDay', v),
+            ),
             gap(16),
             Row(
               children: [
@@ -51,11 +93,12 @@ final Map<String, ScreenSpec> plannerScreens = {
               ],
             ),
             gap(16),
-            SoftBanner(preview, kind: SoftBannerKind.sage),
+            const SoftBanner('Pratinjau hanya simulasi. Stok belum berubah sampai kamu tandai sudah dimasak.', kind: SoftBannerKind.sage),
             gap(18),
-            NeuButton('Tambahkan', onTap: () {
-              vm.addMealToPlan(day, recipe.name, portionsOverride: vm.portions);
-              Navigator.of(c).pushNamed('Planner');
+            NeuButton('Tambahkan', onTap: () async {
+              if (await vm.addMealToPlan(selectedDay, recipe.id, servingsOverride: vm.portions) && c.mounted) {
+                Navigator.of(c).pushNamed('Planner');
+              }
             }),
           ],
         ),
@@ -76,8 +119,12 @@ final Map<String, ScreenSpec> plannerScreens = {
       final activeLabel = 'Aktif ($activeCount)';
       final doneLabel = 'Selesai (0)';
       final isDoneTab = filter == doneLabel;
-      final sim = vm.simulatePlan();
+      final sim = vm.simulation;
       final restockDays = sim.where((s) => s.needsRestock).length;
+      final builtDays = plan == null
+          ? 0
+          : plan.entries.map((e) =>
+              '${e.entryDate.year}-${e.entryDate.month}-${e.entryDate.day}').toSet().length;
       return [
         Segmented(
           options: [activeLabel, doneLabel],
@@ -96,11 +143,11 @@ final Map<String, ScreenSpec> plannerScreens = {
           )
         else
           InfoCard(
-            title: plan.name,
-            subtitle: plan.dateRange,
+            title: plan.name ?? 'Rencana ${plan.horizonDays} hari',
+            subtitle: formatDateRange(plan.startDate, plan.horizonDays),
             fill: cCanvas,
-            progressLabel: '${plan.daysBuilt} dari ${plan.totalDays} hari disusun',
-            progress: plan.totalDays == 0 ? 0 : plan.daysBuilt / plan.totalDays,
+            progressLabel: '$builtDays dari ${plan.horizonDays} hari disusun',
+            progress: plan.horizonDays == 0 ? 0 : builtDays / plan.horizonDays,
             badgeText: restockDays > 0 ? '$restockDays hari butuh restock' : 'Stok cukup',
             badgeColor: restockDays > 0 ? cDangerSoft : cSoft,
             badgeTextColor: restockDays > 0 ? cDanger : cSage,
@@ -140,7 +187,7 @@ final Map<String, ScreenSpec> plannerScreens = {
     body: (c) {
       final vm = AppScope.of(c);
       final horizon = '${vm.horizon} hari';
-      final sim = vm.simulatePlan();
+      final sim = vm.simulation;
       final restockCount = sim.where((s) => s.needsRestock).length;
       final tooFar = vm.horizon >= 7 && restockCount > 0;
       return [
@@ -179,22 +226,20 @@ final Map<String, ScreenSpec> plannerScreens = {
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
-      final plan = vm.plan;
-      final days = const ['Sen 22', 'Sel 23', 'Rab 24', 'Kam 25', 'Jum 26'];
-      final currentDay = plan?.days.where((d) => d.day == vm.activeDay).firstOrNull;
-      final sim = vm.simulatePlan();
-      final dayIdx = days.indexOf(vm.activeDay);
-      final daySim = (dayIdx >= 0 && dayIdx < sim.length) ? sim[dayIdx] : null;
-      final telurLeft = daySim?.remainingAfter['telur'];
-      final kangkungLeft = daySim?.remainingAfter['kangkung'];
-      final summaryParts = <String>[
-        if (telurLeft != null) 'Telur ${_fmtAmt(telurLeft)} butir',
-        if (kangkungLeft != null) 'Kangkung ${_fmtAmt(kangkungLeft)} iket',
-      ];
+      final days = vm.planDays;
+      final active = vm.activeDay;
+      final activeLabel = formatDayShort(active);
+      final currentEntries = vm.entriesForDay(active);
+      final dayIdx = days.indexWhere((day) =>
+          day.year == active.year && day.month == active.month && day.day == active.day);
+      final daySim = (dayIdx >= 0 && dayIdx < vm.simulation.length) ? vm.simulation[dayIdx] : null;
       return [
-        metaText(plan?.dateRange ?? '22–26 Des 2026'),
+        metaText(vm.plan == null ? formatDateRange(vm.startDate, vm.horizon) : formatDateRange(vm.plan!.startDate, vm.plan!.horizonDays)),
         gap(12),
-        Segmented(options: days, active: vm.activeDay, onChanged: vm.setActiveDay),
+        Segmented(options: days.map(formatDayShort).toList(), active: activeLabel, onChanged: (v) {
+          final picked = days.firstWhere((day) => formatDayShort(day) == v, orElse: () => active);
+          vm.setActiveDay(picked);
+        }),
         gap(16),
         Container(
           width: double.infinity,
@@ -203,16 +248,17 @@ final Map<String, ScreenSpec> plannerScreens = {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              sectionTitle(_fullDayNames[vm.activeDay] ?? vm.activeDay),
+              sectionTitle(_dayHeading(active)),
               const Divider(height: 24),
-              if (currentDay == null || currentDay.meals.isEmpty)
+              if (currentEntries.isEmpty)
                 metaText('Belum ada menu untuk hari ini. Tambahkan menu di bawah.')
               else
-                ...currentDay.meals.asMap().entries.map((entry) {
+                ...currentEntries.asMap().entries.map((entry) {
                   final idx = entry.key;
                   final meal = entry.value;
+                  final title = vm.titleForRecipe(meal.recipeId);
                   return Padding(
-                    padding: EdgeInsets.only(bottom: idx == currentDay.meals.length - 1 ? 0 : 14),
+                    padding: EdgeInsets.only(bottom: idx == currentEntries.length - 1 ? 0 : 14),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -220,18 +266,21 @@ final Map<String, ScreenSpec> plannerScreens = {
                           children: [
                             Expanded(
                               child: GestureDetector(
-                                onTap: () => Navigator.of(c).pushNamed('Pilih resep'),
-                                child: Text(meal.recipeName, style: AppTheme.rowTitle),
+                                onTap: () {
+                                  vm.selectRecipe(meal.recipeId);
+                                  Navigator.of(c).pushNamed('Detail resep');
+                                },
+                                child: Text(title, style: AppTheme.rowTitle),
                               ),
                             ),
                             PortionStepper(
-                              value: meal.portions,
-                              onChanged: (v) => vm.updateMealPortions(vm.activeDay, meal.id, v),
+                              value: meal.servings,
+                              onChanged: (v) => vm.updateMealPortions(active, meal.recipeId, v),
                             ),
                           ],
                         ),
                         gap(2),
-                        metaText('${meal.portions} porsi'),
+                        metaText('${meal.servings} porsi'),
                       ],
                     ),
                   );
@@ -243,17 +292,19 @@ final Map<String, ScreenSpec> plannerScreens = {
         NeuButton('+ Tambah menu', primary: false, onTap: () => Navigator.of(c).pushNamed('Pilih resep')),
         gap(12),
         metaText(
-          summaryParts.isEmpty
-              ? 'Pratinjau tidak mengubah stok sampai kamu tandai sudah dimasak.'
-              : 'Sisa stok setelah hari ini: ${summaryParts.join(', ')}',
+          daySim != null && daySim.shortages.isNotEmpty
+              ? 'Kurang ${_shortageText(daySim.shortages)} pada hari ini.'
+              : 'Pratinjau tidak mengubah stok sampai kamu tandai sudah dimasak.',
+          color: daySim != null && daySim.shortages.isNotEmpty ? cDanger : cBody,
         ),
         gap(18),
         NeuButton('Pratinjau rencana', onTap: () => Navigator.of(c).pushNamed('Pratinjau rencana')),
         gap(8),
-        NeuButton('Simpan draf', primary: false, onTap: () {
-          vm.savePlan();
-          Navigator.of(c).pushNamed('Rencana');
-          Navigator.of(c).pushNamed('Stok tersimpan');
+        NeuButton('Simpan draf', primary: false, onTap: () async {
+          if (await vm.savePlan() && c.mounted) {
+            Navigator.of(c).pushNamed('Rencana');
+            Navigator.of(c).pushNamed('Stok tersimpan');
+          }
         }),
       ];
     },
@@ -266,7 +317,7 @@ final Map<String, ScreenSpec> plannerScreens = {
       final list = vm.searchRecipes(query);
       return [
         SheetScaffold(
-          title: 'Pilih resep · ${vm.activeDay}',
+          title: 'Pilih resep · ${formatDayShort(vm.activeDay)}',
           height: 640,
           children: [
             SearchBox(
@@ -283,18 +334,19 @@ final Map<String, ScreenSpec> plannerScreens = {
               NeuLink('Hapus pencarian', onTap: () => vm.setDraft('plannerQuery', '')),
             ] else
               ...list.map(
-              (r) => ListRow(
-                title: r.name,
-                meta: r.scoreLabel,
-                photo: r.photo,
-                trailingText: r.shortScore,
-                icon: Icons.add,
-                onTap: () {
-                  vm.addMealToPlan(vm.activeDay, r.name);
-                  Navigator.of(c).pop();
-                },
+                (r) => ListRow(
+                  title: r.title,
+                  meta: '${r.availableIngredients}/${r.totalIngredients} bahan ada',
+                  photoUrl: r.primaryImageUrl,
+                  trailingText: '${r.availableIngredients}/${r.totalIngredients}',
+                  icon: Icons.add,
+                  onTap: () async {
+                    if (await vm.addMealToPlan(vm.activeDay, r.id)) {
+                      if (c.mounted) Navigator.of(c).pop();
+                    }
+                  },
+                ),
               ),
-            ),
           ],
         ),
       ];
@@ -305,14 +357,18 @@ final Map<String, ScreenSpec> plannerScreens = {
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
-      final sim = vm.simulatePlan();
+      final sim = vm.simulation;
       final restockCount = sim.where((d) => d.needsRestock).length;
-      final rows = sim.map((d) {
+      final rows = sim.asMap().entries.map((entry) {
+        final idx = entry.key;
+        final d = entry.value;
+        final label = 'H${idx + 1} · ${formatDayShort(d.entryDate)}';
         if (d.needsRestock) {
-          return [d.shortLabel, 'Kurang ${d.shortages.first} · butuh restock'];
+          return [label, 'Kurang ${_shortageText(d.shortages)} · butuh restock'];
         }
-        final menuText = d.meals.isEmpty ? 'Kosong' : d.meals.join(', ');
-        return [d.shortLabel, menuText];
+        final titles = _menuTitles(c, d.recipeIds);
+        final menuText = titles.isEmpty ? 'Kosong' : titles.join(', ');
+        return [label, menuText];
       }).toList();
       return [
         DisplayTitle('Simulasi ${sim.length}', highlight: 'hari.'),
@@ -345,30 +401,36 @@ final Map<String, ScreenSpec> plannerScreens = {
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
-      final sim = vm.simulatePlan();
-      final badDay = sim.where((d) => d.needsRestock).firstOrNull;
-      final rows = (badDay != null && badDay.shortageRows.isNotEmpty)
-          ? badDay.shortageRows.map((r) => [r.name, r.needed, r.remaining, r.shortage]).toList()
-          : const [
-              ['Telur', '2 butir', '1 butir', '1 butir'],
-              ['Kangkung', '½ iket', '0 iket', '½ iket'],
-            ];
+      final badEntries = vm.simulation.asMap().entries.where((e) => e.value.needsRestock).toList();
+      final first = badEntries.firstOrNull;
+      final rows = first == null
+          ? const <List<String>>[]
+          : first.value.shortages
+              .map((s) => [
+                    s.name,
+                    formatAmountUnit(s.needed, s.unit),
+                    formatAmountUnit(s.available, s.unit),
+                    formatAmountUnit(s.shortage, s.unit),
+                  ])
+              .toList();
+      final heading = first == null ? 'Hari ini butuh' : '${formatDayShort(first.value.entryDate)} butuh';
+      final titles = first == null ? const <String>[] : _menuTitles(c, first.value.recipeIds);
       return [
-        DisplayTitle(badDay == null ? 'Hari 3 butuh' : '${badDay.label} butuh', highlight: 'restock.', highlightColor: cDanger),
+        DisplayTitle(heading, highlight: 'restock.', highlightColor: cDanger),
         gap(12),
         SoftBanner(
-          'Perkiraan konsumsi ${badDay?.label.toLowerCase() ?? 'hari 3'} melebihi sisa stok.',
+          'Perkiraan konsumsi ${heading.toLowerCase()} melebihi sisa stok.',
           kind: SoftBannerKind.danger,
         ),
         gap(14),
         DataTableBlock(
           headers: const ['Bahan', 'Kebutuhan', 'Sisa', 'Kurang'],
-          rows: rows,
+          rows: rows.isEmpty ? const [['—', '—', '—', '—']] : rows,
         ),
         gap(14),
         InfoCard(
           title: 'Menu terdampak',
-          subtitle: badDay == null || badDay.meals.isEmpty ? 'Telur Dadar Sayur · 2 porsi' : badDay.meals.join(' + '),
+          subtitle: titles.isEmpty ? 'Belum ada menu' : titles.join(' + '),
           fill: cSoft,
         ),
         gap(18),
@@ -410,24 +472,34 @@ final Map<String, ScreenSpec> plannerScreens = {
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
-      const items = [
-        (name: 'Telur', amount: '1 butir'),
-        (name: 'Kangkung', amount: '1 iket'),
-        (name: 'Madu', amount: '2 sdm'),
-      ];
-      final checkedCount = items.where((i) => vm.isShoppingChecked(i.name)).length;
+      final seen = <String>{};
+      final items = <String, String>{};
+      for (final day in vm.simulation) {
+        for (final shortage in day.shortages) {
+          if (seen.add(shortage.ingredientId)) {
+            items[shortage.name] = formatAmountUnit(shortage.shortage, shortage.unit);
+          }
+        }
+      }
+      final checkedCount = items.keys.where(vm.isShoppingChecked).length;
       return [
         const DisplayTitle('Daftar', highlight: 'belanja.'),
         gap(12),
         metaText('${items.length} bahan untuk menutup rencana.'),
         gap(14),
-        ...items.map((i) => _shoppingRow(i.name, i.amount, vm.isShoppingChecked(i.name), () => vm.toggleShoppingItem(i.name))),
-        gap(10),
-        metaText('$checkedCount dari ${items.length} dibeli', color: cBody),
-        gap(6),
-        ProgressBar(value: checkedCount / items.length),
+        if (items.isEmpty)
+          metaText('Belum ada kekurangan bahan dari simulasi rencana.')
+        else ...[
+          ...items.entries.map(
+            (i) => _shoppingRow(i.key, i.value, vm.isShoppingChecked(i.key), () => vm.toggleShoppingItem(i.key)),
+          ),
+          gap(10),
+          metaText('$checkedCount dari ${items.length} dibeli', color: cBody),
+          gap(6),
+          ProgressBar(value: checkedCount / items.length),
+        ],
         gap(12),
-        const SoftBanner('Madu tidak ada resep lain yang memakainya minggu ini.'),
+        const SoftBanner('Daftar ini dihitung dari simulasi stok di server.'),
         gap(18),
         NeuButton('Sudah belanja, tambah stok', onTap: () => showAddIngredientDrawer(c)),
         gap(8),
@@ -441,71 +513,78 @@ final Map<String, ScreenSpec> plannerScreens = {
     body: (c) {
       final vm = AppScope.of(c);
       final plan = vm.plan;
-      final sim = vm.simulatePlan();
+      final sim = vm.simulation;
       final restockCount = sim.where((d) => d.needsRestock).length;
-      final primaryMeal = plan?.days.expand((d) => d.meals).firstOrNull;
+      final primaryMeal = plan?.entries.firstOrNull;
       final isCooked = primaryMeal != null && vm.isMealCooked(primaryMeal.id);
+      final builtDays = plan == null
+          ? 0
+          : plan.entries.map((e) =>
+              '${e.entryDate.year}-${e.entryDate.month}-${e.entryDate.day}').toSet().length;
+      final dayLabels = plan == null
+          ? vm.planDays
+          : List.generate(plan.horizonDays, (i) => plan.startDate.add(Duration(days: i)));
       return [
-        DisplayTitle(plan?.name ?? 'Rencana 5 hari'),
+        DisplayTitle(plan?.name ?? 'Rencana ${vm.horizon} hari'),
         gap(6),
-        metaText(plan?.dateRange ?? '22–26 Des 2026'),
+        metaText(plan == null ? formatDateRange(vm.startDate, vm.horizon) : formatDateRange(plan.startDate, plan.horizonDays)),
         gap(10),
         SoftBanner(
-          '${plan?.daysBuilt ?? 3} dari ${plan?.totalDays ?? 5} hari tersusun · $restockCount hari butuh restock',
+          '$builtDays dari ${plan?.horizonDays ?? vm.horizon} hari tersusun · $restockCount hari butuh restock',
           kind: restockCount > 0 ? SoftBannerKind.danger : SoftBannerKind.sage,
         ),
         gap(14),
-        if (plan != null)
-          ...plan.days.asMap().entries.map((entry) {
-            final idx = entry.key;
-            final day = entry.value;
-            final daySim = idx < sim.length ? sim[idx] : null;
-            final needsRestock = daySim?.needsRestock ?? day.needsRestock;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: GestureDetector(
-                onTap: () {
-                  if (needsRestock) {
-                    Navigator.of(c).pushNamed('Pratinjau — butuh restock');
-                  } else if (day.meals.isNotEmpty) {
-                    vm.selectRecipe(day.meals.first.recipeName);
-                    Navigator.of(c).pushNamed('Detail resep');
-                  }
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: neuDecoration(radius: radiusRow),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: needsRestock ? cDanger : cSage,
-                          shape: BoxShape.circle,
-                        ),
+        ...dayLabels.asMap().entries.map((entry) {
+          final idx = entry.key;
+          final day = entry.value;
+          final daySim = idx < sim.length ? sim[idx] : null;
+          final needsRestock = daySim?.needsRestock ?? false;
+          final titles = daySim == null ? <String>[] : _menuTitles(c, daySim.recipeIds);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: GestureDetector(
+              onTap: () {
+                if (needsRestock) {
+                  Navigator.of(c).pushNamed('Pratinjau — butuh restock');
+                } else if (titles.isNotEmpty) {
+                  vm.selectRecipe(daySim!.recipeIds.first);
+                  Navigator.of(c).pushNamed('Detail resep');
+                }
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: neuDecoration(radius: radiusRow),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: needsRestock ? cDanger : cSage,
+                        shape: BoxShape.circle,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(day.day, style: AppTheme.rowTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            gap(2),
-                            metaText(
-                              needsRestock ? 'Butuh restock' : (day.menu.isEmpty ? 'Belum ada menu' : day.menu),
-                              color: needsRestock ? cDanger : cSage,
-                            ),
-                          ],
-                        ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(formatDayShort(day), style: AppTheme.rowTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          gap(2),
+                          metaText(
+                            needsRestock ? 'Butuh restock' : (titles.isEmpty ? 'Belum ada menu' : titles.join(' + ')),
+                            color: needsRestock ? cDanger : cSage,
+                          ),
+                        ],
                       ),
-                      const Icon(Icons.arrow_forward_ios, size: 14, color: cMuted),
-                    ],
-                  ),
+                    ),
+                    const Icon(Icons.arrow_forward_ios, size: 14, color: cMuted),
+                  ],
                 ),
               ),
-            );
-          }),
+            ),
+          );
+        }),
         gap(8),
         if (primaryMeal != null)
           Container(
@@ -514,17 +593,17 @@ final Map<String, ScreenSpec> plannerScreens = {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(primaryMeal.recipeName, style: AppTheme.rowTitle),
+                Text(vm.titleForRecipe(primaryMeal.recipeId), style: AppTheme.rowTitle),
                 gap(2),
-                metaText('${primaryMeal.portions} porsi'),
+                metaText('${primaryMeal.servings} porsi'),
                 gap(10),
                 NeuButton(
                   isCooked ? 'Sudah ditandai' : 'Tandai sudah dimasak',
                   primary: !isCooked,
                   height: 44,
                   onTap: () {
-                    vm.selectRecipe(primaryMeal.recipeName);
-                    vm.setPortions(primaryMeal.portions);
+                    vm.selectRecipe(primaryMeal.recipeId);
+                    vm.setPortions(primaryMeal.servings);
                     vm.selectMealEntry(primaryMeal.id);
                     Navigator.of(c).pushNamed(isCooked ? 'Sudah ditandai' : 'Sudah dimasak');
                   },
@@ -535,7 +614,7 @@ final Map<String, ScreenSpec> plannerScreens = {
         gap(12),
         NeuButton('Selesai masak & keluar', primary: false, onTap: () {
           if (primaryMeal != null) {
-            vm.selectRecipe(primaryMeal.recipeName);
+            vm.selectRecipe(primaryMeal.recipeId);
             vm.selectMealEntry(primaryMeal.id);
           }
           Navigator.of(c).pushNamed(isCooked ? 'Sudah ditandai' : 'Sudah dimasak');
@@ -548,7 +627,11 @@ final Map<String, ScreenSpec> plannerScreens = {
     overlay: OverlayKind.sheet,
     body: (c) {
       final vm = AppScope.of(c);
-      final nameVal = _d(c, 'planName', vm.plan?.name ?? 'Rencana 5 hari');
+      final nameVal = _d(c, 'planName', vm.plan?.name ?? 'Rencana ${vm.horizon} hari');
+      final builtDays = vm.plan == null
+          ? 0
+          : vm.plan!.entries.map((e) =>
+              '${e.entryDate.year}-${e.entryDate.month}-${e.entryDate.day}').toSet().length;
       return [
         SheetScaffold(
           title: 'Ubah rencana',
@@ -560,11 +643,15 @@ final Map<String, ScreenSpec> plannerScreens = {
               onChanged: (v) => vm.setDraft('planName', v),
             ),
             gap(12),
-            FormBox(label: 'Hari yang disusun', value: vm.plan?.dateRange ?? '22–26 Des 2026', readOnly: true),
+            FormBox(
+              label: 'Hari yang disusun',
+              value: formatDateRange(vm.startDate, vm.horizon),
+              readOnly: true,
+            ),
             gap(12),
             FormBox(
               label: 'Menu per hari',
-              value: '${vm.plan?.daysBuilt ?? 3} dari ${vm.plan?.totalDays ?? 5} hari tersusun',
+              value: '$builtDays dari ${vm.horizon} hari tersusun',
               readOnly: true,
             ),
             gap(12),
@@ -572,9 +659,10 @@ final Map<String, ScreenSpec> plannerScreens = {
             gap(16),
             NeuButton('Buka rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Planner')),
             gap(8),
-            NeuButton('Simpan perubahan', onTap: () {
-              vm.savePlan(newName: nameVal);
-              Navigator.of(c).pushNamed('Detail rencana');
+            NeuButton('Simpan perubahan', onTap: () async {
+              if (await vm.savePlan(newName: nameVal) && c.mounted) {
+                Navigator.of(c).pushNamed('Detail rencana');
+              }
             }),
           ],
         ),
@@ -590,9 +678,9 @@ final Map<String, ScreenSpec> plannerScreens = {
         secondary: 'Batal',
         primary: 'Hapus',
         dangerPrimary: true,
-        onPrimary: () {
-          AppScope.of(c).deletePlan();
-          Navigator.of(c).pushNamed('Rencana kosong');
+        onPrimary: () async {
+          await AppScope.of(c).deletePlan();
+          if (c.mounted) Navigator.of(c).pushNamed('Rencana kosong');
         },
       ),
     ],
@@ -602,16 +690,20 @@ final Map<String, ScreenSpec> plannerScreens = {
     body: (c) {
       final vm = AppScope.of(c);
       final recipe = vm.selectedRecipe;
-      final preview = recipe.ingredients.take(3).map((i) => '${i.name} ${i.amount}').join(' · ');
+      final preview = recipe == null
+          ? ''
+          : recipe.ingredients.take(3).map((i) => '${i.name} ${formatAmountUnit(i.quantity, i.unit)}').join(' · ');
       return [
         ConfirmDialog(
           title: 'Tandai sudah dimasak?',
-          body: '${recipe.name} · ${vm.portions} porsi. $preview. Stok dipotong sekali untuk pencatatan ini.',
+          body: '${recipe?.title ?? 'Resep'} · ${vm.portions} porsi. $preview. Stok dipotong sekali untuk pencatatan ini.',
           secondary: 'Batal',
           primary: 'Tandai & potong',
-          onPrimary: () {
-            final ok = vm.markCooked(recipeOverride: recipe, portionsOverride: vm.portions);
-            Navigator.of(c).pushNamed(ok ? 'Stok setelah masak' : 'Sudah ditandai');
+          onPrimary: () async {
+            final ok = await vm.markCooked(recipeOverride: recipe, portionsOverride: vm.portions);
+            if (c.mounted) {
+              Navigator.of(c).pushNamed(ok ? 'Stok setelah masak' : 'Sudah ditandai');
+            }
           },
         ),
       ];
@@ -622,20 +714,20 @@ final Map<String, ScreenSpec> plannerScreens = {
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
-      final deltas = vm.lastCookDeltas;
-      final rows = deltas.isNotEmpty
-          ? deltas.map((d) => [d.name, '${_fmtAmt(d.before)} ${d.unit}', '${_fmtAmt(d.after)} ${d.unit}']).toList()
-          : const [
-              ['Telur', '6 butir', '4 butir'],
-              ['Kangkung', '1 iket', '½ iket'],
-              ['Tahu', '3 potong', '2 potong'],
-            ];
+      final items = vm.lastCookItems;
+      final rows = items
+          .map((i) => [
+                i.name,
+                formatAmountUnit(i.amount, i.unit),
+                formatAmountUnit(i.amountBase, i.baseUnit),
+              ])
+          .toList();
       return [
         const DisplayTitle('Stok setelah', highlight: 'masak.'),
         gap(16),
         DataTableBlock(
-          headers: const ['Bahan', 'Sebelum', 'Sesudah'],
-          rows: rows,
+          headers: const ['Bahan', 'Dipotong', 'Satuan dasar'],
+          rows: rows.isEmpty ? const [['—', '—', '—']] : rows,
         ),
         gap(14),
         const SoftBanner('Dipotong sekali. Menandai lagi tidak memotong dua kali.', kind: SoftBannerKind.sage),
@@ -669,13 +761,13 @@ final Map<String, ScreenSpec> plannerScreens = {
           title: 'Batalkan catatan?',
           body: log == null
               ? 'Stok yang sudah dipotong akan dikembalikan sekali ini.'
-              : 'Catatan "${log.recipeName}" akan dibatalkan dan stok yang dipotong dikembalikan sekali ini.',
+              : 'Catatan "${vm.titleForRecipe(log.recipeId ?? '')}" akan dibatalkan dan stok yang dipotong dikembalikan sekali ini.',
           secondary: 'Batal',
           primary: 'Batalkan',
           dangerPrimary: true,
-          onPrimary: () {
-            if (log != null) vm.undoCook(log.id);
-            Navigator.of(c).pushNamed('Riwayat masak');
+          onPrimary: () async {
+            if (log != null) await vm.undoCook(log.id);
+            if (c.mounted) Navigator.of(c).pushNamed('Riwayat masak');
           },
         ),
       ];

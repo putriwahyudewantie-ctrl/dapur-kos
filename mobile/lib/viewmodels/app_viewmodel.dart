@@ -1,15 +1,21 @@
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/format.dart';
+import '../data/api_client.dart';
 import '../data/auth_repository.dart';
+import '../data/domain_repository.dart';
 import '../data/models.dart';
-import '../data/repository.dart';
 
 class AppViewModel extends ChangeNotifier {
-  final AppRepository _repo = AppRepository();
   final AuthRepository _authRepository;
+  late final DomainRepository _domain;
 
-  AppViewModel({AuthRepository? authRepository}) : _authRepository = authRepository ?? AuthRepository();
+  AppViewModel({AuthRepository? authRepository, DomainRepository? domainRepository})
+      : _authRepository = authRepository ?? AuthRepository() {
+    _domain = domainRepository ?? HttpDomainRepository(_authRepository.api);
+    _authRepository.api.onUnauthorized = _handleUnauthorized;
+  }
 
   final Map<String, String> _draft = {};
   final Map<String, String> _errors = {};
@@ -22,14 +28,44 @@ class AppViewModel extends ChangeNotifier {
   AuthSession? _currentSession;
   List<AuthSession> _sessions = const [];
 
-  List<PantryItem> get pantry => List.unmodifiable(_repo.pantry);
-  List<PantryItem> get activePantry => _repo.pantry.where((p) => !p.isOutOfStock).toList();
-  List<Recipe> get recipes => List.unmodifiable(_repo.recipes);
-  List<Recipe> get allSearchableRecipes => List.unmodifiable(_repo.recipes);
-  List<CookedLog> get cookedLogs => List.unmodifiable(_repo.cookedLogs);
-  List<StockDelta> get lastCookDeltas => List.unmodifiable(_repo.lastCookDeltas);
-  MealPlan? get plan => _repo.plan;
-  UserProfile get profile => _repo.profile;
+  List<Ingredient> _ingredients = const [];
+  List<PantryItem> _pantry = const [];
+  List<Recipe> _recipes = const [];
+  List<Recipe> _recommendations = const [];
+  List<RecipeSummary> _favoriteRecipes = const [];
+  RecipeSummary? _featuredRecipe;
+  List<MealPlan> _plans = const [];
+  List<CookedLog> _cookedLogs = const [];
+  List<PlanDay> _simulation = const [];
+  List<CookedLogItem> _lastCookItems = const [];
+  Profile? _profile;
+
+  List<MealPlanEntry> _draftEntries = const [];
+  DateTime _startDate = DateTime.now();
+  int _horizon = 5;
+  DateTime? _activeDay;
+  int _portions = 2;
+  String? _selectedIngredientId;
+  String? _selectedRecipeId;
+  String? _selectedCookLogId;
+  String? _selectedMealEntryId;
+  final Set<String> _shoppingChecked = {};
+  String _toast = '';
+
+  List<Ingredient> get ingredients => _ingredients;
+  List<PantryItem> get pantry => _pantry;
+  List<PantryItem> get activePantry => _pantry.where((p) => !p.isOutOfStock).toList();
+  List<Recipe> get recipes => _recipes;
+  List<Recipe> get recommendations => _recommendations;
+  List<RecipeSummary> get favoriteRecipes => _favoriteRecipes;
+  RecipeSummary? get featuredRecipe => _featuredRecipe;
+  List<MealPlan> get plans => _plans;
+  MealPlan? get plan => _plans.firstOrNull;
+  List<CookedLog> get cookedLogs => _cookedLogs;
+  List<PlanDay> get simulation => _simulation;
+  List<CookedLogItem> get lastCookItems => _lastCookItems;
+  Profile? get profile => _profile;
+
   bool get loggedIn => _currentUser != null;
   String get authDestination => _currentUser?.emailVerified == true ? 'Beranda' : 'Verifikasi email';
   bool get authInitializing => _authInitializing;
@@ -39,210 +75,123 @@ class AppViewModel extends ChangeNotifier {
   AuthUser? get currentUser => _currentUser;
   String get displayName {
     final user = _currentUser;
-    if (user == null) return _repo.profile.name;
+    if (user == null) return _profile?.name ?? '';
     final name = user.name?.trim();
     return name == null || name.isEmpty ? user.email.split('@').first : name;
   }
 
-  String get displayEmail => _currentUser?.email ?? _repo.profile.email;
+  String get displayEmail => _currentUser?.email ?? _profile?.email ?? '';
   String? get currentSessionId => _currentSession?.id;
-  List<AuthSession> get sessionsList => List.unmodifiable(_sessions);
-  String get toast => _repo.toast;
-  int get horizon => _repo.horizon;
-  String get activeDay => _repo.activeDay;
-  int get portions => _repo.portions;
-  String get selectedIngredientName => _repo.selectedIngredientName;
-  String get selectedRecipeName => _repo.selectedRecipeName;
-  String get selectedCookLogId => _repo.selectedCookLogId;
-  String? get selectedMealEntryId => _repo.selectedMealEntryId;
+  List<AuthSession> get sessionsList => _sessions;
+  String get toast => _toast;
 
-  static const Map<String, String> _aliases = {
-    'baput': 'Bawang putih',
-    'bawang putih': 'Bawang putih',
-    'bamer': 'Bawang merah',
-    'bawang merah': 'Bawang merah',
-    'cabe': 'Cabe',
-    'cabai': 'Cabe',
-    'tomat merah': 'Tomat',
-    'tomato': 'Tomat',
-    'tomat': 'Tomat',
-    'kangkung': 'Kangkung',
-    'bayam': 'Kangkung',
-    'telur': 'Telur',
-    'telur ayam': 'Telur',
-    'ayam': 'Ayam',
-    'tahu': 'Tahu',
-    'wortel': 'Wortel',
-    'nasi': 'Nasi',
-    'terigu': 'Terigu',
-    'tepung terigu': 'Terigu',
-    'pisang': 'Pisang',
-    'madu': 'Madu',
-    'susu': 'Susu',
-  };
+  int get horizon => _horizon;
+  DateTime get startDate => _startDate;
+  List<DateTime> get planDays =>
+      List.generate(_horizon, (index) => _startDate.add(Duration(days: index)));
+  DateTime get activeDay => _activeDay ?? _startDate;
+  int get portions => _portions;
+  String? get selectedIngredientId => _selectedIngredientId;
+  String? get selectedRecipeId => _selectedRecipeId;
+  String? get selectedCookLogId => _selectedCookLogId;
+  String? get selectedMealEntryId => _selectedMealEntryId;
 
-  static const Map<String, double> _gramsPerUnit = {
-    'buah': 100,
-    'butir': 55,
-    'iket': 100,
-    'potong': 100,
-    'siung': 5,
-    'sdm': 15,
-    'botol': 250,
-    'gram': 1,
-    'g': 1,
-    'ml': 1,
-  };
+  PantryItem? get selectedIngredient =>
+      _pantry.where((item) => item.id == _selectedIngredientId).firstOrNull;
 
-  static const List<String> catalogIngredients = [
-    'Tomat',
-    'Telur',
-    'Kangkung',
-    'Tahu',
-    'Ayam',
-    'Bawang putih',
-    'Wortel',
-  ];
+  Recipe? get selectedRecipe =>
+      _recipes.where((item) => item.id == _selectedRecipeId).firstOrNull;
 
-  static const Map<String, String> defaultUnitByName = {
-    'Tomat': 'buah',
-    'Telur': 'butir',
-    'Kangkung': 'iket',
-    'Tahu': 'potong',
-    'Ayam': 'potong',
-    'Bawang putih': 'siung',
-    'Wortel': 'buah',
-    'Madu': 'g',
-  };
+  CookedLog? get selectedCookLog =>
+      _cookedLogs.where((item) => item.id == _selectedCookLogId).firstOrNull;
 
-  String normalizeName(String raw) {
-    final key = raw.trim().toLowerCase();
-    return _aliases[key] ?? raw.trim();
-  }
-
-  String estimateWeightLabel(double amount, String unit) {
-    final normalizedUnit = unit.trim().toLowerCase();
-    if (normalizedUnit == 'gram' || normalizedUnit == 'g' || normalizedUnit == 'ml') {
-      return '${_fmtNum(amount)} ${normalizedUnit == 'ml' ? 'ml' : 'g'}';
-    }
-    final factor = _gramsPerUnit[normalizedUnit];
-    if (factor == null) return 'perkiraan belum tersedia';
-    return '≈ ${_fmtNum(amount * factor)} g';
-  }
-
-  double stockAmountInBaseUnit(PantryItem item) {
-    final factor = _gramsPerUnit[item.unit.trim().toLowerCase()];
-    return factor == null ? item.amount : item.amount * factor;
-  }
-
-  int recipeUsageCount(String ingredientName) {
-    final norm = normalizeName(ingredientName).toLowerCase();
-    return _repo.recipes.where((r) => r.ingredients.any((i) => normalizeName(i.name).toLowerCase() == norm)).length;
-  }
-
-  PantryItem get selectedIngredient =>
-      _repo.pantry.firstWhere((p) => p.name == _repo.selectedIngredientName, orElse: () => _repo.pantry.first);
-
-  Recipe get selectedRecipe =>
-      allSearchableRecipes.firstWhere((r) => r.name == _repo.selectedRecipeName, orElse: () => _repo.recipes.first);
-
-  CookedLog? get selectedCookLog {
-    for (final log in _repo.cookedLogs) {
-      if (log.id == _repo.selectedCookLogId) return log;
-    }
-    return _repo.cookedLogs.isEmpty ? null : _repo.cookedLogs.first;
-  }
-
-  void selectIngredient(String name) {
-    _repo.selectedIngredientName = name;
-    final item = selectedIngredient;
-    _draft['editAmount'] = _fmtNum(item.amount);
-    _draft['editUnit'] = item.unit;
-    _errors.clear();
+  void _handleUnauthorized() {
+    _authRepository.api.clearToken();
+    _currentUser = null;
+    _currentSession = null;
+    _clearDomain();
     notifyListeners();
   }
 
-  void selectRecipe(String name) {
-    _repo.selectedRecipeName = name;
-    final r = selectedRecipe;
-    _draft['recipeName'] = r.name;
-    _draft['recipeSteps'] = r.steps.asMap().entries.map((e) => '${e.key + 1}. ${e.value}').join('\n');
-    _errors.clear();
-    notifyListeners();
+  void _clearDomain() {
+    _ingredients = const [];
+    _pantry = const [];
+    _recipes = const [];
+    _recommendations = const [];
+    _favoriteRecipes = const [];
+    _featuredRecipe = null;
+    _plans = const [];
+    _cookedLogs = const [];
+    _simulation = const [];
+    _lastCookItems = const [];
+    _profile = null;
+    _draftEntries = const [];
+    _selectedIngredientId = null;
+    _selectedRecipeId = null;
+    _selectedCookLogId = null;
+    _selectedMealEntryId = null;
+    _toast = '';
   }
 
-  void selectCookLog(String id) {
-    _repo.selectedCookLogId = id;
-    notifyListeners();
-  }
+  Recipe? recipeById(String id) =>
+      _recipes.where((item) => item.id == id).firstOrNull;
+  Ingredient? ingredientById(String id) =>
+      _ingredients.where((item) => item.id == id).firstOrNull;
 
-  void selectMealEntry(String? id) {
-    _repo.selectedMealEntryId = id;
-    notifyListeners();
-  }
+  List<MealPlanEntry> entriesForDay(DateTime day) => _draftEntries
+      .where((entry) =>
+          entry.entryDate.year == day.year &&
+          entry.entryDate.month == day.month &&
+          entry.entryDate.day == day.day)
+      .toList();
 
-  List<RecipeIngredient> availableIngredientsFor(Recipe recipe) {
-    final stockNames = activePantry.map((p) => normalizeName(p.name).toLowerCase()).toSet();
-    final missingLower = recipe.missing.trim().toLowerCase();
-    return recipe.ingredients.where((ing) {
-      final norm = normalizeName(ing.name).toLowerCase();
-      if (missingLower.isNotEmpty && norm == missingLower) return false;
-      if (stockNames.contains(norm)) return true;
-      return missingLower.isEmpty || norm != missingLower;
-    }).toList();
-  }
+  String titleForRecipe(String recipeId) =>
+      recipeById(recipeId)?.title ??
+      _favoriteRecipes.where((item) => item.id == recipeId).firstOrNull?.title ??
+      _featuredRecipe?.title ??
+      'Resep';
 
-  List<RecipeIngredient> missingIngredientsFor(Recipe recipe) {
-    final missingLower = recipe.missing.trim().toLowerCase();
-    if (missingLower.isEmpty) return const [];
-    final exact = recipe.ingredients.where((i) => normalizeName(i.name).toLowerCase() == missingLower).toList();
-    if (exact.isNotEmpty) return exact;
-    return [RecipeIngredient(recipe.missing, 'secukupnya')];
-  }
+  int recipeUsageCount(String ingredientId) =>
+      _recipes.where((recipe) => recipe.ingredients.any((i) => i.ingredientId == ingredientId)).length;
 
-  bool matchesPantryQuery(String query, String itemName) {
+  List<RecipeIngredient> availableIngredientsFor(Recipe recipe) =>
+      recipe.ingredients.where((i) => i.available).toList();
+
+  List<RecipeIngredient> missingIngredientsFor(Recipe recipe) =>
+      recipe.ingredients.where((i) => !i.available).toList();
+
+  bool matchesPantryQuery(String query, String name) {
     final q = query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    final canonical = normalizeName(itemName).toLowerCase();
-    if (canonical.contains(q) || itemName.toLowerCase().contains(q)) return true;
-    return _aliases.entries.any((entry) => entry.value.toLowerCase() == canonical && entry.key.contains(q));
+    return q.isEmpty || name.toLowerCase().contains(q);
   }
 
   List<Recipe> searchRecipes(String query) {
     final q = query.trim().toLowerCase();
-    if (q.isEmpty) return allSearchableRecipes;
-    return allSearchableRecipes.where((r) => r.name.toLowerCase().contains(q)).toList();
+    return q.isEmpty
+        ? _recipes
+        : _recipes.where((recipe) => recipe.title.toLowerCase().contains(q)).toList();
   }
 
-  bool isShoppingChecked(String name) => _repo.shoppingChecked.contains(name);
-
-  int get shoppingCheckedCount => _repo.shoppingChecked.length;
+  bool isShoppingChecked(String name) => _shoppingChecked.contains(name);
 
   void toggleShoppingItem(String name) {
-    if (!_repo.shoppingChecked.remove(name)) {
-      _repo.shoppingChecked.add(name);
+    if (!_shoppingChecked.remove(name)) {
+      _shoppingChecked.add(name);
     }
     notifyListeners();
   }
 
-  Set<String> get favoriteRecipes => Set.unmodifiable(_repo.favoriteRecipes);
+  bool isFavorite(String recipeId) =>
+      recipeById(recipeId)?.isFavorite ??
+      _favoriteRecipes.where((item) => item.id == recipeId).firstOrNull?.isFavorite ??
+      _featuredRecipe?.isFavorite ??
+      false;
 
-  bool isFavorite(String name) => _repo.favoriteRecipes.contains(name);
-
-  int favoriteCount(String name) => _repo.globalFavoriteCounts[name] ?? 0;
-
-  Recipe get featuredRecipe =>
-      _repo.recipes.reduce((best, r) => favoriteCount(r.name) > favoriteCount(best.name) ? r : best);
-
-  void toggleFavorite(String name) {
-    if (!_repo.favoriteRecipes.remove(name)) {
-      _repo.favoriteRecipes.add(name);
-      _repo.globalFavoriteCounts[name] = favoriteCount(name) + 1;
-    } else {
-      _repo.globalFavoriteCounts[name] = favoriteCount(name) > 0 ? favoriteCount(name) - 1 : 0;
-    }
-    notifyListeners();
-  }
+  int favoriteCount(String recipeId) =>
+      recipeById(recipeId)?.favoriteCount ??
+      _favoriteRecipes.where((item) => item.id == recipeId).firstOrNull?.favoriteCount ??
+      _featuredRecipe?.favoriteCount ??
+      0;
 
   String draft(String key) => _draft[key] ?? '';
   String error(String key) => _errors[key] ?? '';
@@ -268,12 +217,22 @@ class AppViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> runDomainAction(Future<bool> Function() action) async {
+  Future<bool> runDomainAction(
+    Future<bool> Function() action, {
+    Future<void> Function()? retry,
+  }) async {
     setDomainLoading(true);
     try {
-      return await action();
+      final ok = await action();
+      if (ok) _domainRetry = null;
+      return ok;
+    } on DomainFailure catch (failure) {
+      _domainError = failure.message;
+      _domainRetry = retry;
+      return false;
     } catch (_) {
-      _domainError = 'Perubahan belum tersimpan.';
+      _domainError = 'Perubahan belum tersimpan. Coba lagi.';
+      _domainRetry = retry;
       return false;
     } finally {
       _domainLoading = false;
@@ -287,10 +246,7 @@ class AppViewModel extends ChangeNotifier {
     _domainError = null;
     notifyListeners();
     if (retry == null) return;
-    await runDomainAction(() async {
-      await retry();
-      return true;
-    });
+    await retry();
   }
 
   void seedDraft(Map<String, String> values) {
@@ -324,6 +280,46 @@ class AppViewModel extends ChangeNotifier {
     return ok;
   }
 
+  Future<bool> loadDomain() => runDomainAction(() async {
+        final ingredients = await _domain.ingredients();
+        final pantry = await _domain.pantry();
+        final recipes = await _domain.recipes();
+        final recommendations = await _domain.recommendations();
+        final featured = await _domain.featuredRecipe();
+        final favorites = await _domain.favoriteRecipes();
+        final plans = await _domain.plans();
+        final cookedLogs = await _domain.cookedLogs();
+        final profile = await _domain.profile();
+
+        _ingredients = ingredients;
+        _pantry = pantry;
+        _recipes = recipes;
+        _recommendations = recommendations;
+        _featuredRecipe = featured;
+        _favoriteRecipes = favorites;
+        _plans = plans;
+        _cookedLogs = cookedLogs;
+        _profile = profile;
+
+        final active = plans.firstOrNull;
+        _startDate = active?.startDate ?? DateTime.now();
+        _horizon = active?.horizonDays ?? 5;
+        _draftEntries = active?.entries ?? const [];
+        _simulation = active?.simulation ??
+            await _domain.previewPlan(
+              MealPlanPreviewRequest(
+                startDate: _startDate,
+                horizonDays: _horizon,
+                entries: _draftEntries,
+              ),
+            );
+        _activeDay = null;
+        _selectedIngredientId ??= pantry.firstOrNull?.id;
+        _selectedRecipeId ??= recipes.firstOrNull?.id;
+        _selectedCookLogId ??= cookedLogs.firstOrNull?.id;
+        return true;
+      }, retry: loadDomain);
+
   Future<void> restoreSession() async {
     try {
       final info = await _authRepository.sessionInfo();
@@ -333,6 +329,7 @@ class AppViewModel extends ChangeNotifier {
         _draft['email'] = info.user.email;
         _draft['otpPurpose'] = 'email-verification';
       }
+      await loadDomain();
     } on AuthFailure catch (failure) {
       await _authRepository.clearToken();
       if (failure.code != 'unauthorized') _errors['startup'] = failure.message;
@@ -348,7 +345,10 @@ class AppViewModel extends ChangeNotifier {
     _errors.remove('auth');
     notifyListeners();
     try {
-      final user = await _authRepository.login(email: draft('email').trim(), password: draft('password'));
+      final user = await _authRepository.login(
+        email: draft('email').trim(),
+        password: draft('password'),
+      );
       await _setAuthenticated(user);
       if (!user.emailVerified) {
         _draft['email'] = user.email;
@@ -393,7 +393,7 @@ class AppViewModel extends ChangeNotifier {
         ),
       );
       _draft['otpPurpose'] = 'email-verification';
-      _repo.toast = 'Kode verifikasi dikirim ke emailmu.';
+      _toast = 'Kode verifikasi dikirim ke emailmu.';
       return true;
     } on AuthFailure catch (failure) {
       _errors['auth'] = failure.message;
@@ -406,12 +406,13 @@ class AppViewModel extends ChangeNotifier {
 
   Future<void> _setAuthenticated(AuthUser user) async {
     _currentUser = user;
-    _repo.toast = '';
+    _toast = '';
     try {
       _currentSession = (await _authRepository.sessionInfo()).session;
     } catch (_) {
       _currentSession = null;
     }
+    await loadDomain();
     notifyListeners();
   }
 
@@ -421,7 +422,7 @@ class AppViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       await _authRepository.requestPasswordReset(draft('email').trim());
-      _repo.toast = 'Jika email terdaftar, tautan reset akan dikirim.';
+      _toast = 'Jika email terdaftar, tautan reset akan dikirim.';
       return true;
     } on AuthFailure catch (failure) {
       _errors['auth'] = failure.message;
@@ -447,11 +448,15 @@ class AppViewModel extends ChangeNotifier {
     _authBusy = true;
     notifyListeners();
     try {
-      await _authRepository.resetPassword(token: draft('resetToken'), newPassword: draft('password'));
+      await _authRepository.resetPassword(
+        token: draft('resetToken'),
+        newPassword: draft('password'),
+      );
       await _authRepository.clearToken();
       _currentUser = null;
       _currentSession = null;
-      _repo.toast = 'Kata sandi diperbarui. Silakan masuk.';
+      _clearDomain();
+      _toast = 'Kata sandi diperbarui. Silakan masuk.';
       return true;
     } on AuthFailure catch (failure) {
       _errors['auth'] = failure.message;
@@ -481,7 +486,7 @@ class AppViewModel extends ChangeNotifier {
         currentPassword: draft('currentPassword'),
         newPassword: draft('newPassword'),
       );
-      _repo.toast = 'Kata sandi berhasil diubah.';
+      _toast = 'Kata sandi berhasil diubah.';
       return true;
     } on AuthFailure catch (failure) {
       _errors['auth'] = failure.message;
@@ -499,7 +504,7 @@ class AppViewModel extends ChangeNotifier {
     try {
       await _authRepository.requestEmailVerificationOtp(draft('email').trim());
       _draft['otpPurpose'] = 'email-verification';
-      _repo.toast = 'Kode OTP dikirim ke emailmu.';
+      _toast = 'Kode OTP dikirim ke emailmu.';
       return true;
     } on AuthFailure catch (failure) {
       _errors['auth'] = failure.message;
@@ -515,8 +520,11 @@ class AppViewModel extends ChangeNotifier {
     _authBusy = true;
     notifyListeners();
     try {
-      _currentUser = await _authRepository.verifyEmailOtp(email: draft('email').trim(), code: draft('otp').trim());
-      _repo.toast = 'Email berhasil diverifikasi.';
+      _currentUser = await _authRepository.verifyEmailOtp(
+        email: draft('email').trim(),
+        code: draft('otp').trim(),
+      );
+      _toast = 'Email berhasil diverifikasi.';
       return true;
     } on AuthFailure catch (failure) {
       _errors['auth'] = failure.message;
@@ -601,6 +609,7 @@ class AppViewModel extends ChangeNotifier {
       if (id == _currentSession?.id) {
         await _authRepository.clearToken();
         _currentUser = null;
+        _clearDomain();
       }
       await loadSessions();
     } on AuthFailure catch (failure) {
@@ -619,364 +628,322 @@ class AppViewModel extends ChangeNotifier {
     _currentUser = null;
     _currentSession = null;
     _sessions = const [];
+    _clearDomain();
     notifyListeners();
   }
 
-  void addPantryItem() {
-    if (!validate(['name', 'amount', 'unit'])) return;
-    final parsed = _parseAmount(draft('amount'));
-    if (parsed == null || parsed <= 0) {
-      _errors['amount'] = 'Masukkan angka yang valid.';
-      notifyListeners();
-      return;
-    }
-    final normalized = normalizeName(draft('name'));
-    final unit = draft('unit').replaceAll('?', '').trim();
-    final isPersonal = draft('personal') == 'true';
-    final existingIdx = _repo.pantry.indexWhere((p) => p.name.toLowerCase() == normalized.toLowerCase());
-    if (existingIdx != -1) {
-      final old = _repo.pantry[existingIdx];
-      _repo.pantry[existingIdx] = old.copyWith(
-        amount: old.amount + parsed,
-        unit: unit,
-        status: old.isOutOfStock ? 'Aman' : old.status,
-      );
+  void _upsertPantry(PantryItem item) {
+    final index = _pantry.indexWhere((existing) => existing.id == item.id);
+    if (index == -1) {
+      _pantry = [..._pantry, item];
     } else {
-      _repo.pantry.add(
-        PantryItem(
-          name: normalized,
-          amount: parsed,
-          unit: unit,
-          status: 'Aman',
-          personal: isPersonal,
-        ),
-      );
+      _pantry = [
+        for (var i = 0; i < _pantry.length; i++)
+          i == index ? item : _pantry[i],
+      ];
     }
-    _repo.toast = 'Stok tersimpan · $normalized ${_fmtNum(parsed)} $unit';
-    notifyListeners();
   }
 
-  bool addPersonalPantryItem({required String name, required String rawAmount}) {
-    _errors.clear();
-    if (name.trim().isEmpty) {
-      _errors['personalName'] = 'Kolom ini belum diisi.';
-    }
-    if (rawAmount.trim().isEmpty) {
-      _errors['personalAmount'] = 'Kolom ini belum diisi.';
-    }
-    if (_errors.isNotEmpty) {
-      notifyListeners();
-      return false;
-    }
-    final parts = _splitAmountAndUnit(rawAmount, fallbackUnit: 'botol');
-    final normalized = normalizeName(name);
-    _repo.pantry.add(
-      PantryItem(
-        name: normalized,
-        amount: parts.amount,
-        unit: parts.unit,
-        status: 'Aman',
-        personal: true,
-      ),
-    );
-    _repo.toast = 'Stok tersimpan · $normalized ${_fmtNum(parts.amount)} ${parts.unit}';
-    notifyListeners();
-    return true;
-  }
+  Future<bool> addPantryItem() => runDomainAction(() async {
+        if (!validate(['name', 'quantity', 'unit'])) return false;
+        final parsed = _parseAmount(draft('quantity'));
+        if (parsed == null || parsed <= 0) {
+          _errors['quantity'] = 'Masukkan angka yang valid.';
+          notifyListeners();
+          return false;
+        }
+        final created = await _domain.addPantry(
+          PantryCreate(
+            name: draft('name').trim(),
+            quantity: parsed,
+            unit: draft('unit').trim(),
+            personal: draft('personal') == 'true',
+          ),
+        );
+        _upsertPantry(created);
+        _selectedIngredientId = created.id;
+        _toast = 'Stok tersimpan · ${created.name} ${formatAmountUnit(created.quantity, created.unit)}';
+        return true;
+      });
 
-  bool updatePantryItem(
-    String name, {
-    String? amountText,
+  Future<bool> addPersonalPantryItem({required String name, required String rawAmount}) =>
+      runDomainAction(() async {
+        _errors.clear();
+        if (name.trim().isEmpty) {
+          _errors['personalName'] = 'Kolom ini belum diisi.';
+        }
+        if (rawAmount.trim().isEmpty) {
+          _errors['personalAmount'] = 'Kolom ini belum diisi.';
+        }
+        if (_errors.isNotEmpty) {
+          notifyListeners();
+          return false;
+        }
+        final parts = _splitAmountAndUnit(rawAmount, fallbackUnit: 'botol');
+        if (parts.amount <= 0 || parts.unit.isEmpty) {
+          _errors['personalAmount'] = 'Masukkan angka dan satuan yang valid.';
+          notifyListeners();
+          return false;
+        }
+        final created = await _domain.addPantry(
+          PantryCreate(
+            name: name.trim(),
+            quantity: parts.amount,
+            unit: parts.unit,
+            personal: true,
+          ),
+        );
+        _upsertPantry(created);
+        _selectedIngredientId = created.id;
+        _toast = 'Stok tersimpan · ${created.name} ${formatAmountUnit(created.quantity, created.unit)}';
+        return true;
+      });
+
+  Future<bool> updatePantryItem(
+    String itemId, {
+    String? quantityText,
     String? unitText,
-  }) {
-    final index = _repo.pantry.indexWhere((p) => p.name == name);
-    if (index == -1) return false;
-    final old = _repo.pantry[index];
-    final rawAmount = amountText ?? draft('editAmount');
-    final rawUnit = (unitText ?? draft('editUnit')).replaceAll('?', '').trim();
-    final effectiveUnit = rawUnit.isEmpty ? old.unit : rawUnit;
-    final parsed = _parseAmount(rawAmount.isEmpty ? _fmtNum(old.amount) : rawAmount);
+  }) =>
+      runDomainAction(() async {
+        final existing = _pantry.where((item) => item.id == itemId).firstOrNull;
+        if (existing == null) return false;
+        final rawQuantity = quantityText ?? draft('editQuantity');
+        final rawUnit = unitText ?? draft('editUnit');
+        final effectiveUnit = rawUnit.trim().isEmpty ? existing.unit : rawUnit.trim();
+        final parsed = _parseAmount(
+          rawQuantity.trim().isEmpty ? formatQuantity(existing.quantity) : rawQuantity,
+        );
+        _errors.clear();
+        if (parsed == null || parsed < 0) {
+          _errors['editQuantity'] = 'Masukkan angka yang valid.';
+          notifyListeners();
+          return false;
+        }
+        final updated = await _domain.updatePantry(
+          itemId,
+          PantryUpdate(quantity: parsed, unit: effectiveUnit),
+        );
+        _upsertPantry(updated);
+        _toast = 'Perubahan disimpan · ${updated.name} ${formatAmountUnit(updated.quantity, updated.unit)}';
+        return true;
+      });
+
+  Future<bool> deletePantryItem(String itemId) => runDomainAction(() async {
+        await _domain.deletePantry(itemId);
+        _pantry = _pantry.where((item) => item.id != itemId).toList();
+        if (_selectedIngredientId == itemId) {
+          _selectedIngredientId = _pantry.firstOrNull?.id;
+        }
+        _toast = 'Bahan dihapus';
+        return true;
+      });
+
+  Future<bool> toggleFavorite(String recipeId) => runDomainAction(() async {
+        final favorite = !isFavorite(recipeId);
+        final out = await _domain.setFavorite(recipeId, favorite: favorite);
+        _recipes = [
+          for (final item in _recipes)
+            item.id == recipeId
+                ? item.copyWith(isFavorite: out.isFavorite, favoriteCount: out.favoriteCount)
+                : item,
+        ];
+        _recommendations = [
+          for (final item in _recommendations)
+            item.id == recipeId
+                ? item.copyWith(isFavorite: out.isFavorite, favoriteCount: out.favoriteCount)
+                : item,
+        ];
+        _favoriteRecipes = favorite
+            ? [..._favoriteRecipes.where((item) => item.id != recipeId), out]
+            : _favoriteRecipes.where((item) => item.id != recipeId).toList();
+        if (_featuredRecipe?.id == recipeId) _featuredRecipe = out;
+        return true;
+      });
+
+  void selectIngredient(String id) {
+    _selectedIngredientId = id;
+    final item = selectedIngredient;
+    _draft['editQuantity'] = item == null ? '' : formatQuantity(item.quantity);
+    _draft['editUnit'] = item?.unit ?? '';
     _errors.clear();
-    if (parsed == null || parsed < 0) {
-      _errors['editAmount'] = 'Masukkan angka yang valid.';
-      notifyListeners();
-      return false;
-    }
-    _repo.pantry[index] = old.copyWith(
-      amount: parsed,
-      unit: effectiveUnit,
-      status: parsed <= 0 ? 'Habis' : old.status,
-    );
-    _repo.toast = 'Perubahan disimpan · $name ${_fmtNum(parsed)} $effectiveUnit';
     notifyListeners();
-    return true;
   }
 
-  void deletePantryItem(String name) {
-    _repo.pantry.removeWhere((p) => p.name == name);
-    _repo.toast = 'Bahan dihapus';
-    if (_repo.selectedIngredientName == name && _repo.pantry.isNotEmpty) {
-      _repo.selectedIngredientName = _repo.pantry.first.name;
-    }
+  void selectRecipe(String id) {
+    _selectedRecipeId = id;
+    _errors.clear();
+    notifyListeners();
+  }
+
+  void selectCookLog(String id) {
+    _selectedCookLogId = id;
+    notifyListeners();
+  }
+
+  void selectMealEntry(String? id) {
+    _selectedMealEntryId = id;
     notifyListeners();
   }
 
   bool isMealCooked(String? entryId) {
     if (entryId == null) return false;
-    final plan = _repo.plan;
-    if (plan != null) {
-      for (final day in plan.days) {
-        for (final meal in day.meals) {
-          if (meal.id == entryId && meal.cooked) return true;
-        }
-      }
-    }
-    return _repo.cookedLogs.any((l) => l.mealPlanEntryId == entryId && !l.undone);
+    return _cookedLogs.any((log) => log.mealPlanEntryId == entryId && !log.undone);
   }
 
-  bool markCooked({Recipe? recipeOverride, int? portionsOverride, String? mealEntryId}) {
-    final targetEntryId = mealEntryId ?? _repo.selectedMealEntryId;
-    if (targetEntryId != null && isMealCooked(targetEntryId)) {
-      return false;
-    }
-    final recipe = recipeOverride ?? selectedRecipe;
-    final usedPortions = portionsOverride ?? _repo.portions;
-    final scale = usedPortions / (recipe.servings <= 0 ? 2 : recipe.servings);
-
-    final deltas = <StockDelta>[];
-    for (final ing in recipe.ingredients) {
-      final norm = normalizeName(ing.name);
-      final idx = _repo.pantry.indexWhere((p) => normalizeName(p.name).toLowerCase() == norm.toLowerCase());
-      if (idx == -1) continue;
-      final item = _repo.pantry[idx];
-      final needed = _parseLeadingNumber(ing.amount) * scale;
-      final deduct = needed > 0 ? needed : 0.0;
-      if (deduct <= 0) continue;
-      final before = item.amount;
-      final after = (before - deduct).clamp(0.0, double.infinity);
-      _repo.pantry[idx] = item.copyWith(amount: after, status: after <= 0 ? 'Habis' : item.status);
-      deltas.add(StockDelta(name: item.name, amount: before - after, unit: item.unit, before: before, after: after));
-    }
-
-    if (deltas.isEmpty) {
-      final telurIdx = _repo.pantry.indexWhere((p) => p.name == 'Telur');
-      if (telurIdx != -1) {
-        final item = _repo.pantry[telurIdx];
-        final after = (item.amount - 2).clamp(0.0, double.infinity);
-        _repo.pantry[telurIdx] = item.copyWith(amount: after, status: after <= 0 ? 'Habis' : item.status);
-        deltas.add(
-          StockDelta(name: 'Telur', amount: item.amount - after, unit: item.unit, before: item.amount, after: after),
+  Future<bool> refreshSimulation() => runDomainAction(() async {
+        _simulation = await _domain.previewPlan(
+          MealPlanPreviewRequest(
+            startDate: _startDate,
+            horizonDays: _horizon,
+            entries: _draftEntries,
+          ),
         );
-      }
-    }
+        return true;
+      });
 
-    final detailText = deltas.take(2).map((d) => '${d.name} ${_fmtNum(d.amount)} ${d.unit}').join(', ');
-    _repo.lastCookDeltas = deltas;
-
-    if (targetEntryId != null && _repo.plan != null) {
-      final updatedDays = _repo.plan!.days.map((d) {
-        final updatedMeals = d.meals.map((m) => m.id == targetEntryId ? m.copyWith(cooked: true) : m).toList();
-        return d.copyWith(meals: updatedMeals);
-      }).toList();
-      _repo.plan = _repo.plan!.copyWith(days: updatedDays);
-    }
-
-    final logId = DateTime.now().microsecondsSinceEpoch.toString();
-    _repo.cookedLogs.insert(
-      0,
-      CookedLog(
-        id: logId,
-        recipeName: recipe.name,
-        date: '22 Des 2026',
-        detail: detailText.isEmpty ? 'Stok disesuaikan' : detailText,
-        mealPlanEntryId: targetEntryId,
-        deltas: deltas,
-      ),
-    );
-    _repo.selectedCookLogId = logId;
-    _repo.toast = 'Stok sudah dipotong';
-    notifyListeners();
-    return true;
-  }
-
-  void undoCook(String id) {
-    for (final log in _repo.cookedLogs) {
-      if (log.id == id && !log.undone) {
-        log.undone = true;
-        if (log.deltas.isNotEmpty) {
-          for (final d in log.deltas) {
-            final idx = _repo.pantry.indexWhere((p) => p.name == d.name);
-            if (idx != -1) {
-              final item = _repo.pantry[idx];
-              final restored = item.amount + d.amount;
-              _repo.pantry[idx] = item.copyWith(
-                amount: restored,
-                status: item.status == 'Habis' && restored > 0 ? 'Aman' : item.status,
-              );
-            }
-          }
-        } else {
-          final index = _repo.pantry.indexWhere((p) => p.name == 'Telur');
-          if (index != -1) {
-            final item = _repo.pantry[index];
-            _repo.pantry[index] = item.copyWith(amount: item.amount + 2);
-          }
-        }
-        if (log.mealPlanEntryId != null && _repo.plan != null) {
-          final updatedDays = _repo.plan!.days.map((d) {
-            final updatedMeals = d.meals
-                .map((m) => m.id == log.mealPlanEntryId ? m.copyWith(cooked: false) : m)
-                .toList();
-            return d.copyWith(meals: updatedMeals);
-          }).toList();
-          _repo.plan = _repo.plan!.copyWith(days: updatedDays);
-        }
-        _repo.toast = 'Catatan dibatalkan';
-        notifyListeners();
-        return;
-      }
-    }
-  }
-
-  void addMealToPlan(String dayLabel, String recipeName, {int? portionsOverride}) {
-    final current =
-        _repo.plan ??
-        const MealPlan(
-          name: 'Rencana 5 hari',
-          dateRange: '22–26 Des 2026',
-          daysBuilt: 0,
-          totalDays: 5,
-          days: [
-            MealDay(day: 'Sen 22', menu: ''),
-            MealDay(day: 'Sel 23', menu: ''),
-            MealDay(day: 'Rab 24', menu: ''),
-            MealDay(day: 'Kam 25', menu: ''),
-            MealDay(day: 'Jum 26', menu: ''),
-          ],
+  Future<bool> addMealToPlan(
+    DateTime entryDate,
+    String recipeId, {
+    int? servingsOverride,
+  }) =>
+      runDomainAction(() async {
+        final exists = _draftEntries.any(
+          (entry) =>
+              entry.entryDate.year == entryDate.year &&
+              entry.entryDate.month == entryDate.month &&
+              entry.entryDate.day == entryDate.day &&
+              entry.recipeId == recipeId,
         );
-    final usedPortions = portionsOverride ?? _repo.portions;
-    final mealId = 'm_${DateTime.now().microsecondsSinceEpoch}';
-    final updatedDays = current.days.map((d) {
-      if (d.day != dayLabel) return d;
-      final newMeals = [...d.meals, PlannedMeal(id: mealId, recipeName: recipeName, portions: usedPortions)];
-      return d.copyWith(meals: newMeals, menu: newMeals.map((m) => m.recipeName).join(' + '));
-    }).toList();
-    final built = updatedDays.where((d) => d.meals.isNotEmpty).length;
-    _repo.plan = current.copyWith(days: updatedDays, daysBuilt: built);
-    _repo.activeDay = dayLabel;
-    _repo.toast = 'Menu ditambahkan ke $dayLabel';
-    notifyListeners();
-  }
-
-  void updateMealPortions(String dayLabel, String mealId, int value) {
-    final current = _repo.plan;
-    if (current == null) return;
-    final updatedDays = current.days.map((d) {
-      if (d.day != dayLabel) return d;
-      return d.copyWith(
-        meals: d.meals.map((m) => m.id == mealId ? m.copyWith(portions: value.clamp(1, 10)) : m).toList(),
-      );
-    }).toList();
-    _repo.plan = current.copyWith(days: updatedDays);
-    notifyListeners();
-  }
-
-  List<DaySimulation> simulatePlan() {
-    final plan = _repo.plan;
-    if (plan == null) return const [];
-    final remaining = <String, double>{for (final p in _repo.pantry) normalizeName(p.name).toLowerCase(): p.amount};
-    final units = <String, String>{for (final p in _repo.pantry) normalizeName(p.name).toLowerCase(): p.unit};
-    final results = <DaySimulation>[];
-    for (var i = 0; i < plan.days.length; i++) {
-      final day = plan.days[i];
-      final shortages = <String>[];
-      final shortageRows = <({String name, String needed, String remaining, String shortage})>[];
-      for (final meal in day.meals) {
-        final recipe = allSearchableRecipes.where((r) => r.name == meal.recipeName).firstOrNull;
-        if (recipe == null) continue;
-        final scale = meal.portions / (recipe.servings <= 0 ? 2 : recipe.servings);
-        for (final ing in recipe.ingredients) {
-          final key = normalizeName(ing.name).toLowerCase();
-          if (!remaining.containsKey(key)) continue;
-          final need = _parseLeadingNumber(ing.amount) * scale;
-          final avail = remaining[key] ?? 0;
-          final unit = units[key] ?? '';
-          if (avail < need) {
-            final lack = need - avail;
-            shortages.add('${ing.name} ${_fmtNum(lack)} $unit');
-            shortageRows.add((
-              name: ing.name,
-              needed: '${_fmtNum(need)} $unit',
-              remaining: '${_fmtNum(avail)} $unit',
-              shortage: '${_fmtNum(lack)} $unit',
-            ));
-            remaining[key] = 0;
-          } else {
-            remaining[key] = avail - need;
-          }
+        if (exists) {
+          _toast = 'Menu ini sudah ada di hari yang sama.';
+          return false;
         }
-      }
-      results.add(
-        DaySimulation(
-          label: 'Hari ${i + 1}',
-          shortLabel: 'H${i + 1}',
-          meals: day.meals.map((m) => m.recipeName).toList(),
-          needsRestock: shortages.isNotEmpty,
-          shortages: shortages,
-          remainingAfter: Map.from(remaining),
-          shortageRows: shortageRows,
-        ),
-      );
-    }
-    return results;
+        final entry = MealPlanEntry(
+          id: '',
+          entryDate: entryDate,
+          recipeId: recipeId,
+          servings: (servingsOverride ?? _portions).clamp(1, 20),
+        );
+        _draftEntries = [..._draftEntries, entry];
+        _activeDay = entryDate;
+        _simulation = await _domain.previewPlan(
+          MealPlanPreviewRequest(
+            startDate: _startDate,
+            horizonDays: _horizon,
+            entries: _draftEntries,
+          ),
+        );
+        _toast = 'Menu ditambahkan ke ${formatDayShort(entryDate)}';
+        return true;
+      });
+
+  Future<bool> updateMealPortions(
+    DateTime entryDate,
+    String recipeId,
+    int value,
+  ) =>
+      runDomainAction(() async {
+        _draftEntries = [
+          for (final entry in _draftEntries)
+            entry.entryDate.year == entryDate.year &&
+                    entry.entryDate.month == entryDate.month &&
+                    entry.entryDate.day == entryDate.day &&
+                    entry.recipeId == recipeId
+                ? MealPlanEntry(
+                    id: entry.id,
+                    entryDate: entry.entryDate,
+                    recipeId: entry.recipeId,
+                    servings: value.clamp(1, 20),
+                  )
+                : entry,
+        ];
+        _simulation = await _domain.previewPlan(
+          MealPlanPreviewRequest(
+            startDate: _startDate,
+            horizonDays: _horizon,
+            entries: _draftEntries,
+          ),
+        );
+        return true;
+      });
+
+  Future<bool> savePlan({String? newName}) => runDomainAction(() async {
+        final saved = await _domain.savePlan(
+          MealPlanSaveRequest(
+            startDate: _startDate,
+            horizonDays: _horizon,
+            entries: _draftEntries,
+            name: newName?.trim().isEmpty == true ? null : newName,
+          ),
+          planId: plan?.id,
+        );
+        _plans = [saved, ..._plans.where((item) => item.id != saved.id)];
+        _draftEntries = saved.entries;
+        _simulation = saved.simulation;
+        _toast = 'Draf tersimpan';
+        return true;
+      });
+
+  Future<bool> deletePlan() => runDomainAction(() async {
+        final existing = plan;
+        if (existing == null) return true;
+        await _domain.deletePlan(existing.id);
+        _plans = _plans.where((item) => item.id != existing.id).toList();
+        _draftEntries = const [];
+        _simulation = const [];
+        _toast = 'Rencana dihapus';
+        return true;
+      });
+
+  Future<void> setHorizon(String value) async {
+    final parsed = int.tryParse(value.replaceAll(RegExp(r'\D'), ''));
+    if (parsed == null || !{3, 5, 7}.contains(parsed)) return;
+    _horizon = parsed;
+    await refreshSimulation();
   }
 
-  String remainingPreviewForRecipe(Recipe recipe, int usedPortions) {
-    final scale = usedPortions / (recipe.servings <= 0 ? 2 : recipe.servings);
-    final parts = <String>[];
-    for (final ing in recipe.ingredients.take(2)) {
-      final norm = normalizeName(ing.name);
-      final item = _repo.pantry.where((p) => normalizeName(p.name).toLowerCase() == norm.toLowerCase()).firstOrNull;
-      if (item == null) continue;
-      final need = _parseLeadingNumber(ing.amount) * scale;
-      final left = (item.amount - need).clamp(0.0, double.infinity);
-      parts.add('${item.name} ${_fmtNum(left)} ${item.unit}');
-    }
-    return parts.isEmpty ? 'Stok disesuaikan setelah dimasak' : 'Stok setelah masak: ${parts.join(' · ')}';
-  }
-
-  void savePlan({String? newName}) {
-    final current = _repo.plan;
-    if (current != null) {
-      _repo.plan = current.copyWith(
-        name: (newName != null && newName.trim().isNotEmpty) ? newName.trim() : current.name,
-        daysBuilt: current.days.where((d) => d.meals.isNotEmpty).length,
-      );
-      _repo.toast = 'Draf tersimpan';
-    }
-    notifyListeners();
-  }
-
-  void deletePlan() {
-    _repo.plan = null;
-    _repo.toast = 'Rencana dihapus';
-    notifyListeners();
-  }
-
-  void setHorizon(String value) {
-    _repo.horizon = int.tryParse(value.replaceAll(RegExp(r'\D'), '')) ?? 5;
-    notifyListeners();
-  }
-
-  void setActiveDay(String day) {
-    _repo.activeDay = day;
+  void setActiveDay(DateTime day) {
+    _activeDay = day;
     notifyListeners();
   }
 
   void setPortions(int value) {
-    _repo.portions = value.clamp(1, 10);
+    _portions = value.clamp(1, 20);
     notifyListeners();
   }
+
+  Future<bool> markCooked({
+    Recipe? recipeOverride,
+    int? portionsOverride,
+    String? mealEntryId,
+  }) =>
+      runDomainAction(() async {
+        final recipe = recipeOverride ?? selectedRecipe;
+        if (recipe == null) return false;
+        final entryId = mealEntryId ?? _selectedMealEntryId;
+        if (entryId != null && isMealCooked(entryId)) return false;
+        final log = await _domain.markCooked(
+          CookedLogCreate(
+            recipeId: recipe.id,
+            mealPlanEntryId: entryId,
+            servings: (portionsOverride ?? _portions).clamp(1, 20),
+          ),
+        );
+        _cookedLogs = await _domain.cookedLogs();
+        _pantry = await _domain.pantry();
+        _lastCookItems = log.items;
+        _selectedCookLogId = log.id;
+        _toast = 'Stok sudah dipotong';
+        return true;
+      });
+
+  Future<bool> undoCook(String id) => runDomainAction(() async {
+        await _domain.undoCook(id);
+        _cookedLogs = await _domain.cookedLogs();
+        _pantry = await _domain.pantry();
+        _toast = 'Catatan dibatalkan';
+        return true;
+      });
 
   Future<bool> updateProfile({String? nameOverride, String? emailOverride}) async {
     final name = (nameOverride ?? draft('name')).trim();
@@ -995,19 +962,24 @@ class AppViewModel extends ChangeNotifier {
     try {
       final user = await _authRepository.updateProfile(name: name, email: email);
       _currentUser = user;
-      _repo.profile = UserProfile(name: displayName, email: user.email);
+      _profile = Profile(
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        emailVerified: user.emailVerified,
+      );
       if (emailChanged) {
         _draft['email'] = user.email;
         _draft['otpPurpose'] = 'email-verification';
         try {
           await _authRepository.requestEmailVerificationOtp(user.email);
-          _repo.toast = 'Profil tersimpan. Kode verifikasi dikirim ke email baru.';
+          _toast = 'Profil tersimpan. Kode verifikasi dikirim ke email baru.';
         } on AuthFailure catch (failure) {
           _errors['auth'] = failure.message;
-          _repo.toast = 'Profil tersimpan. Kirim ulang kode verifikasi dari layar berikutnya.';
+          _toast = 'Profil tersimpan. Kirim ulang kode verifikasi dari layar berikutnya.';
         }
       } else {
-        _repo.toast = 'Profil berhasil disimpan.';
+        _toast = 'Profil berhasil disimpan.';
       }
       return true;
     } on AuthFailure catch (failure) {
@@ -1019,55 +991,18 @@ class AppViewModel extends ChangeNotifier {
     }
   }
 
-  void setRecipeField(String key, String value) => setDraft(key, value);
+  double? _parseAmount(String raw) =>
+      double.tryParse(raw.trim().replaceAll(',', '.').replaceAll('½', '0.5'));
 
-  void saveRecipe(String name) {
-    final index = _repo.recipes.indexWhere((r) => r.name == name);
-    if (index == -1) return;
-    if (!validate(['recipeName', 'recipeSteps'])) return;
-    final old = _repo.recipes[index];
-    final newName = draft('recipeName').trim();
-    _repo.recipes[index] = Recipe(
-      name: newName,
-      available: old.available,
-      total: old.total,
-      missing: old.missing,
-      servings: old.servings,
-      photo: old.photo,
-      ingredients: old.ingredients,
-      steps: draft('recipeSteps')
-          .split('\n')
-          .map((s) => s.replaceFirst(RegExp(r'^\d+\.\s*'), '').trim())
-          .where((s) => s.isNotEmpty)
-          .toList(),
-    );
-    _repo.selectedRecipeName = newName;
-    notifyListeners();
-  }
-
-  double? _parseAmount(String raw) {
-    final normalized = raw.trim().replaceAll(',', '.').replaceAll('½', '0.5');
-    return double.tryParse(normalized);
-  }
-
-  double _parseLeadingNumber(String raw) {
-    final cleaned = raw.trim().replaceAll('½', '0.5').replaceAll(',', '.');
-    final match = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(cleaned);
-    return match == null ? 0 : (double.tryParse(match.group(1)!) ?? 0);
-  }
-
-  ({double amount, String unit}) _splitAmountAndUnit(String raw, {required String fallbackUnit}) {
+  ({double amount, String unit}) _splitAmountAndUnit(
+    String raw, {
+    required String fallbackUnit,
+  }) {
     final cleaned = raw.trim().replaceAll('½', '0.5').replaceAll(',', '.');
     final match = RegExp(r'^(\d+(?:\.\d+)?)\s*(.*)$').firstMatch(cleaned);
     if (match == null) return (amount: 1, unit: fallbackUnit);
-    final amt = double.tryParse(match.group(1)!) ?? 1;
-    final u = (match.group(2) ?? '').trim();
-    return (amount: amt, unit: u.isEmpty ? fallbackUnit : u);
-  }
-
-  String _fmtNum(double v) {
-    if (v == 0.5) return '½';
-    if (v == v.roundToDouble()) return v.round().toString();
-    return v.toStringAsFixed(1);
+    final amount = double.tryParse(match.group(1)!) ?? 1;
+    final unit = (match.group(2) ?? '').trim();
+    return (amount: amount, unit: unit.isEmpty ? fallbackUnit : unit);
   }
 }

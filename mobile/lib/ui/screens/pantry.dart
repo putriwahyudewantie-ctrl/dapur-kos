@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/format.dart';
 import '../../core/theme.dart';
-import '../../viewmodels/app_viewmodel.dart';
 import '../common.dart';
 import '../drawers/add_ingredient.dart';
 import '../screen_spec.dart';
@@ -39,7 +39,7 @@ final Map<String, ScreenSpec> pantryScreens = {
           : [...activeItems];
       if (sort != 'default') {
         shown.sort((a, b) {
-          final diff = vm.stockAmountInBaseUnit(a).compareTo(vm.stockAmountInBaseUnit(b));
+          final diff = a.quantityBase.compareTo(b.quantityBase);
           if (diff == 0) return a.name.compareTo(b.name);
           return sort == 'asc' ? diff : -diff;
         });
@@ -91,9 +91,9 @@ final Map<String, ScreenSpec> pantryScreens = {
           ...shown.map(
             (p) => PantryRow(
               name: p.name,
-              meta: p.amountLabel,
+              meta: '${formatAmountUnit(p.quantity, p.unit)} · ${formatAmountUnit(p.quantityBase, p.baseUnit)}',
               onTap: () {
-                vm.selectIngredient(p.name);
+                vm.selectIngredient(p.id);
                 Navigator.of(c).pushNamed('Detail bahan');
               },
             ),
@@ -124,8 +124,15 @@ final Map<String, ScreenSpec> pantryScreens = {
     body: (c) {
       final vm = AppScope.of(c);
       final item = vm.selectedIngredient;
-      final weight = vm.estimateWeightLabel(item.amount, item.unit);
-      final usage = vm.recipeUsageCount(item.name);
+      if (item == null) {
+        return [
+          gap(60),
+          metaText('Bahan tidak ditemukan di stok.'),
+          gap(16),
+          NeuButton('Kembali ke stok', primary: false, onTap: () => Navigator.of(c).pushNamed('Stok')),
+        ];
+      }
+      final usage = vm.recipeUsageCount(item.ingredientId);
       return [
         Center(
           child: Container(
@@ -154,10 +161,10 @@ final Map<String, ScreenSpec> pantryScreens = {
               gap(10),
               Row(
                 children: [
-                  Expanded(child: Text(item.amountLabel, style: AppTheme.stat)),
+                  Expanded(child: Text(formatAmountUnit(item.quantity, item.unit), style: AppTheme.stat)),
                   Container(width: 1, height: 48, color: const Color(0x142B2620)),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(weight, style: AppTheme.stat)),
+                  Expanded(child: Text(formatAmountUnit(item.quantityBase, item.baseUnit), style: AppTheme.stat)),
                 ],
               ),
               gap(4),
@@ -165,14 +172,14 @@ final Map<String, ScreenSpec> pantryScreens = {
                 children: [
                   Expanded(child: metaText('Yang kamu input')),
                   const SizedBox(width: 12),
-                  Expanded(child: metaText('Perkiraan berat')),
+                  Expanded(child: metaText('Satuan dasar')),
                 ],
               ),
             ],
           ),
         ),
         gap(14),
-        const SoftBanner('Berat hanya perkiraan. Cukup pakai satuan yang kamu lihat di dapur, seperti 1 iket atau 1 buah.'),
+        const SoftBanner('Nilai asli dan satuan dasar ditampilkan berdampingan sesuai normalisasi server.'),
         gap(14),
         if (item.personal)
           const SoftBanner('Belum ada resep yang pakai ini. Bahan ini tidak menaikkan skor rekomendasi.', kind: SoftBannerKind.danger)
@@ -189,7 +196,7 @@ final Map<String, ScreenSpec> pantryScreens = {
         Row(
           children: [
             Expanded(child: NeuButton('Ubah', primary: false, height: 44, onTap: () {
-              vm.selectIngredient(item.name);
+              vm.selectIngredient(item.id);
               Navigator.of(c).pushNamed('Ubah bahan');
             })),
             const SizedBox(width: 10),
@@ -204,10 +211,15 @@ final Map<String, ScreenSpec> pantryScreens = {
     body: (c) {
       final vm = AppScope.of(c);
       final item = vm.selectedIngredient;
-      final amount = _d(c, 'editAmount', item.amountLabel.split(' ').first);
+      if (item == null) {
+        return [SheetScaffold(title: 'Ubah bahan', height: 260, children: [metaText('Bahan tidak ditemukan.')])];
+      }
+      final quantity = _d(c, 'editQuantity', formatQuantity(item.quantity));
       final unit = _d(c, 'editUnit', item.unit);
-      final defaultUnit = AppViewModel.defaultUnitByName[item.name] ?? item.unit;
-      final unitOptions = defaultUnit == 'gram' ? const ['gram', 'g'] : [defaultUnit, 'gram'];
+      final unitOptions = <String>[
+        item.unit,
+        if (item.baseUnit != item.unit) item.baseUnit,
+      ];
       return [
         SheetScaffold(
           title: 'Ubah ${item.name}',
@@ -215,10 +227,10 @@ final Map<String, ScreenSpec> pantryScreens = {
           children: [
             FormBox(
               label: 'Jumlah',
-              value: amount,
+              value: quantity,
               keyboardType: TextInputType.number,
-              error: vm.error('editAmount'),
-              onChanged: (v) => vm.setDraft('editAmount', v),
+              error: vm.error('editQuantity'),
+              onChanged: (v) => vm.setDraft('editQuantity', v),
             ),
             gap(8),
             Segmented(
@@ -229,13 +241,14 @@ final Map<String, ScreenSpec> pantryScreens = {
             gap(12),
             const SoftBanner('Perubahan tidak menghapus riwayat masak. Nilai asli tetap ditampilkan.'),
             gap(16),
-            NeuButton('Simpan perubahan', onTap: () {
-              final ok = vm.updatePantryItem(
-                item.name,
-                amountText: amount,
-                unitText: unit,
-              );
-              if (ok) Navigator.of(c).pushNamed('Stok tersimpan');
+            NeuButton('Simpan perubahan', onTap: () async {
+              if (await vm.updatePantryItem(
+                item.id,
+                quantityText: quantity,
+                unitText: unitOptions.contains(unit) ? unit : unitOptions.first,
+              ) && c.mounted) {
+                Navigator.of(c).pushNamed('Stok tersimpan');
+              }
             }),
           ],
         ),
@@ -247,18 +260,20 @@ final Map<String, ScreenSpec> pantryScreens = {
     body: (c) {
       final vm = AppScope.of(c);
       final item = vm.selectedIngredient;
-      final usage = vm.recipeUsageCount(item.name);
+      final usage = item == null ? 0 : vm.recipeUsageCount(item.ingredientId);
       return [
         ConfirmDialog(
-          title: 'Hapus ${item.name} dari stok?',
+          title: 'Hapus ${item?.name ?? 'bahan'} dari stok?',
           body: 'Bahan ini dipakai $usage resep. Rencana yang sudah dibuat tidak berubah.',
           secondary: 'Batal',
           primary: 'Hapus',
           dangerPrimary: true,
-          onPrimary: () {
-            vm.deletePantryItem(item.name);
-            Navigator.of(c).pop();
-            Navigator.of(c).pushNamed('Stok tersimpan');
+          onPrimary: () async {
+            if (item != null) await vm.deletePantryItem(item.id);
+            if (c.mounted) {
+              Navigator.of(c).pop();
+              Navigator.of(c).pushNamed('Stok tersimpan');
+            }
           },
         ),
       ];

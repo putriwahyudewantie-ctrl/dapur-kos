@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
-import '../../viewmodels/app_viewmodel.dart';
 import '../common.dart';
 
 String _d(BuildContext c, String key, String fallback) {
@@ -27,63 +26,61 @@ Widget _listening(BuildContext c, List<Widget> Function() build) {
 
 List<Widget> _addIngredientFields(BuildContext c) {
   final vm = AppScope.of(c);
-  final selected = _d(c, 'addSelected', '');
-  final defaultUnit = selected.isEmpty ? 'buah' : (AppViewModel.defaultUnitByName[selected] ?? 'buah');
-  final unit = _d(c, 'addUnit', defaultUnit);
-  final amountText = _d(c, 'addAmount', '');
-  final parsedAmount = double.tryParse(amountText.replaceAll(',', '.')) ?? 0;
-  final unitOptions = selected.isEmpty
-      ? const ['buah', 'butir', 'gram']
-      : (defaultUnit == 'gram' ? const ['gram'] : [defaultUnit, 'gram']);
-  final effectiveUnit = unitOptions.contains(unit) ? unit : unitOptions.first;
-  final weightHint = parsedAmount > 0 ? vm.estimateWeightLabel(parsedAmount, effectiveUnit) : '';
+  final selectedId = _d(c, 'addSelected', '');
+  final selected = vm.ingredientById(selectedId);
+  final unitOptions = <String>[
+    if (selected != null) selected.baseUnit,
+    if (selected?.baseUnit == 'gram') 'kilogram',
+    if (selected?.baseUnit == 'mililiter') 'liter',
+  ];
+  final storedUnit = _d(c, 'addUnit', selected?.baseUnit ?? '');
+  final effectiveUnit = unitOptions.contains(storedUnit)
+      ? storedUnit
+      : (unitOptions.firstOrNull ?? '');
+  final quantityText = _d(c, 'addQuantity', '');
   return [
     SelectBox<String>(
       label: 'Bahan dari katalog',
-      value: selected,
+      value: selectedId,
       options: [
         const SelectOption('', 'Pilih bahan'),
-        for (final name in AppViewModel.catalogIngredients) SelectOption(name, name),
+        for (final ingredient in vm.ingredients)
+          SelectOption(ingredient.id, ingredient.name),
       ],
       onChanged: (v) {
         vm.setDraft('addSelected', v);
-        vm.setDraft('addUnit', v.isEmpty ? '' : (AppViewModel.defaultUnitByName[v] ?? 'buah'));
+        vm.setDraft('addUnit', vm.ingredientById(v)?.baseUnit ?? '');
       },
     ),
-    if (vm.error('name').isNotEmpty) ...[gap(4), metaText(vm.error('name'), color: cDanger, size: 12)],
+    if (vm.error('name').isNotEmpty) ...[
+      gap(4),
+      metaText(vm.error('name'), color: cDanger, size: 12),
+    ],
     gap(12),
     FormBox(
       label: 'Jumlah',
-      value: amountText,
+      value: quantityText,
       hint: 'mis. 3',
       keyboardType: TextInputType.number,
-      error: vm.error('amount'),
-      onChanged: (v) => vm.setDraft('addAmount', v),
+      error: vm.error('quantity'),
+      onChanged: (v) => vm.setDraft('addQuantity', v),
     ),
     gap(8),
     SelectBox<String>(
       label: 'Satuan',
       value: effectiveUnit,
-      options: [for (final u in unitOptions) SelectOption(u, u)],
+      options: [for (final unit in unitOptions) SelectOption(unit, unit)],
       onChanged: (v) => vm.setDraft('addUnit', v),
     ),
-    gap(4),
-    metaText(
-      parsedAmount > 0
-          ? 'Opsional: $amountText $effectiveUnit $weightHint (perkiraan)'
-          : 'Opsional: perkiraan berat muncul setelah mengisi jumlah.',
-      size: 11.5,
-    ),
-    gap(12),
-    const SoftBanner('Pakai satuan yang kamu lihat di dapur. Berat hanya perkiraan untuk menghitung.'),
+    gap(8),
+    const SoftBanner('Nilai asli dan hasil normalisasi ditampilkan berdampingan di stok.'),
     gap(14),
-    NeuButton('Simpan ke stok', onTap: () {
-      vm.setDraft('name', selected);
-      vm.setDraft('amount', amountText);
+    NeuButton('Simpan ke stok', onTap: () async {
+      vm.setDraft('name', selectedId);
+      vm.setDraft('quantity', quantityText);
       vm.setDraft('unit', effectiveUnit);
       vm.setDraft('personal', 'false');
-      vm.addPantryItem();
-      if (vm.error('name').isEmpty && vm.error('amount').isEmpty && vm.error('unit').isEmpty) {
+      if (await vm.addPantryItem() && c.mounted) {
         _finishWithToast(c);
       }
     }),
@@ -98,7 +95,6 @@ List<Widget> _addPersonalFields(BuildContext c) {
   final vm = AppScope.of(c);
   final nameVal = _d(c, 'personalName', '');
   final amountVal = _d(c, 'personalAmount', '');
-  final normalized = nameVal.trim().isEmpty ? '' : vm.normalizeName(nameVal);
   return [
     FormBox(
       label: 'Nama bahan',
@@ -107,10 +103,6 @@ List<Widget> _addPersonalFields(BuildContext c) {
       error: vm.error('personalName'),
       onChanged: (v) => vm.setDraft('personalName', v),
     ),
-    if (normalized.isNotEmpty && normalized.toLowerCase() != nameVal.trim().toLowerCase()) ...[
-      gap(8),
-      SoftBanner('"$nameVal" dikenali sebagai $normalized.'),
-    ],
     gap(12),
     FormBox(
       label: 'Jumlah & satuan',
@@ -124,8 +116,8 @@ List<Widget> _addPersonalFields(BuildContext c) {
     gap(10),
     const SoftBanner('Belum ada resep yang pakai ini. Bahan ini tidak menaikkan skor rekomendasi.', kind: SoftBannerKind.danger),
     gap(16),
-    NeuButton('Simpan', onTap: () {
-      if (vm.addPersonalPantryItem(name: nameVal, rawAmount: amountVal)) {
+    NeuButton('Simpan', onTap: () async {
+      if (await vm.addPersonalPantryItem(name: nameVal, rawAmount: amountVal) && c.mounted) {
         _finishWithToast(c);
       }
     }),

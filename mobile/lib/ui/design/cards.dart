@@ -117,11 +117,42 @@ IconData _ingredientIcon(String name) {
   return Icons.kitchen_outlined;
 }
 
+Widget recipeImage(
+  String? url, {
+  double? width,
+  double? height,
+  BoxFit fit = BoxFit.cover,
+  IconData fallbackIcon = Icons.menu_book_outlined,
+}) {
+  if (url == null || url.isEmpty) {
+    return Container(
+      width: width,
+      height: height,
+      color: cSoft,
+      alignment: Alignment.center,
+      child: Icon(fallbackIcon, size: 20, color: cOnAccent.withValues(alpha: 0.72)),
+    );
+  }
+  return Image.network(
+    url,
+    width: width,
+    height: height,
+    fit: fit,
+    errorBuilder: (_, _, _) => Container(
+      width: width,
+      height: height,
+      color: cSoft,
+      alignment: Alignment.center,
+      child: Icon(fallbackIcon, size: 20, color: cOnAccent.withValues(alpha: 0.72)),
+    ),
+  );
+}
+
 /// Baris resep/daftar dengan thumbnail foto/blok hangat, skor opsional, dan ikon kanan.
 class ListRow extends StatelessWidget {
   final String title;
   final String meta;
-  final String? photo;
+  final String? photoUrl;
   final String? trailingText;
   final IconData? leadingIcon;
   final IconData? icon;
@@ -134,7 +165,7 @@ class ListRow extends StatelessWidget {
     super.key,
     required this.title,
     required this.meta,
-    this.photo,
+    this.photoUrl,
     this.trailingText,
     this.leadingIcon,
     this.icon,
@@ -158,22 +189,26 @@ class ListRow extends StatelessWidget {
             decoration: neuDecoration(radius: radiusRow),
             child: Row(
               children: [
-                if (photo != null)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.asset(photo!, width: 52, height: 52, fit: BoxFit.cover),
-                  )
-                else
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: cSoft,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(leadingIcon ?? Icons.menu_book_outlined, size: 20, color: cOnAccent.withValues(alpha: 0.72)),
-                  ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: photoUrl != null && photoUrl!.isNotEmpty
+                      ? recipeImage(
+                          photoUrl,
+                          width: 52,
+                          height: 52,
+                          fallbackIcon: leadingIcon ?? Icons.menu_book_outlined,
+                        )
+                      : Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: cSoft,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(leadingIcon ?? Icons.menu_book_outlined, size: 20, color: cOnAccent.withValues(alpha: 0.72)),
+                        ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

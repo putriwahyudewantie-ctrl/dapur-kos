@@ -10,7 +10,7 @@ final Map<String, ScreenSpec> savedScreens = {
     back: true,
     body: (c) {
       final vm = AppScope.of(c);
-      final recipes = vm.allSearchableRecipes.where((r) => vm.isFavorite(r.name)).toList();
+      final recipes = vm.favoriteRecipes;
       return [
         const DisplayTitle('Menu yang kamu', highlight: 'sukai.'),
         gap(16),
@@ -23,15 +23,15 @@ final Map<String, ScreenSpec> savedScreens = {
         ] else ...[
           ...recipes.map(
             (r) => ListRow(
-              title: r.name,
+              title: r.title,
               meta: 'Difavoritkan · ${r.servings} porsi',
-              photo: r.photo,
+              photoUrl: vm.recipeById(r.id)?.primaryImageUrl,
               icon: Icons.favorite,
               iconFilled: true,
               iconColor: cAccentStrong,
-              onIconTap: () => vm.toggleFavorite(r.name),
+              onIconTap: () => vm.toggleFavorite(r.id),
               onTap: () {
-                vm.selectRecipe(r.name);
+                vm.selectRecipe(r.id);
                 Navigator.of(c).pushNamed('Detail resep');
               },
             ),
