@@ -2,13 +2,35 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import 'common.dart';
-import 'screen_spec.dart';
+import '../viewmodels/scope.dart';
 
-class DapurKosScreen extends StatelessWidget {
-  final String route;
-  final ScreenSpec spec;
+enum OverlayKind { none, sheet, dialog, toast }
 
-  const DapurKosScreen({super.key, required this.route, required this.spec});
+class ScreenShell extends StatelessWidget {
+  final String? title;
+  final bool back;
+  final bool wordmark;
+  final bool chef;
+  final String? chefRoute;
+  final bool tabs;
+  final String? activeTab;
+  final OverlayKind overlay;
+  final String? wallpaper;
+  final List<Widget> children;
+
+  const ScreenShell({
+    super.key,
+    this.title,
+    this.back = false,
+    this.wordmark = false,
+    this.chef = false,
+    this.chefRoute,
+    this.tabs = false,
+    this.activeTab,
+    this.overlay = OverlayKind.none,
+    this.wallpaper,
+    required this.children,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -25,12 +47,12 @@ class DapurKosScreen extends StatelessWidget {
             return Padding(
               padding: EdgeInsets.only(bottom: keyboard),
               child: SafeArea(
-                top: spec.wallpaper == null,
+                top: wallpaper == null,
                 bottom: false,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (spec.overlay == OverlayKind.none)
+                    if (overlay == OverlayKind.none)
                       _frame(context, bottomInset)
                     else
                       _overlay(context),
@@ -50,10 +72,10 @@ class DapurKosScreen extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         Container(color: cCanvas),
-        if (spec.wallpaper != null) ...[
+        if (wallpaper != null) ...[
           Positioned.fill(
             child: Image.asset(
-              spec.wallpaper!,
+              wallpaper!,
               fit: BoxFit.cover,
             ),
           ),
@@ -72,44 +94,44 @@ class DapurKosScreen extends StatelessWidget {
         ],
         Column(
           children: [
-            if (spec.title != null || spec.back || spec.wordmark || spec.chef)
+            if (title != null || back || wordmark || chef)
               AppHeader(
-                title: spec.title,
-                back: spec.back,
-                wordmark: spec.wordmark,
-                chef: spec.chef,
-                onChef: spec.chefRoute == null
+                title: title,
+                back: back,
+                wordmark: wordmark,
+                chef: chef,
+                onChef: chefRoute == null
                     ? null
-                    : () => Navigator.of(context).pushNamed(spec.chefRoute!),
+                    : () => Navigator.of(context).pushNamed(chefRoute!),
               )
             else
               const SizedBox(height: 76),
             if (vm.domainLoading)
-              const LinearProgressIndicator(minHeight: 3, color: cAccent, backgroundColor: cSurfaceMuted),
-            if (vm.domainError != null && vm.domainError!.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(inset, 0, inset, 8),
-                child: SoftBanner(
-                  '${vm.domainError!} · Ketuk untuk coba lagi.',
-                  kind: SoftBannerKind.danger,
-                  onTap: vm.retryDomain,
-                ),
+              const LinearProgressIndicator(
+                minHeight: 3,
+                color: cAccent,
+                backgroundColor: cSurfaceMuted,
               ),
             Expanded(
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(inset, 10, inset, (spec.tabs ? 100 : 24) + bottomInset),
+                padding: EdgeInsets.fromLTRB(
+                  inset,
+                  10,
+                  inset,
+                  (tabs ? 100 : 24) + bottomInset,
+                ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: double.infinity),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: spec.body(context),
+                    children: children,
                   ),
                 ),
               ),
             ),
           ],
         ),
-        if (spec.tabs) FloatingTabBar(active: spec.activeTab ?? 'Beranda', rootContext: context),
+        if (tabs) FloatingTabBar(active: activeTab ?? 'Beranda', rootContext: context),
       ],
     );
   }
@@ -118,7 +140,15 @@ class DapurKosScreen extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Container(color: cCanvas),
-          Positioned.fill(child: spec.body(context).first),
+          if (children.isNotEmpty) children.first,
         ],
       );
+}
+
+class OverlayShell extends ScreenShell {
+  const OverlayShell({
+    super.key,
+    required OverlayKind kind,
+    required super.children,
+  }) : super(overlay: kind);
 }

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import 'chrome.dart';
-import 'scope.dart';
+import 'spacing.dart';
 
 /// Progress bar tipis 6px sesuai design.md.
 class ProgressBar extends StatelessWidget {

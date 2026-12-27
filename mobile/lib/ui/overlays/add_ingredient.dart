@@ -1,3 +1,4 @@
+import '../../viewmodels/scope.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
@@ -66,21 +67,27 @@ List<Widget> _addIngredientFields(BuildContext c) {
       onChanged: (v) => vm.setDraft('addQuantity', v),
     ),
     gap(8),
-    SelectBox<String>(
-      label: 'Satuan',
-      value: effectiveUnit,
-      options: [for (final unit in unitOptions) SelectOption(unit, unit)],
-      onChanged: (v) => vm.setDraft('addUnit', v),
-    ),
+    if (unitOptions.isEmpty)
+      metaText('Pilih bahan dulu untuk menentukan satuan.', size: 11.5)
+    else
+      SelectBox<String>(
+        label: 'Satuan',
+        value: effectiveUnit,
+        options: [for (final unit in unitOptions) SelectOption(unit, unit)],
+        onChanged: (v) => vm.setDraft('addUnit', v),
+      ),
     gap(8),
     const SoftBanner('Nilai asli dan hasil normalisasi ditampilkan berdampingan di stok.'),
     gap(14),
     NeuButton('Simpan ke stok', onTap: () async {
-      vm.setDraft('name', selectedId);
+      vm.setDraft('name', selected?.name ?? '');
       vm.setDraft('quantity', quantityText);
       vm.setDraft('unit', effectiveUnit);
-      vm.setDraft('personal', 'false');
+      vm.setDraft('personal', selected?.personal == true ? 'true' : 'false');
       if (await vm.addPantryItem() && c.mounted) {
+        vm.setDraft('addSelected', '');
+        vm.setDraft('addUnit', '');
+        vm.setDraft('addQuantity', '');
         _finishWithToast(c);
       }
     }),
@@ -118,6 +125,8 @@ List<Widget> _addPersonalFields(BuildContext c) {
     gap(16),
     NeuButton('Simpan', onTap: () async {
       if (await vm.addPersonalPantryItem(name: nameVal, rawAmount: amountVal) && c.mounted) {
+        vm.setDraft('personalName', '');
+        vm.setDraft('personalAmount', '');
         _finishWithToast(c);
       }
     }),

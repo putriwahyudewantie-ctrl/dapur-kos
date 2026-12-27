@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
-import 'scope.dart';
+import 'spacing.dart';
 
 /// Search field dengan tampilan inset. Jika [onTap] diisi, bertindak sebagai pemicu navigasi.
 class SearchBox extends StatefulWidget {

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import 'actions.dart';
 import 'chrome.dart';
-import 'scope.dart';
+import 'spacing.dart';
 
 /// Sheet untuk overlay: latar terang, sheet radius atas 28, handle, header.
 class SheetScaffold extends StatelessWidget {
@@ -212,4 +212,131 @@ class _ToastPillState extends State<ToastPill> {
           ),
         ],
       );
+}
+
+class DomainErrorToast extends StatefulWidget {
+  final String? message;
+  final VoidCallback onDismiss;
+  final VoidCallback? onRetry;
+  final Duration duration;
+
+  const DomainErrorToast({
+    super.key,
+    required this.message,
+    required this.onDismiss,
+    this.onRetry,
+    this.duration = const Duration(milliseconds: 3500),
+  });
+
+  @override
+  State<DomainErrorToast> createState() => _DomainErrorToastState();
+}
+
+class _DomainErrorToastState extends State<DomainErrorToast> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant DomainErrorToast oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.message != widget.message) {
+      _syncTimer();
+    }
+  }
+
+  void _syncTimer() {
+    _timer?.cancel();
+    _timer = null;
+    final message = widget.message;
+    if (message != null && message.isNotEmpty) {
+      _timer = Timer(widget.duration, () {
+        if (mounted) widget.onDismiss();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final message = widget.message;
+    if (message == null || message.isEmpty) return const SizedBox.shrink();
+    return SafeArea(
+      bottom: false,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Material(
+            color: Colors.transparent,
+            child: GestureDetector(
+              onTap: widget.onDismiss,
+              child: Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(maxWidth: 480),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: cDangerSoft,
+                  borderRadius: BorderRadius.circular(radiusChip),
+                  border: Border.all(color: cDanger.withValues(alpha: 0.35)),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x1F2B2620),
+                      blurRadius: 16,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, size: 18, color: cDanger),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        message,
+                        style: AppTheme.sub.copyWith(color: cDanger, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    if (widget.onRetry != null)
+                      TextButton(
+                        onPressed: widget.onRetry,
+                        style: TextButton.styleFrom(
+                          foregroundColor: cDanger,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('Coba lagi', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      ),
+                    Semantics(
+                      button: true,
+                      label: 'Tutup peringatan',
+                      child: InkWell(
+                        onTap: widget.onDismiss,
+                        borderRadius: BorderRadius.circular(radiusPill),
+                        child: const SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: Icon(Icons.close, size: 16, color: cDanger),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

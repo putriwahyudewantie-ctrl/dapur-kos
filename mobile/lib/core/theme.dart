@@ -16,8 +16,6 @@ const cDangerSoft = Color(0xFFF7E3DC);
 const cSage = Color(0xFF7E8B6F);
 const cSoft = Color(0xFFFBE7B6);
 
-const double frameWidth = 390;
-const double frameHeight = 844;
 const double inset = 24;
 const double radiusCard = 24;
 const double radiusRow = 20;

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/format.dart';
+import '../utils/format.dart';
 import '../data/api_client.dart';
 import '../data/auth_repository.dart';
 import '../data/domain_repository.dart';
@@ -72,6 +72,7 @@ class AppViewModel extends ChangeNotifier {
   bool get authBusy => _authBusy;
   bool get domainLoading => _domainLoading;
   String? get domainError => _domainError;
+  bool get hasDomainRetry => _domainRetry != null;
   AuthUser? get currentUser => _currentUser;
   String get displayName {
     final user = _currentUser;
@@ -130,6 +131,8 @@ class AppViewModel extends ChangeNotifier {
     _selectedRecipeId = null;
     _selectedCookLogId = null;
     _selectedMealEntryId = null;
+    _domainError = null;
+    _domainRetry = null;
     _toast = '';
   }
 
@@ -210,13 +213,6 @@ class AppViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setDomainError(String message, {Future<void> Function()? retry}) {
-    _domainError = message;
-    _domainRetry = retry;
-    _domainLoading = false;
-    notifyListeners();
-  }
-
   Future<bool> runDomainAction(
     Future<bool> Function() action, {
     Future<void> Function()? retry,
@@ -240,6 +236,13 @@ class AppViewModel extends ChangeNotifier {
     }
   }
 
+  void clearDomainError() {
+    if (_domainError == null && _domainRetry == null) return;
+    _domainError = null;
+    _domainRetry = null;
+    notifyListeners();
+  }
+
   Future<void> retryDomain() async {
     final retry = _domainRetry;
     _domainRetry = null;
@@ -247,24 +250,6 @@ class AppViewModel extends ChangeNotifier {
     notifyListeners();
     if (retry == null) return;
     await retry();
-  }
-
-  void seedDraft(Map<String, String> values) {
-    for (final entry in values.entries) {
-      _draft.putIfAbsent(entry.key, () => entry.value);
-    }
-    notifyListeners();
-  }
-
-  void clearErrors() {
-    _errors.clear();
-    notifyListeners();
-  }
-
-  void clearDraft() {
-    _draft.clear();
-    _errors.clear();
-    notifyListeners();
   }
 
   bool validate(List<String> keys) {
@@ -644,6 +629,21 @@ class AppViewModel extends ChangeNotifier {
     }
   }
 
+  Future<void> _refreshDerivedDomain() async {
+    final recipesFuture = _domain.recipes();
+    final recommendationsFuture = _domain.recommendations();
+    final simulationFuture = _domain.previewPlan(
+      MealPlanPreviewRequest(
+        startDate: _startDate,
+        horizonDays: _horizon,
+        entries: _draftEntries,
+      ),
+    );
+    _recipes = await recipesFuture;
+    _recommendations = await recommendationsFuture;
+    _simulation = await simulationFuture;
+  }
+
   Future<bool> addPantryItem() => runDomainAction(() async {
         if (!validate(['name', 'quantity', 'unit'])) return false;
         final parsed = _parseAmount(draft('quantity'));
@@ -662,6 +662,7 @@ class AppViewModel extends ChangeNotifier {
         );
         _upsertPantry(created);
         _selectedIngredientId = created.id;
+        if (!created.personal) await _refreshDerivedDomain();
         _toast = 'Stok tersimpan · ${created.name} ${formatAmountUnit(created.quantity, created.unit)}';
         return true;
       });
@@ -724,16 +725,19 @@ class AppViewModel extends ChangeNotifier {
           PantryUpdate(quantity: parsed, unit: effectiveUnit),
         );
         _upsertPantry(updated);
+        if (!updated.personal) await _refreshDerivedDomain();
         _toast = 'Perubahan disimpan · ${updated.name} ${formatAmountUnit(updated.quantity, updated.unit)}';
         return true;
       });
 
   Future<bool> deletePantryItem(String itemId) => runDomainAction(() async {
+        final removed = _pantry.where((item) => item.id == itemId).firstOrNull;
         await _domain.deletePantry(itemId);
         _pantry = _pantry.where((item) => item.id != itemId).toList();
         if (_selectedIngredientId == itemId) {
           _selectedIngredientId = _pantry.firstOrNull?.id;
         }
+        if (removed != null && !removed.personal) await _refreshDerivedDomain();
         _toast = 'Bahan dihapus';
         return true;
       });
@@ -931,6 +935,7 @@ class AppViewModel extends ChangeNotifier {
         );
         _cookedLogs = await _domain.cookedLogs();
         _pantry = await _domain.pantry();
+        await _refreshDerivedDomain();
         _lastCookItems = log.items;
         _selectedCookLogId = log.id;
         _toast = 'Stok sudah dipotong';
@@ -941,6 +946,7 @@ class AppViewModel extends ChangeNotifier {
         await _domain.undoCook(id);
         _cookedLogs = await _domain.cookedLogs();
         _pantry = await _domain.pantry();
+        await _refreshDerivedDomain();
         _toast = 'Catatan dibatalkan';
         return true;
       });

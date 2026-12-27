@@ -54,7 +54,7 @@ Aplikasi mobile yang menjadikan **stok pribadi per akun** sebagai pusat. Rekomen
 ## Implementation Decisions
 
 - **Pendekatan build: schema-first.** Seluruh tabel, relasi, dan migrasi diselesaikan lebih dulu, lalu satu jalur API tipis ditambahkan di akhir untuk membuktikan scoring dan simulasi planner berjalan. Ini mengikuti arah "dibangun bertahap dari bawah, mulai dari fondasi data & relasi".
-- **Stack terkunci:** FastAPI + SQLAlchemy 2.0 async + Alembic + PostgreSQL di server; autentikasi native Python; Flutter dengan Riverpod, Dio, go_router, dan flutter_secure_storage di mobile.
+- **Stack terkunci:** FastAPI + SQLAlchemy 2.0 async + Alembic + PostgreSQL di server; autentikasi native Python; Flutter MVVM (`ChangeNotifier` + `InheritedNotifier` `AppScope` + `MaterialApp.routes`), Dio, dan `flutter_secure_storage` di mobile.
 - **Entitas inti:**
   - `users`: identitas akun dan kredensial (schema `auth`).
   - `ingredients`: master bahan dengan nama, `owner_id` nullable, dan `base_unit`. `owner_id = NULL` berarti katalog bersama; terisi berarti bahan pribadi milik satu akun.
@@ -85,7 +85,7 @@ Aplikasi mobile yang menjadikan **stok pribadi per akun** sebagai pusat. Rekomen
 - **Konversi dua lapis:** pencarian konversi mengutamakan baris per-bahan, lalu jatuh ke baris global. Satuan universal (gram↔kilogram, mililiter↔liter) cukup satu baris global; satuan yang bergantung pada bahan (butir, buah) memakai baris per-bahan.
 - **`horizon_days`:** tidak ada check di database. Pratinjau boleh menerima horizon di luar 3/5/7 untuk dinilai dan disarankan memperpendek; validasi Pydantic membatasi nilai yang disimpan ke 3/5/7. Aturan ini mengikuti `AGENTS.md`: validasi input ada di Pydantic, bukan di constraint database.
 - **Tahapan implementasi:** (1) schema, model, docs, dan verifikasi hijau; (2) endpoint domain, CRUD gambar via link, dan seed katalog; (3) upload Cloudinary saat ada kebutuhan nyata.
-- **Status implementasi (2026-12-23):** tahap 2 tersedia di server: endpoint pantry, resep/rekomendasi/favorit, planner, cooked log, profil, dan preferensi. Seed idempoten hanya mengisi katalog bersama; akun tetap dibuat melalui registrasi manual. Mobile masih memakai repository mock dan belum terhubung ke API.
+- **Status implementasi (2026-12-27):** endpoint domain server sudah tersedia untuk pantry, resep/rekomendasi/favorit, planner, cooked log, dan profil (tabel `user_preferences` sudah dibuang bersama estimasi kedaluwarsa lewat migrasi `9c1e4b8a7d2f`). Seed idempoten hanya mengisi katalog bersama; akun tetap dibuat melalui registrasi manual. Mobile sudah terhubung penuh ke API auth & domain lewat `api_client.dart` dan `domain_repository.dart`, dengan widget-per-screen (`routes.dart`, `screen_shell.dart`, `overlays/`, `screens/`).
 - **Sumber kebenaran:** PRD dan spec ini mengikat. Jika `AGENTS.md` bertentangan, misalnya catatan tentang kalori per 100g, PRD yang menang: estimasi kalori dan ringkasan gizi berada di luar MVP sehingga tidak ada kolom kalori di skema.
 
 ## Testing Decisions

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
-import 'scope.dart';
+import 'spacing.dart';
 
 /// Header 76px: judul Georgia 18 terpusat, back panah polos, opsional FAB chef.
 class AppHeader extends StatelessWidget {

@@ -1,44 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../overlays/add_ingredient.dart';
+import '../../core/theme.dart';
+import '../../utils/format.dart';
+import '../../viewmodels/scope.dart';
 import '../common.dart';
-import '../drawers/add_ingredient.dart';
-import '../screen_spec.dart';
-
-String _d(BuildContext c, String key, String fallback) {
-  final v = AppScope.of(c).draft(key);
-  return v.isEmpty ? fallback : v;
-}
-
-String _dayHeading(DateTime date) =>
-    '${_fullDayName(date.weekday)}, ${date.day} ${_fullMonthName(date.month)}';
-
-String _fullDayName(int weekday) => const [
-      'Senin',
-      'Selasa',
-      'Rabu',
-      'Kamis',
-      'Jumat',
-      'Sabtu',
-      'Minggu',
-    ][weekday - 1];
-
-String _fullMonthName(int month) => const [
-      'Januari',
-      'Februari',
-      'Maret',
-      'April',
-      'Mei',
-      'Juni',
-      'Juli',
-      'Agustus',
-      'September',
-      'Oktober',
-      'November',
-      'Desember',
-    ][month - 1];
+import '../screen_shell.dart';
 
 String _shortageText(List<Shortage> shortages) =>
     shortages.map((s) => '${s.name} ${formatAmountUnit(s.shortage, s.unit)}').join(', ');
@@ -46,72 +14,37 @@ String _shortageText(List<Shortage> shortages) =>
 List<String> _menuTitles(BuildContext c, List<String> recipeIds) =>
     recipeIds.map((id) => AppScope.of(c).titleForRecipe(id)).toList();
 
-final Map<String, ScreenSpec> plannerScreens = {
-  'Tambah ke rencana': ScreenSpec(
-    overlay: OverlayKind.sheet,
-    body: (c) {
-      final vm = AppScope.of(c);
-      final recipe = vm.selectedRecipe;
-      final days = vm.planDays.take(3).toList();
-      final dayLabel = _d(c, 'addDay', formatDayShort(vm.activeDay));
-      final selectedDay = days.firstWhere(
-        (day) => formatDayShort(day) == dayLabel,
-        orElse: () => days.first,
-      );
-      if (recipe == null || days.isEmpty) {
-        return [
-          SheetScaffold(title: 'Tambah ke rencana', height: 280, children: [
-            metaText('Pilih resep terlebih dahulu.'),
-          ]),
-        ];
-      }
-      return [
-        SheetScaffold(
-          title: 'Tambah ke rencana',
-          height: 620,
-          children: [
-            ListRow(
-              title: recipe.title,
-              meta: '${vm.portions} porsi',
-              photoUrl: recipe.primaryImageUrl,
-              icon: null,
-            ),
-            gap(16),
-            metaText('Hari', color: cInk),
-            gap(6),
-            Segmented(
-              options: days.map(formatDayShort).toList(),
-              active: formatDayShort(selectedDay),
-              onChanged: (v) => vm.setDraft('addDay', v),
-            ),
-            gap(16),
-            Row(
-              children: [
-                metaText('Porsi', color: cInk),
-                const Spacer(),
-                PortionStepper(value: vm.portions, onChanged: vm.setPortions),
-              ],
-            ),
-            gap(16),
-            const SoftBanner('Pratinjau hanya simulasi. Stok belum berubah sampai kamu tandai sudah dimasak.', kind: SoftBannerKind.sage),
-            gap(18),
-            NeuButton('Tambahkan', onTap: () async {
-              if (await vm.addMealToPlan(selectedDay, recipe.id, servingsOverride: vm.portions) && c.mounted) {
-                Navigator.of(c).pushNamed('Planner');
-              }
-            }),
-          ],
+Widget _shoppingRow(String name, String amount, bool checked, VoidCallback toggle) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: toggle,
+        child: Container(
+          height: 60,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: neuDecoration(radius: radiusRow),
+          child: Row(
+            children: [
+              Icon(checked ? Icons.check_box : Icons.check_box_outline_blank, size: 22, color: checked ? cSage : cInk),
+              const SizedBox(width: 12),
+              Expanded(child: Text(name, style: AppTheme.rowTitle)),
+              metaText(amount),
+            ],
+          ),
         ),
-      ];
-    },
-  ),
-  'Rencana': ScreenSpec(
-    wordmark: false,
-    title: 'Rencana',
-    chef: true,
-    tabs: true,
-    activeTab: 'Rencana',
-    body: (c) {
+      ),
+    );
+
+String _d(BuildContext c, String key, String fallback) {
+  final v = AppScope.of(c).draft(key);
+  return v.isEmpty ? fallback : v;
+}
+
+class PlanScreen extends StatelessWidget {
+  const PlanScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final plan = vm.plan;
       final activeCount = plan == null ? 0 : 1;
@@ -125,7 +58,13 @@ final Map<String, ScreenSpec> plannerScreens = {
           ? 0
           : plan.entries.map((e) =>
               '${e.entryDate.year}-${e.entryDate.month}-${e.entryDate.day}').toSet().length;
-      return [
+    return ScreenShell(
+      wordmark: false,
+      title: 'Rencana',
+      chef: true,
+      tabs: true,
+      activeTab: 'Rencana',
+      children: [
         Segmented(
           options: [activeLabel, doneLabel],
           active: isDoneTab ? doneLabel : activeLabel,
@@ -161,16 +100,22 @@ final Map<String, ScreenSpec> plannerScreens = {
         NeuButton('Buat rencana baru', onTap: () => Navigator.of(c).pushNamed('Buat rencana')),
         NeuLink('Lihat daftar belanja', onTap: () => Navigator.of(c).pushNamed('Daftar belanja')),
         if (plan != null)
-          NeuLink('Hapus rencana', color: cDanger, onTap: () => Navigator.of(c).pushNamed('Hapus rencana')),
-      ];
-    },
-  ),
-  'Rencana kosong': ScreenSpec(
-    tabs: true,
-    activeTab: 'Rencana',
-    wordmark: true,
-    chef: true,
-    body: (c) => [
+          NeuLink('Hapus rencana', color: cDanger, onTap: () => Navigator.of(c).pushNamed('Hapus rencana')),],
+    );
+  }
+}
+
+
+class EmptyPlanScreen extends StatelessWidget {
+  const EmptyPlanScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) => ScreenShell(
+      tabs: true,
+      activeTab: 'Rencana',
+      wordmark: true,
+      chef: true,
+      children: [
       gap(90),
       Center(child: emptyIllustration(Icons.calendar_today_outlined)),
       gap(60),
@@ -180,17 +125,24 @@ final Map<String, ScreenSpec> plannerScreens = {
       gap(8),
       NeuButton('Lihat resep dulu', primary: false, onTap: () => Navigator.of(c).pushNamed('Rekomendasi')),
     ],
-  ),
-  'Buat rencana': ScreenSpec(
-    title: 'Buat rencana',
-    back: true,
-    body: (c) {
+  );
+}
+
+
+class CreatePlanScreen extends StatelessWidget {
+  const CreatePlanScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final horizon = '${vm.horizon} hari';
       final sim = vm.simulation;
       final restockCount = sim.where((s) => s.needsRestock).length;
       final tooFar = vm.horizon >= 7 && restockCount > 0;
-      return [
+    return ScreenShell(
+      title: 'Buat rencana',
+      back: true,
+      children: [
         const DisplayTitle('Berapa hari mau', highlight: 'direncanakan?'),
         gap(16),
         Segmented(
@@ -217,14 +169,17 @@ final Map<String, ScreenSpec> plannerScreens = {
           }
         }),
         gap(8),
-        NeuButton('Lihat daftar belanja dulu', primary: false, onTap: () => Navigator.of(c).pushNamed('Daftar belanja')),
-      ];
-    },
-  ),
-  'Planner': ScreenSpec(
-    title: 'Rencana',
-    back: true,
-    body: (c) {
+        NeuButton('Lihat daftar belanja dulu', primary: false, onTap: () => Navigator.of(c).pushNamed('Daftar belanja')),],
+    );
+  }
+}
+
+
+class PlannerScreen extends StatelessWidget {
+  const PlannerScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final days = vm.planDays;
       final active = vm.activeDay;
@@ -233,7 +188,10 @@ final Map<String, ScreenSpec> plannerScreens = {
       final dayIdx = days.indexWhere((day) =>
           day.year == active.year && day.month == active.month && day.day == active.day);
       final daySim = (dayIdx >= 0 && dayIdx < vm.simulation.length) ? vm.simulation[dayIdx] : null;
-      return [
+    return ScreenShell(
+      title: 'Rencana',
+      back: true,
+      children: [
         metaText(vm.plan == null ? formatDateRange(vm.startDate, vm.horizon) : formatDateRange(vm.plan!.startDate, vm.plan!.horizonDays)),
         gap(12),
         Segmented(options: days.map(formatDayShort).toList(), active: activeLabel, onChanged: (v) {
@@ -248,7 +206,7 @@ final Map<String, ScreenSpec> plannerScreens = {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              sectionTitle(_dayHeading(active)),
+              sectionTitle(formatDayFull(active)),
               const Divider(height: 24),
               if (currentEntries.isEmpty)
                 metaText('Belum ada menu untuk hari ini. Tambahkan menu di bawah.')
@@ -305,57 +263,17 @@ final Map<String, ScreenSpec> plannerScreens = {
             Navigator.of(c).pushNamed('Rencana');
             Navigator.of(c).pushNamed('Stok tersimpan');
           }
-        }),
-      ];
-    },
-  ),
-  'Pilih resep': ScreenSpec(
-    overlay: OverlayKind.sheet,
-    body: (c) {
-      final vm = AppScope.of(c);
-      final query = vm.draft('plannerQuery');
-      final list = vm.searchRecipes(query);
-      return [
-        SheetScaffold(
-          title: 'Pilih resep · ${formatDayShort(vm.activeDay)}',
-          height: 640,
-          children: [
-            SearchBox(
-              value: query,
-              hint: 'Cari resep',
-              onChanged: (v) => vm.setDraft('plannerQuery', v),
-            ),
-            gap(14),
-            if (list.isEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: metaText('Tidak ada resep yang cocok.'),
-              ),
-              NeuLink('Hapus pencarian', onTap: () => vm.setDraft('plannerQuery', '')),
-            ] else
-              ...list.map(
-                (r) => ListRow(
-                  title: r.title,
-                  meta: '${r.availableIngredients}/${r.totalIngredients} bahan ada',
-                  photoUrl: r.primaryImageUrl,
-                  trailingText: '${r.availableIngredients}/${r.totalIngredients}',
-                  icon: Icons.add,
-                  onTap: () async {
-                    if (await vm.addMealToPlan(vm.activeDay, r.id)) {
-                      if (c.mounted) Navigator.of(c).pop();
-                    }
-                  },
-                ),
-              ),
-          ],
-        ),
-      ];
-    },
-  ),
-  'Pratinjau rencana': ScreenSpec(
-    title: 'Pratinjau rencana',
-    back: true,
-    body: (c) {
+        }),],
+    );
+  }
+}
+
+
+class PlanPreviewScreen extends StatelessWidget {
+  const PlanPreviewScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final sim = vm.simulation;
       final restockCount = sim.where((d) => d.needsRestock).length;
@@ -370,7 +288,10 @@ final Map<String, ScreenSpec> plannerScreens = {
         final menuText = titles.isEmpty ? 'Kosong' : titles.join(', ');
         return [label, menuText];
       }).toList();
-      return [
+      return ScreenShell(
+        title: 'Pratinjau rencana',
+        back: true,
+        children: [
         DisplayTitle('Simulasi ${sim.length}', highlight: 'hari.'),
         gap(16),
         DataTableBlock(
@@ -392,14 +313,17 @@ final Map<String, ScreenSpec> plannerScreens = {
         gap(8),
         NeuButton('Sesuaikan rencana', primary: false, onTap: () => Navigator.of(c).pop()),
         if (restockCount > 0)
-          NeuLink('Simpan rencana', onTap: () => Navigator.of(c).pushNamed('Detail rencana')),
-      ];
-    },
-  ),
-  'Pratinjau — butuh restock': ScreenSpec(
-    title: 'Butuh restock',
-    back: true,
-    body: (c) {
+          NeuLink('Simpan rencana', onTap: () => Navigator.of(c).pushNamed('Detail rencana')),],
+    );
+  }
+}
+
+
+class RestockPreviewScreen extends StatelessWidget {
+  const RestockPreviewScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final badEntries = vm.simulation.asMap().entries.where((e) => e.value.needsRestock).toList();
       final first = badEntries.firstOrNull;
@@ -415,7 +339,10 @@ final Map<String, ScreenSpec> plannerScreens = {
               .toList();
       final heading = first == null ? 'Hari ini butuh' : '${formatDayShort(first.value.entryDate)} butuh';
       final titles = first == null ? const <String>[] : _menuTitles(c, first.value.recipeIds);
-      return [
+    return ScreenShell(
+      title: 'Butuh restock',
+      back: true,
+      children: [
         DisplayTitle(heading, highlight: 'restock.', highlightColor: cDanger),
         gap(12),
         SoftBanner(
@@ -436,13 +363,19 @@ final Map<String, ScreenSpec> plannerScreens = {
         gap(18),
         NeuButton('Buat daftar belanja', onTap: () => Navigator.of(c).pushNamed('Daftar belanja')),
         gap(8),
-        NeuButton('Kembali ke rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Planner')),
-      ];
-    },
-  ),
-  'Rencana ditolak': ScreenSpec(
-    title: 'Rencana ditolak',
-    body: (c) => [
+        NeuButton('Kembali ke rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Planner')),],
+    );
+  }
+}
+
+
+class PlanRejectedScreen extends StatelessWidget {
+  const PlanRejectedScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) => ScreenShell(
+      title: 'Rencana ditolak',
+      children: [
       const DisplayTitle('Rencana 7 hari', highlight: 'terlalu jauh.', highlightColor: cDanger),
       gap(14),
       const SoftBanner('Stok kamu belum cukup untuk menjalani seluruh jadwal ini. Coba persingkat horizon atau belanja dulu.', kind: SoftBannerKind.danger),
@@ -466,11 +399,15 @@ final Map<String, ScreenSpec> plannerScreens = {
       gap(20),
       NeuButton('Ubah horizon', primary: false, onTap: () => Navigator.of(c).pushNamed('Buat rencana')),
     ],
-  ),
-  'Daftar belanja': ScreenSpec(
-    title: 'Daftar belanja',
-    back: true,
-    body: (c) {
+  );
+}
+
+
+class ShoppingListScreen extends StatelessWidget {
+  const ShoppingListScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final seen = <String>{};
       final items = <String, String>{};
@@ -482,7 +419,10 @@ final Map<String, ScreenSpec> plannerScreens = {
         }
       }
       final checkedCount = items.keys.where(vm.isShoppingChecked).length;
-      return [
+    return ScreenShell(
+      title: 'Daftar belanja',
+      back: true,
+      children: [
         const DisplayTitle('Daftar', highlight: 'belanja.'),
         gap(12),
         metaText('${items.length} bahan untuk menutup rencana.'),
@@ -503,14 +443,17 @@ final Map<String, ScreenSpec> plannerScreens = {
         gap(18),
         NeuButton('Sudah belanja, tambah stok', onTap: () => showAddIngredientDrawer(c)),
         gap(8),
-        NeuButton('Kembali ke rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Rencana')),
-      ];
-    },
-  ),
-  'Detail rencana': ScreenSpec(
-    title: 'Detail rencana',
-    back: true,
-    body: (c) {
+        NeuButton('Kembali ke rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Rencana')),],
+    );
+  }
+}
+
+
+class PlanDetailScreen extends StatelessWidget {
+  const PlanDetailScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final plan = vm.plan;
       final sim = vm.simulation;
@@ -524,7 +467,10 @@ final Map<String, ScreenSpec> plannerScreens = {
       final dayLabels = plan == null
           ? vm.planDays
           : List.generate(plan.horizonDays, (i) => plan.startDate.add(Duration(days: i)));
-      return [
+    return ScreenShell(
+      title: 'Detail rencana',
+      back: true,
+      children: [
         DisplayTitle(plan?.name ?? 'Rencana ${vm.horizon} hari'),
         gap(6),
         metaText(plan == null ? formatDateRange(vm.startDate, vm.horizon) : formatDateRange(plan.startDate, plan.horizonDays)),
@@ -619,100 +565,17 @@ final Map<String, ScreenSpec> plannerScreens = {
           }
           Navigator.of(c).pushNamed(isCooked ? 'Sudah ditandai' : 'Sudah dimasak');
         }),
-        NeuLink('Ubah rencana', onTap: () => Navigator.of(c).pushNamed('Ubah rencana')),
-      ];
-    },
-  ),
-  'Ubah rencana': ScreenSpec(
-    overlay: OverlayKind.sheet,
-    body: (c) {
-      final vm = AppScope.of(c);
-      final nameVal = _d(c, 'planName', vm.plan?.name ?? 'Rencana ${vm.horizon} hari');
-      final builtDays = vm.plan == null
-          ? 0
-          : vm.plan!.entries.map((e) =>
-              '${e.entryDate.year}-${e.entryDate.month}-${e.entryDate.day}').toSet().length;
-      return [
-        SheetScaffold(
-          title: 'Ubah rencana',
-          height: 620,
-          children: [
-            FormBox(
-              label: 'Nama rencana',
-              value: nameVal,
-              onChanged: (v) => vm.setDraft('planName', v),
-            ),
-            gap(12),
-            FormBox(
-              label: 'Hari yang disusun',
-              value: formatDateRange(vm.startDate, vm.horizon),
-              readOnly: true,
-            ),
-            gap(12),
-            FormBox(
-              label: 'Menu per hari',
-              value: '$builtDays dari ${vm.horizon} hari tersusun',
-              readOnly: true,
-            ),
-            gap(12),
-            const SoftBanner('Perubahan rencana dihitung ulang dari sisa stok harian.'),
-            gap(16),
-            NeuButton('Buka rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Planner')),
-            gap(8),
-            NeuButton('Simpan perubahan', onTap: () async {
-              if (await vm.savePlan(newName: nameVal) && c.mounted) {
-                Navigator.of(c).pushNamed('Detail rencana');
-              }
-            }),
-          ],
-        ),
-      ];
-    },
-  ),
-  'Hapus rencana': ScreenSpec(
-    overlay: OverlayKind.dialog,
-    body: (c) => [
-      ConfirmDialog(
-        title: 'Hapus rencana ini?',
-        body: 'Rencana dihapus. Stok dan riwayat masak tetap tersimpan.',
-        secondary: 'Batal',
-        primary: 'Hapus',
-        dangerPrimary: true,
-        onPrimary: () async {
-          await AppScope.of(c).deletePlan();
-          if (c.mounted) Navigator.of(c).pushNamed('Rencana kosong');
-        },
-      ),
-    ],
-  ),
-  'Sudah dimasak': ScreenSpec(
-    overlay: OverlayKind.dialog,
-    body: (c) {
-      final vm = AppScope.of(c);
-      final recipe = vm.selectedRecipe;
-      final preview = recipe == null
-          ? ''
-          : recipe.ingredients.take(3).map((i) => '${i.name} ${formatAmountUnit(i.quantity, i.unit)}').join(' · ');
-      return [
-        ConfirmDialog(
-          title: 'Tandai sudah dimasak?',
-          body: '${recipe?.title ?? 'Resep'} · ${vm.portions} porsi. $preview. Stok dipotong sekali untuk pencatatan ini.',
-          secondary: 'Batal',
-          primary: 'Tandai & potong',
-          onPrimary: () async {
-            final ok = await vm.markCooked(recipeOverride: recipe, portionsOverride: vm.portions);
-            if (c.mounted) {
-              Navigator.of(c).pushNamed(ok ? 'Stok setelah masak' : 'Sudah ditandai');
-            }
-          },
-        ),
-      ];
-    },
-  ),
-  'Stok setelah masak': ScreenSpec(
-    title: 'Stok setelah masak',
-    back: true,
-    body: (c) {
+        NeuLink('Ubah rencana', onTap: () => Navigator.of(c).pushNamed('Ubah rencana')),],
+    );
+  }
+}
+
+
+class StockAfterCookScreen extends StatelessWidget {
+  const StockAfterCookScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final items = vm.lastCookItems;
       final rows = items
@@ -722,7 +585,10 @@ final Map<String, ScreenSpec> plannerScreens = {
                 formatAmountUnit(i.amountBase, i.baseUnit),
               ])
           .toList();
-      return [
+    return ScreenShell(
+      title: 'Stok setelah masak',
+      back: true,
+      children: [
         const DisplayTitle('Stok setelah', highlight: 'masak.'),
         gap(16),
         DataTableBlock(
@@ -734,64 +600,7 @@ final Map<String, ScreenSpec> plannerScreens = {
         gap(18),
         NeuButton('Lihat stok', onTap: () => Navigator.of(c).pushNamed('Stok')),
         gap(8),
-        NeuButton('Lihat rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Detail rencana')),
-      ];
-    },
-  ),
-  'Sudah ditandai': ScreenSpec(
-    overlay: OverlayKind.dialog,
-    body: (c) => [
-      ConfirmDialog(
-        title: 'Menu ini sudah ditandai.',
-        body: 'Stok tidak dipotong dua kali. Pencatatan tersimpan di riwayat masak.',
-        secondary: 'Lihat riwayat',
-        primary: 'Mengerti',
-        onSecondary: () => Navigator.of(c).pushNamed('Riwayat masak'),
-        onPrimary: () => Navigator.of(c).pushNamed('Detail rencana'),
-      ),
-    ],
-  ),
-  'Batalkan catatan': ScreenSpec(
-    overlay: OverlayKind.dialog,
-    body: (c) {
-      final vm = AppScope.of(c);
-      final log = vm.selectedCookLog;
-      return [
-        ConfirmDialog(
-          title: 'Batalkan catatan?',
-          body: log == null
-              ? 'Stok yang sudah dipotong akan dikembalikan sekali ini.'
-              : 'Catatan "${vm.titleForRecipe(log.recipeId ?? '')}" akan dibatalkan dan stok yang dipotong dikembalikan sekali ini.',
-          secondary: 'Batal',
-          primary: 'Batalkan',
-          dangerPrimary: true,
-          onPrimary: () async {
-            if (log != null) await vm.undoCook(log.id);
-            if (c.mounted) Navigator.of(c).pushNamed('Riwayat masak');
-          },
-        ),
-      ];
-    },
-  ),
-};
-
-Widget _shoppingRow(String name, String amount, bool checked, VoidCallback toggle) => Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: toggle,
-        child: Container(
-          height: 60,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: neuDecoration(radius: radiusRow),
-          child: Row(
-            children: [
-              Icon(checked ? Icons.check_box : Icons.check_box_outline_blank, size: 22, color: checked ? cSage : cInk),
-              const SizedBox(width: 12),
-              Expanded(child: Text(name, style: AppTheme.rowTitle)),
-              metaText(amount),
-            ],
-          ),
-        ),
-      ),
+        NeuButton('Lihat rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Detail rencana')),],
     );
+  }
+}

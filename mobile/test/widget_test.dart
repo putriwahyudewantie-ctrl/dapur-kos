@@ -6,7 +6,7 @@ import 'package:dapur_kos_mobile/data/auth_repository.dart';
 import 'package:dapur_kos_mobile/data/domain_repository.dart';
 import 'package:dapur_kos_mobile/data/models.dart';
 import 'package:dapur_kos_mobile/main.dart';
-import 'package:dapur_kos_mobile/ui/screens.dart';
+import 'package:dapur_kos_mobile/ui/routes.dart';
 import 'package:dapur_kos_mobile/viewmodels/app_viewmodel.dart';
 
 class _OfflineAuthRepository extends AuthRepository {
@@ -592,7 +592,7 @@ void main() {
     await _pumpOfflineApp(tester);
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
 
-    for (final route in screens.keys) {
+    for (final route in appRoutes.keys) {
       if (route == 'Splash') continue;
       nav.pushNamed(route);
       await tester.pump();
@@ -642,6 +642,41 @@ void main() {
     expect(find.text('Tomat'), findsOneWidget);
   });
 
+  testWidgets('Drawer Tambah bahan aman saat katalog belum dipilih', (WidgetTester tester) async {
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    await vm.loadDomain();
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.pushNamed('Stok');
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Tambah bahan'));
+    await tester.tap(find.text('Tambah bahan'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Tambah bahan'), findsWidgets);
+    expect(find.text('Pilih bahan dulu untuk menentukan satuan.'), findsOneWidget);
+
+    await tester.tap(find.text('Simpan ke stok'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kolom ini belum diisi.'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    vm.setDraft('addSelected', 'ing-telur');
+    vm.setDraft('addUnit', 'butir');
+    vm.setDraft('addQuantity', '2');
+    await tester.pumpAndSettle();
+    expect(find.text('Satuan'), findsOneWidget);
+    expect(find.text('butir'), findsWidgets);
+
+    await tester.tap(find.text('Simpan ke stok'));
+    await tester.pumpAndSettle();
+    expect(vm.draft('name'), 'Telur');
+    expect(vm.draft('personal'), 'false');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Route edge/error terhubung dan menampilkan isinya', (WidgetTester tester) async {
     await _pumpOfflineApp(tester);
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
@@ -656,5 +691,38 @@ void main() {
       nav.pop();
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('Error domain muncul sebagai toast overlay dan hilang otomatis', (WidgetTester tester) async {
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
+
+    await vm.runDomainAction(() async {
+      throw const DomainFailure('Gagal menyimpan stok.');
+    });
+    await tester.pump();
+    expect(find.text('Gagal menyimpan stok.'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 3600));
+    await tester.pump();
+    expect(find.text('Gagal menyimpan stok.'), findsNothing);
+    expect(vm.domainError, isNull);
+  });
+
+  testWidgets('Beranda menampilkan 3 rekomendasi terdekat beserta bahan kurang', (WidgetTester tester) async {
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    await vm.loadDomain();
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
+
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.pushNamed('Beranda');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masak hari ini'), findsOneWidget);
+    expect(find.text('Telur Dadar Sayur'), findsOneWidget);
+    expect(find.textContaining('Kurang '), findsWidgets);
+    expect(find.textContaining('untuk membuka resep pertama'), findsNothing);
   });
 }

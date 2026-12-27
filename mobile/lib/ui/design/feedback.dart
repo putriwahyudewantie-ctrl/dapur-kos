@@ -35,18 +35,3 @@ class SoftBanner extends StatelessWidget {
 }
 
 enum SoftBannerKind { soft, danger, sage }
-
-/// Badge kecil (mis. "Perkiraan · 2 hari lagi").
-class SoftBadge extends StatelessWidget {
-  final String label;
-  const SoftBadge(this.label, {super.key});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: neuDecoration(color: cSoft, radius: radiusPill),
-        alignment: Alignment.center,
-        child: Text(label, style: AppTheme.badge.copyWith(color: cAccentStrong)),
-      );
-}

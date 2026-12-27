@@ -33,7 +33,6 @@ Invariant domain yang tidak boleh dilanggar:
 - Planner bersifat simulasi: pratinjau dan perubahan rencana tidak mengubah stok.
 - Pengurangan stok hanya lewat `cooked_log`, satu kali per `meal_plan_entry_id` (kolom unique).
 - Satuan dinormalisasi ke satuan dasar saat disimpan; nilai asli tetap disimpan dan ditampilkan berdampingan.
-- Kalori disimpan per 100g di master bahan; kalori per porsi dihitung saat request.
 
 Role saat ini hanya pemilik akun. Belum ada RBAC admin/organisasi; jangan menambahkannya tanpa keputusan user.
 
@@ -56,7 +55,7 @@ dapur-kos/
 │   ├── migrations/      Alembic (env.py, versions/)
 │   ├── scripts/         utilitas mandiri
 │   └── tests/           test HTTP end-to-end
-└── mobile/              Flutter MVVM (route prototype + `Beranda`; auth memakai API, domain masih mock)
+└── mobile/              Flutter MVVM (terhubung penuh ke API auth & domain; widget-per-screen)
 ```
 
 Vertical slice backend domain: `api/routes` → `services` → `repositories` → `models`, dengan `schemas` sebagai kontrak. Auth dapat memakai service dan repository sesuai kebutuhan. Jangan menaruh logika bisnis di route atau query mentah di route.
@@ -74,10 +73,11 @@ Backend:
 UI (mobile):
 
 - Ikuti `design/design.md`: kanvas `#FAF1E8`, aksi kuning madu `#F2C96B`, terracotta `#A8442F` hanya untuk peringatan, kartu radius 24px, satu aksi kuning per layar.
-- Tab bar 4 item: `Beranda · Resep · Rencana · Profil`. `Beranda` adalah layar pertama setelah login (sambutan + carousel rekomendasi siap masak + ringkasan `Sisa stokmu` 3 baris); `Dapur` (`Stok`) bukan tab, dibuka dari `Beranda` untuk daftar stok lengkap tanpa limit. Pemisahan ini UI-only — backend tetap menyajikan stok dan rekomendasi deterministik yang sama.
+- Tab bar 4 item: `Beranda · Resep · Rencana · Profil`. `Beranda` adalah layar pertama setelah login (sambutan + 3 rekomendasi resep terdekat beserta bahan kurang + ringkasan `Sisa stokmu` maksimal 6 baris); `Dapur` (`Stok`) bukan tab, dibuka dari `Beranda` untuk daftar stok lengkap tanpa limit. Pemisahan ini UI-only — backend tetap menyajikan stok dan rekomendasi deterministik yang sama.
 - Cari di `Stok` diketik langsung (inline) dan hanya memfilter stok milik akun ini; pencarian katalog global hanya di drawer `Tambah bahan`. Kontrol urutan sisa stok ASC/DESC ada di dalam search field (perbandingan memakai satuan dasar).
 - Form cepat seperti `Tambah bahan` dibuka sebagai drawer (`BottomDrawer` di `ui/design/drawer.dart`), bukan route baru; pilihan panjang memakai `SelectBox` (`ui/design/select.dart`), bukan button group. Komponen dinamai per peran tanpa prefix `App` (kecuali `AppHeader` yang sudah ada).
-- Mobile memakai **MVVM tanpa package state**: `data/` (Model + repository mock), `viewmodels/` (`AppViewModel`), `ui/` + `ui/design/` + `ui/screens/` (View via `AppScope`). View tidak mengubah repository langsung.
+- Mobile memakai **MVVM tanpa package state**: `data/` (`api_client.dart`, `auth_repository.dart`, `domain_repository.dart`, `models.dart` + `models/`), `viewmodels/` (`AppViewModel`, `scope.dart`), `utils/format.dart`, dan `ui/` (`routes.dart`, `screen_shell.dart`, `design/`, `overlays/`, `screens/`). View tidak mengubah repository langsung.
+- Error domain ditampilkan sebagai floating overlay toast global (`DomainErrorToast` di `MaterialApp.builder`) yang auto-dismiss 3,5 detik dan tetap terlihat di atas modal bottom sheet (`BottomDrawer`).
 - Status bar (jam/sinyal/baterai) dan home indicator **tidak digambar** — disediakan perangkat saat di-run.
 - Tidak ada chip kategori makan, chip filter/status stok, ikon filter di search, maupun tombol Simpan/bookmark. Favorit (hati) tetap aktif dengan daftar di `Resep favorit`. Estimasi kedaluwarsa sudah dihapus: jangan tampilkan tanggal beli, tanggal pasti, `shelf_life_days`, atau pengingat kedaluwarsa.
 - Field email/kata sandi auth terhubung ke server; teks contoh hanya placeholder. Normalisasi alias nama (`baput` → `Bawang putih`) berlaku saat input stok; `Rencana` menampilkan pengingat jadwal masak harian.
@@ -90,7 +90,7 @@ Dipakai:
 - Backend: Python 3.12+, FastAPI, SQLAlchemy 2.0 async, Alembic, asyncpg, Pydantic v2/pydantic-settings, uv.
 - Auth: custom di `server/` (opaque session token, Argon2id, tabel di schema `auth`).
 - Database: Neon PostgreSQL 18.7.
-- Mobile: Flutter/Dart (MVVM: Model + `ChangeNotifier` ViewModel + View `InheritedNotifier`; auth memakai API dan domain memakai repository mock; route prototype + `Beranda` + route auth tambahan).
+- Mobile: Flutter/Dart (MVVM: Model + `ChangeNotifier` ViewModel + View `InheritedNotifier` + `MaterialApp.routes` di `ui/routes.dart`; terhubung ke API auth & domain server).
 - Test: pytest + pytest-asyncio + httpx.
 
 Ditolak / ditunda (jangan dihidupkan lagi tanpa keputusan user):
@@ -118,8 +118,8 @@ Ditolak / ditunda (jangan dihidupkan lagi tanpa keputusan user):
 
 ## Data Fetching, Tables & Cache Policy
 
-- Auth mobile memakai API server melalui Dio (`mobile/lib/data/auth_repository.dart`); bearer token disimpan di `flutter_secure_storage`, dan deep link reset/OAuth memakai `dapurkos://auth`. URL API dapat diatur lewat `--dart-define=API_BASE_URL=...` dengan default emulator Android `http://10.0.2.2:8000`.
-- Profil auth memakai `GET/PATCH /users/me`; perubahan email meminta OTP verifikasi ke alamat baru. Domain selain auth/profil masih memakai repository mock (`mobile/lib/data/repository.dart`).
+- Auth & domain mobile memakai API server melalui Dio bersama (`mobile/lib/data/api_client.dart`, `auth_repository.dart`, `domain_repository.dart`); bearer token disimpan di `flutter_secure_storage`, dan deep link reset/OAuth memakai `dapurkos://auth`. URL API dapat diatur lewat `--dart-define=API_BASE_URL=...` dengan default emulator Android `http://10.0.2.2:8000` (`http://localhost:8000` di web).
+- Profil auth memakai `GET/PATCH /users/me`; perubahan email meminta OTP verifikasi ke alamat baru. Seluruh domain (ingredients, pantry, recipes/recommendations/featured/favorites, meal-plans, cooked-logs) sudah terhubung ke FastAPI.
 - Server tidak memakai cookie/cookie cache. Setiap request bearer divalidasi ke database.
 - Tidak ada cache layer di MVP. Jangan menambah Redis untuk cache tanpa kebutuhan yang jelas.
 - Response list domain harus scoped per user; jangan pernah mengembalikan data akun lain.
@@ -158,8 +158,8 @@ Jangan pernah menampilkan isi `.env` di chat/log.
 - Timeout pada panggilan keluar (`httpx`, 10 detik).
 - Error auth seragam: jangan membedakan "email tidak ada" dan "password salah".
 - Status: `400` token/kode invalid, `401` kredensial/sesi invalid, `409` email sudah terdaftar, `429` rate limit (+ `Retry-After`), `503` OAuth belum dikonfigurasi.
-- Endpoint domain server sudah tersedia untuk pantry, resep/rekomendasi/favorit, meal plan, cooked log, profil, dan preferensi. Mobile tetap memakai mock sampai integrasi repository dikerjakan.
-- Mobile wajib punya state loading/error/empty untuk request auth; jangan menampilkan spinner tanpa batas. Integrasi API domain masih menyusul.
+- Endpoint domain server dan integrasi repository mobile sudah tersedia untuk pantry, resep/rekomendasi/favorit, meal plan, cooked log, dan profil.
+- Mobile wajib punya state loading/error/empty untuk request auth dan domain (loading bar + toast error overlay + empty state); jangan menampilkan spinner tanpa batas.
 
 ## Anti-Patterns (Strict Do / Don't)
 

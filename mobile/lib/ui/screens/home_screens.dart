@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../overlays/add_ingredient.dart';
+import '../../core/theme.dart';
+import '../../utils/format.dart';
+import '../../viewmodels/scope.dart';
 import '../common.dart';
-import '../drawers/add_ingredient.dart';
-import '../screen_spec.dart';
+import '../screen_shell.dart';
 
 void _openRecipe(BuildContext c, Recipe recipe) {
   final vm = AppScope.of(c);
@@ -13,12 +14,12 @@ void _openRecipe(BuildContext c, Recipe recipe) {
   Navigator.of(c).pushNamed('Detail resep');
 }
 
-Widget _cookTodayList(BuildContext c, List<Recipe> ready) => Column(
+Widget _cookTodayList(BuildContext c, List<Recipe> items) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Text('Masak hari ini', style: AppTheme.section),
+            const Text('Masak hari ini', style: AppTheme.section),
             const Spacer(),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -28,10 +29,10 @@ Widget _cookTodayList(BuildContext c, List<Recipe> ready) => Column(
           ],
         ),
         gap(10),
-        ...ready.map(
+        ...items.map(
           (r) => ListRow(
             title: r.title,
-            meta: '${r.availableIngredients} dari ${r.totalIngredients} bahan ada di stok',
+            meta: formatRecipeMatchMeta(r),
             photoUrl: r.primaryImageUrl,
             trailingText: '${r.availableIngredients}/${r.totalIngredients}',
             onTap: () => _openRecipe(c, r),
@@ -40,38 +41,35 @@ Widget _cookTodayList(BuildContext c, List<Recipe> ready) => Column(
       ],
     );
 
-Widget _cookTodayEmpty(BuildContext c, Recipe? top) {
-  final missing = top == null ? 0 : top.totalIngredients - top.availableIngredients;
-  final hint = missing > 0
-      ? 'Tambah $missing bahan lagi untuk membuka resep pertama.'
-      : 'Belum ada resep yang bisa langsung dimasak.';
-  return Container(
-    padding: const EdgeInsets.all(16),
-    decoration: neuDecoration(color: cSoft, radius: radiusCard),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        metaText('Masak hari ini', color: cBody, size: 11.5),
-        gap(8),
-        Text(hint, style: AppTheme.body),
-        gap(12),
-        NeuButton('Tambah bahan', primary: false, onTap: () => showAddIngredientDrawer(c)),
-      ],
-    ),
-  );
-}
+Widget _cookTodayEmpty(BuildContext c) => Container(
+      padding: const EdgeInsets.all(16),
+      decoration: neuDecoration(color: cSoft, radius: radiusCard),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          metaText('Masak hari ini', color: cBody, size: 11.5),
+          gap(8),
+          const Text('Belum ada rekomendasi resep.', style: AppTheme.body),
+          gap(12),
+          NeuButton('Tambah bahan', primary: false, onTap: () => showAddIngredientDrawer(c)),
+        ],
+      ),
+    );
 
-final Map<String, ScreenSpec> homeScreens = {
-  'Beranda': ScreenSpec(
-    wordmark: true,
-    chef: true,
-    tabs: true,
-    activeTab: 'Beranda',
-    body: (c) {
+class BerandaScreen extends StatelessWidget {
+  const BerandaScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final activeItems = vm.activePantry;
       if (activeItems.isEmpty) {
-        return [
+    return ScreenShell(
+      wordmark: true,
+      chef: true,
+      tabs: true,
+      activeTab: 'Beranda',
+      children: [
           gap(100),
           Center(child: emptyIllustration(Icons.soup_kitchen_outlined)),
           gap(70),
@@ -87,10 +85,16 @@ final Map<String, ScreenSpec> homeScreens = {
           gap(110),
           NeuButton('Tambah bahan pertama', onTap: () => showAddIngredientDrawer(c)),
           NeuLink('Nanti saja', onTap: () => Navigator.of(c).pushNamed('Stok kosong')),
-        ];
+        ],
+      );
       }
-      final ready = vm.recommendations.where((r) => r.missingIngredients.isEmpty).take(3).toList();
-      return [
+      final top = vm.recommendations.take(3).toList();
+      return ScreenShell(
+        wordmark: true,
+        chef: true,
+        tabs: true,
+        activeTab: 'Beranda',
+        children: [
         RichText(
           text: TextSpan(
             style: AppTheme.display,
@@ -103,7 +107,7 @@ final Map<String, ScreenSpec> homeScreens = {
         gap(6),
         metaText('${activeItems.length} bahan tersimpan'),
         gap(16),
-        if (ready.isNotEmpty) _cookTodayList(c, ready) else _cookTodayEmpty(c, vm.recommendations.firstOrNull),
+        if (top.isNotEmpty) _cookTodayList(c, top) else _cookTodayEmpty(c),
         gap(20),
         Row(
           children: [
@@ -126,8 +130,29 @@ final Map<String, ScreenSpec> homeScreens = {
               Navigator.of(c).pushNamed('Detail bahan');
             },
           ),
-        ),
-      ];
-    },
-  ),
-};
+        ),],
+    );
+  }
+}
+
+
+class EmptyStockScreen extends StatelessWidget {
+  const EmptyStockScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) => ScreenShell(
+      wordmark: true,
+      chef: true,
+      tabs: true,
+      activeTab: 'Beranda',
+      children: [
+      gap(100),
+      Center(child: emptyIllustration(Icons.soup_kitchen_outlined)),
+      gap(70),
+      const Center(child: Text('Belum ada stok.', style: TextStyle(fontFamily: 'Georgia', fontSize: 32, color: cInk))),
+      gap(24),
+      NeuButton('Tambah bahan', onTap: () => showAddIngredientDrawer(c)),
+      NeuLink('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Resep')),
+    ],
+  );
+}

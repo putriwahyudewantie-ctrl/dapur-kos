@@ -1,54 +1,68 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../../viewmodels/scope.dart';
 import '../common.dart';
-import '../screen_spec.dart';
+import '../screen_shell.dart';
 
 String _d(BuildContext c, String key, String fallback) {
   final v = AppScope.of(c).draft(key);
   return v.isEmpty ? fallback : v;
 }
 
-final Map<String, ScreenSpec> authScreens = {
-  'Splash': ScreenSpec(
-    wallpaper: 'assets/images/splash_wallpaper.jpg',
-    body: (c) {
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final viewHeight = MediaQuery.sizeOf(c).height - 76;
       if (AppScope.of(c).authInitializing) {
-        return [SizedBox(height: viewHeight, child: const Center(child: CircularProgressIndicator()))];
+        return ScreenShell(
+          wallpaper: 'assets/images/splash_wallpaper.jpg',
+          children: [SizedBox(height: viewHeight, child: const Center(child: CircularProgressIndicator()))],
+        );
       }
       final topGap = (viewHeight * 0.56).clamp(60.0, 478.0);
       final midGap = (viewHeight * 0.08).clamp(20.0, 65.0);
-      return [
-        gap(topGap),
-        const Center(
-          child: Text(
-            'Dapur Kos',
-            style: TextStyle(fontFamily: 'Georgia', fontSize: 26, color: cInk),
+      return ScreenShell(
+        wallpaper: 'assets/images/splash_wallpaper.jpg',
+        children: [
+          gap(topGap),
+          const Center(
+            child: Text(
+              'Dapur Kos',
+              style: TextStyle(fontFamily: 'Georgia', fontSize: 26, color: cInk),
+            ),
           ),
-        ),
-        gap(8),
-        const Center(child: Text('Masak dari yang kamu punya.', style: AppTheme.sub)),
-        gap(midGap),
-        NeuButton(
-          'Mulai',
-          height: 56,
-          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: cOnAccent),
-          onTap: () => Navigator.of(c).pushNamed('Masuk'),
-        ),
-        gap(12),
-        NeuLink('Sudah punya akun? Masuk', onTap: () => Navigator.of(c).pushNamed('Masuk'), color: cFaint),
-        gap(24),
-      ];
-    },
-  ),
-  'Masuk': ScreenSpec(
-    title: 'Masuk',
-    back: true,
-    body: (c) {
+          gap(8),
+          const Center(child: Text('Masak dari yang kamu punya.', style: AppTheme.sub)),
+          gap(midGap),
+          NeuButton(
+            'Mulai',
+            height: 56,
+            textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: cOnAccent),
+            onTap: () => Navigator.of(c).pushNamed('Masuk'),
+          ),
+          gap(12),
+          NeuLink('Sudah punya akun? Masuk', onTap: () => Navigator.of(c).pushNamed('Masuk'), color: cFaint),
+          gap(24),
+        ],
+      );
+  }
+}
+
+
+class LoginScreen extends StatelessWidget {
+  const LoginScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final showPw = _d(c, 'showPassword', 'false') == 'true';
-      return [
+    return ScreenShell(
+      title: 'Masuk',
+      back: true,
+      children: [
         const DisplayTitle('Selamat datang', highlight: 'kembali.'),
         gap(24),
         FormBox(
@@ -101,17 +115,23 @@ final Map<String, ScreenSpec> authScreens = {
                 },
         ),
         gap(20),
-        NeuLink('Belum punya akun? Daftar sekarang', onTap: () => Navigator.of(c).pushNamed('Daftar')),
-      ];
-    },
-  ),
-  'Daftar': ScreenSpec(
-    title: 'Daftar',
-    back: true,
-    body: (c) {
+        NeuLink('Belum punya akun? Daftar sekarang', onTap: () => Navigator.of(c).pushNamed('Daftar')),],
+    );
+  }
+}
+
+
+class RegisterScreen extends StatelessWidget {
+  const RegisterScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final agreed = _d(c, 'agree', 'false') == 'true';
-      return [
+    return ScreenShell(
+      title: 'Daftar',
+      back: true,
+      children: [
         const DisplayTitle('Mulai dari', highlight: 'dapurmu.'),
         gap(24),
         FormBox(label: 'Nama', hint: 'Masukkan namamu...', onChanged: (v) => vm.setDraft('name', v)),
@@ -177,16 +197,22 @@ final Map<String, ScreenSpec> authScreens = {
                   await vm.startGoogleSignIn();
                 },
         ),
-        NeuLink('Sudah punya akun? Masuk', onTap: () => Navigator.of(c).pushNamed('Masuk')),
-      ];
-    },
-  ),
-  'Masuk — email belum terdaftar': ScreenSpec(
-    title: 'Masuk',
-    back: true,
-    body: (c) {
+        NeuLink('Sudah punya akun? Masuk', onTap: () => Navigator.of(c).pushNamed('Masuk')),],
+    );
+  }
+}
+
+
+class LoginEmailNotFoundScreen extends StatelessWidget {
+  const LoginEmailNotFoundScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
-      return [
+    return ScreenShell(
+      title: 'Masuk',
+      back: true,
+      children: [
         const DisplayTitle('Selamat datang', highlight: 'kembali.'),
         gap(24),
         FormBox(
@@ -202,14 +228,20 @@ final Map<String, ScreenSpec> authScreens = {
         gap(14),
         NeuButton('Daftar sekarang', onTap: () => Navigator.of(c).pushNamed('Daftar')),
         gap(10),
-        NeuButton('Coba lagi', primary: false, onTap: () => Navigator.of(c).pop()),
-      ];
-    },
-  ),
-  'Daftar — email sudah dipakai': ScreenSpec(
-    title: 'Daftar',
-    back: true,
-    body: (c) => [
+        NeuButton('Coba lagi', primary: false, onTap: () => Navigator.of(c).pop()),],
+    );
+  }
+}
+
+
+class RegisterEmailTakenScreen extends StatelessWidget {
+  const RegisterEmailTakenScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) => ScreenShell(
+      title: 'Daftar',
+      back: true,
+      children: [
       const DisplayTitle('Mulai dari', highlight: 'dapurmu.'),
       gap(36),
       const FormBox(label: 'Email', hint: 'name@example.com', error: 'Email ini sudah terdaftar.'),
@@ -224,13 +256,20 @@ final Map<String, ScreenSpec> authScreens = {
       gap(10),
       NeuButton('Ganti email', primary: false, onTap: () => Navigator.of(c).pop()),
     ],
-  ),
-  'Lupa kata sandi': ScreenSpec(
-    title: 'Lupa kata sandi',
-    back: true,
-    body: (c) {
+  );
+}
+
+
+class ForgotPasswordScreen extends StatelessWidget {
+  const ForgotPasswordScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
-      return [
+    return ScreenShell(
+      title: 'Lupa kata sandi',
+      back: true,
+      children: [
         gap(12),
         const DisplayTitle('Reset', highlight: 'kata sandi.'),
         gap(36),
@@ -253,14 +292,20 @@ final Map<String, ScreenSpec> authScreens = {
                   if (await vm.requestPasswordReset() && c.mounted) Navigator.of(c).pushNamed('Tautan terkirim');
                 },
         ),
-        NeuLink('Kembali ke masuk', onTap: () => Navigator.of(c).pushNamed('Masuk')),
-      ];
-    },
-  ),
-  'Tautan terkirim': ScreenSpec(
-    title: 'Periksa email',
-    back: true,
-    body: (c) => [
+        NeuLink('Kembali ke masuk', onTap: () => Navigator.of(c).pushNamed('Masuk')),],
+    );
+  }
+}
+
+
+class ResetLinkSentScreen extends StatelessWidget {
+  const ResetLinkSentScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) => ScreenShell(
+      title: 'Periksa email',
+      back: true,
+      children: [
       const DisplayTitle('Cek', highlight: 'emailmu.'),
       gap(18),
       metaText(
@@ -269,13 +314,20 @@ final Map<String, ScreenSpec> authScreens = {
       gap(20),
       NeuButton('Kembali ke masuk', onTap: () => Navigator.of(c).pushNamedAndRemoveUntil('Masuk', (_) => false)),
     ],
-  ),
-  'Verifikasi email': ScreenSpec(
-    title: 'Verifikasi email',
-    back: true,
-    body: (c) {
+  );
+}
+
+
+class VerifyEmailScreen extends StatelessWidget {
+  const VerifyEmailScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
-      return [
+    return ScreenShell(
+      title: 'Verifikasi email',
+      back: true,
+      children: [
         const DisplayTitle('Cek email', highlight: 'kamu.'),
         gap(24),
         metaText('Masukkan kode 6 digit yang kami kirim ke ${vm.draft('email')}.'),
@@ -305,16 +357,22 @@ final Map<String, ScreenSpec> authScreens = {
               : () async {
                   await vm.requestEmailVerificationOtp();
                 },
-        ),
-      ];
-    },
-  ),
-  'Atur ulang kata sandi': ScreenSpec(
-    title: 'Atur ulang kata sandi',
-    back: true,
-    body: (c) {
+        ),],
+    );
+  }
+}
+
+
+class ResetPasswordScreen extends StatelessWidget {
+  const ResetPasswordScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
-      return [
+    return ScreenShell(
+      title: 'Atur ulang kata sandi',
+      back: true,
+      children: [
         const DisplayTitle('Kata sandi', highlight: 'baru.'),
         gap(24),
         FormBox(
@@ -341,16 +399,22 @@ final Map<String, ScreenSpec> authScreens = {
                     Navigator.of(c).pushNamedAndRemoveUntil('Masuk', (_) => false);
                   }
                 },
-        ),
-      ];
-    },
-  ),
-  'Ubah kata sandi': ScreenSpec(
-    title: 'Ubah kata sandi',
-    back: true,
-    body: (c) {
+        ),],
+    );
+  }
+}
+
+
+class ChangePasswordScreen extends StatelessWidget {
+  const ChangePasswordScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
-      return [
+    return ScreenShell(
+      title: 'Ubah kata sandi',
+      back: true,
+      children: [
         const DisplayTitle('Keamanan', highlight: 'akun.'),
         gap(24),
         FormBox(
@@ -382,17 +446,23 @@ final Map<String, ScreenSpec> authScreens = {
               : () async {
                   if (await vm.changePassword() && c.mounted) Navigator.of(c).pushNamed('Akun & keamanan');
                 },
-        ),
-      ];
-    },
-  ),
-  'Akun & keamanan': ScreenSpec(
-    title: 'Akun & keamanan',
-    back: true,
-    body: (c) {
+        ),],
+    );
+  }
+}
+
+
+class AccountSecurityScreen extends StatelessWidget {
+  const AccountSecurityScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final user = vm.currentUser;
-      return [
+    return ScreenShell(
+      title: 'Akun & keamanan',
+      back: true,
+      children: [
         const DisplayTitle('Akun', highlight: '& keamanan.'),
         gap(16),
         metaText(user?.email ?? ''),
@@ -420,16 +490,22 @@ final Map<String, ScreenSpec> authScreens = {
             Navigator.of(c).pushNamed('Perangkat & sesi');
           },
         ),
-        if (vm.error('auth').isNotEmpty) ...[gap(10), SoftBanner(vm.error('auth'), kind: SoftBannerKind.danger)],
-      ];
-    },
-  ),
-  'Perangkat & sesi': ScreenSpec(
-    title: 'Perangkat & sesi',
-    back: true,
-    body: (c) {
+        if (vm.error('auth').isNotEmpty) ...[gap(10), SoftBanner(vm.error('auth'), kind: SoftBannerKind.danger)],],
+    );
+  }
+}
+
+
+class SessionsScreen extends StatelessWidget {
+  const SessionsScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
-      return [
+    return ScreenShell(
+      title: 'Perangkat & sesi',
+      back: true,
+      children: [
         const DisplayTitle('Sesi', highlight: 'aktif.'),
         gap(16),
         if (vm.error('auth').isNotEmpty) SoftBanner(vm.error('auth'), kind: SoftBannerKind.danger),
@@ -468,8 +544,7 @@ final Map<String, ScreenSpec> authScreens = {
                   await vm.logout(allSessions: true);
                   if (c.mounted) Navigator.of(c).pushNamedAndRemoveUntil('Masuk', (_) => false);
                 },
-        ),
-      ];
-    },
-  ),
-};
+        ),],
+    );
+  }
+}

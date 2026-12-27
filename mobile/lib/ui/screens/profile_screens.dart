@@ -1,28 +1,32 @@
 import 'package:flutter/material.dart';
 
-import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../utils/format.dart';
+import '../../viewmodels/scope.dart';
 import '../common.dart';
-import '../screen_spec.dart';
+import '../screen_shell.dart';
 
 String _d(BuildContext c, String key, String fallback) {
   final v = AppScope.of(c).draft(key);
   return v.isEmpty ? fallback : v;
 }
 
-final Map<String, ScreenSpec> profileScreens = {
-  'Profil': ScreenSpec(
-    title: 'Profil',
-    wordmark: false,
-    tabs: true,
-    activeTab: 'Profil',
-    chef: false,
-    body: (c) {
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final displayName = vm.displayName;
       final displayEmail = vm.displayEmail;
       final initial = displayName.isEmpty ? 'N' : displayName[0].toUpperCase();
-      return [
+    return ScreenShell(
+      title: 'Profil',
+      wordmark: false,
+      tabs: true,
+      activeTab: 'Profil',
+      chef: false,
+      children: [
         GestureDetector(
           onTap: () => Navigator.of(c).pushNamed('Ubah profil'),
           child: Container(
@@ -75,18 +79,24 @@ final Map<String, ScreenSpec> profileScreens = {
           dangerText: true,
           height: 48,
           onTap: () => Navigator.of(c).pushNamed('Keluar'),
-        ),
-      ];
-    },
-  ),
-  'Ubah profil': ScreenSpec(
-    title: 'Ubah profil',
-    back: true,
-    body: (c) {
+        ),],
+    );
+  }
+}
+
+
+class EditProfileScreen extends StatelessWidget {
+  const EditProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final nameVal = _d(c, 'profileName', vm.displayName);
       final emailVal = _d(c, 'profileEmail', vm.displayEmail);
-      return [
+    return ScreenShell(
+      title: 'Ubah profil',
+      back: true,
+      children: [
         const DisplayTitle('Ubah', highlight: 'profil.'),
         gap(16),
         FormBox(
@@ -115,20 +125,26 @@ final Map<String, ScreenSpec> profileScreens = {
                     Navigator.of(c).pushNamedAndRemoveUntil(route, (_) => false);
                   }
                 },
-        ),
-      ];
-    },
-  ),
-  'Tentang normalisasi': ScreenSpec(
-    title: 'Tentang normalisasi',
-    back: true,
-    body: (c) => [
+        ),],
+    );
+  }
+}
+
+
+class AboutNormalizationScreen extends StatelessWidget {
+  const AboutNormalizationScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) => ScreenShell(
+      title: 'Tentang normalisasi',
+      back: true,
+      children: [
       const DisplayTitle('Angka yang', highlight: 'jujur.'),
       gap(16),
       sectionTitle('Normalisasi'),
       gap(8),
       metaText(
-        '3 buah tomat = 300 g. Tabel konversi yang sama dipakai stok, resep, dan planner. Nilai asli tetap ditampilkan.',
+        '1 iket kangkung = 100 gram, 1 sdm madu = 15 mililiter. Tabel konversi yang sama dipakai stok, resep, dan planner. Nilai asli tetap ditampilkan.',
         color: cBody,
       ),
       gap(20),
@@ -141,13 +157,20 @@ final Map<String, ScreenSpec> profileScreens = {
       gap(24),
       NeuButton('Mengerti', primary: false, onTap: () => Navigator.of(c).pop()),
     ],
-  ),
-  'Riwayat masak': ScreenSpec(
-    title: 'Riwayat masak',
-    back: true,
-    body: (c) {
+  );
+}
+
+
+class CookHistoryScreen extends StatelessWidget {
+  const CookHistoryScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
-      return [
+    return ScreenShell(
+      title: 'Riwayat masak',
+      back: true,
+      children: [
         const DisplayTitle('Riwayat', highlight: 'masak.'),
         gap(10),
         metaText('Stok dipotong sekali untuk setiap pencatatan.'),
@@ -178,25 +201,7 @@ final Map<String, ScreenSpec> profileScreens = {
         gap(12),
         const SoftBanner('Menandai lagi tidak memotong stok dua kali.', kind: SoftBannerKind.sage),
         gap(18),
-        NeuButton('Kembali ke profil', primary: false, height: 44, onTap: () => Navigator.of(c).pushNamed('Profil')),
-      ];
-    },
-  ),
-  'Keluar': ScreenSpec(
-    overlay: OverlayKind.dialog,
-    body: (c) => [
-      ConfirmDialog(
-        title: 'Keluar dari akun?',
-        body: 'Stok dan rencana tetap tersimpan. Kamu bisa masuk lagi kapan saja.',
-        secondary: 'Batal',
-        primary: 'Keluar',
-        dangerPrimary: true,
-        onSecondary: () => Navigator.of(c).pop(),
-        onPrimary: () async {
-          await AppScope.of(c).logout();
-          if (c.mounted) Navigator.of(c).pushNamedAndRemoveUntil('Splash', (_) => false);
-        },
-      ),
-    ],
-  ),
-};
+        NeuButton('Kembali ke profil', primary: false, height: 44, onTap: () => Navigator.of(c).pushNamed('Profil')),],
+    );
+  }
+}

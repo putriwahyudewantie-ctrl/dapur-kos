@@ -1,7 +1,7 @@
 /// Barrel design system UI. Semua layar mengimpor file ini saja.
 library;
 
-export 'design/scope.dart';
+export 'design/spacing.dart';
 export 'design/chrome.dart';
 export 'design/actions.dart';
 export 'design/feedback.dart';

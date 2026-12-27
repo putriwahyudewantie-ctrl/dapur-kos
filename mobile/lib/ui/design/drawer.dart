@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
-import 'scope.dart';
+import 'spacing.dart';
 
 class BottomDrawer extends StatelessWidget {
   final String title;

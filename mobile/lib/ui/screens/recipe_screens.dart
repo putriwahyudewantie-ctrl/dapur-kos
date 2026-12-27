@@ -1,22 +1,21 @@
 import 'package:flutter/material.dart';
 
-import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../utils/format.dart';
+import '../../viewmodels/scope.dart';
 import '../common.dart';
-import '../screen_spec.dart';
+import '../screen_shell.dart';
 
 String _d(BuildContext c, String key, String fallback) {
   final v = AppScope.of(c).draft(key);
   return v.isEmpty ? fallback : v;
 }
 
-final Map<String, ScreenSpec> recipeScreens = {
-  'Resep': ScreenSpec(
-    wordmark: true,
-    chef: true,
-    tabs: true,
-    activeTab: 'Resep',
-    body: (c) {
+class RecipesScreen extends StatelessWidget {
+  const RecipesScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final featured = vm.featuredRecipe;
       final byFavorites = _d(c, 'recipeSort', 'default') == 'favorit';
@@ -33,7 +32,12 @@ final Map<String, ScreenSpec> recipeScreens = {
       final shown = filtering
           ? listed.where((r) => r.title.toLowerCase().contains(query)).toList()
           : listed;
-      return [
+    return ScreenShell(
+      wordmark: true,
+      chef: true,
+      tabs: true,
+      activeTab: 'Resep',
+      children: [
         const DisplayTitle('Resep untuk', highlight: 'kamu.'),
         gap(16),
         SearchBox(
@@ -114,18 +118,24 @@ final Map<String, ScreenSpec> recipeScreens = {
                 Navigator.of(c).pushNamed('Detail resep');
               },
             ),
-          ),
-      ];
-    },
-  ),
-  'Rekomendasi': ScreenSpec(
-    title: 'Rekomendasi',
-    back: true,
-    body: (c) {
+          ),],
+    );
+  }
+}
+
+
+class RecommendationsScreen extends StatelessWidget {
+  const RecommendationsScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final items = vm.recommendations;
       final top = items.firstOrNull;
-      return [
+    return ScreenShell(
+      title: 'Rekomendasi',
+      back: true,
+      children: [
         const DisplayTitle('Masak dari yang', highlight: 'punya.'),
         gap(16),
         if (top != null)
@@ -139,7 +149,7 @@ final Map<String, ScreenSpec> recipeScreens = {
         ...items.map(
           (r) => ListRow(
             title: r.title,
-            meta: '${r.availableIngredients} dari ${r.totalIngredients} bahan ada di stok',
+            meta: formatRecipeMatchMeta(r),
             photoUrl: r.primaryImageUrl,
             trailingText: '${r.availableIngredients}/${r.totalIngredients}',
             icon: r.isFavorite ? Icons.favorite : Icons.favorite_border,
@@ -152,23 +162,30 @@ final Map<String, ScreenSpec> recipeScreens = {
           ),
         ),
         gap(10),
-        NeuLink('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Resep')),
-      ];
-    },
-  ),
-  'Detail resep': ScreenSpec(
-    title: 'Detail resep',
-    back: true,
-    body: (c) {
+        NeuLink('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Resep')),],
+    );
+  }
+}
+
+
+class RecipeDetailScreen extends StatelessWidget {
+  const RecipeDetailScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final recipe = vm.selectedRecipe;
       if (recipe == null) {
-        return [
+    return ScreenShell(
+      title: 'Detail resep',
+      back: true,
+      children: [
           gap(60),
           metaText('Resep tidak ditemukan.'),
           gap(16),
           NeuButton('Kembali ke resep', primary: false, onTap: () => Navigator.of(c).pushNamed('Resep')),
-        ];
+        ],
+      );
       }
       final avail = vm.availableIngredientsFor(recipe);
       final missing = vm.missingIngredientsFor(recipe);
@@ -180,7 +197,10 @@ final Map<String, ScreenSpec> recipeScreens = {
           ? (rawTab == availLabel ? availLabel : missingLabel)
           : (rawTab == missingLabel ? missingLabel : availLabel);
       final shown = activeTab == missingLabel ? missing : avail;
-      return [
+      return ScreenShell(
+        title: 'Detail resep',
+        back: true,
+        children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(radiusRow),
           child: recipeImage(
@@ -258,8 +278,50 @@ final Map<String, ScreenSpec> recipeScreens = {
             Navigator.of(c).pushNamed('Tambah ke rencana');
           }),
         ] else
-          NeuButton('Tambah ke rencana', onTap: () => Navigator.of(c).pushNamed('Tambah ke rencana')),
-      ];
-    },
-  ),
-};
+          NeuButton('Tambah ke rencana', onTap: () => Navigator.of(c).pushNamed('Tambah ke rencana')),],
+    );
+  }
+}
+
+
+class FavoriteRecipesScreen extends StatelessWidget {
+  const FavoriteRecipesScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
+      final vm = AppScope.of(c);
+      final recipes = vm.favoriteRecipes;
+    return ScreenShell(
+      title: 'Resep favorit',
+      back: true,
+      children: [
+        const DisplayTitle('Menu yang kamu', highlight: 'sukai.'),
+        gap(16),
+        if (recipes.isEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Center(child: metaText('Belum ada resep favorit.', color: cMuted)),
+          ),
+          NeuButton('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Resep')),
+        ] else ...[
+          ...recipes.map(
+            (r) => ListRow(
+              title: r.title,
+              meta: 'Difavoritkan · ${r.servings} porsi',
+              photoUrl: vm.recipeById(r.id)?.primaryImageUrl,
+              icon: Icons.favorite,
+              iconFilled: true,
+              iconColor: cAccentStrong,
+              onIconTap: () => vm.toggleFavorite(r.id),
+              onTap: () {
+                vm.selectRecipe(r.id);
+                Navigator.of(c).pushNamed('Detail resep');
+              },
+            ),
+          ),
+          gap(12),
+          NeuLink('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Resep')),
+        ],],
+    );
+  }
+}

@@ -122,7 +122,7 @@
 
 ### Alur Beranda, Dapur, dan Rekomendasi
 
-Setelah login, pengguna masuk ke `Beranda` (tab pertama dari empat: `Beranda · Resep · Rencana · Profil`), bukan langsung ke daftar stok lengkap. `Beranda` menyapa pengguna, menampilkan 2–3 resep yang 100% bisa dimasak dari stok saat ini sebagai kartu foto carousel (urutan deterministik yang sama dengan rekomendasi, user story 8), serta ringkasan `Sisa stokmu` maksimal 3 bahan dan tautan `Lihat semua stok ›`. Halaman `Dapur` (`Stok`) dibuka dari tautan tersebut dan menampilkan seluruh stok aktif tanpa batas jumlah, pencarian bahan, serta pintu tambah/ubah/hapus bahan.
+Setelah login, pengguna masuk ke `Beranda` (tab pertama dari empat: `Beranda · Resep · Rencana · Profil`), bukan langsung ke daftar stok lengkap. `Beranda` menyapa pengguna, menampilkan 3 rekomendasi resep terdekat (urutan deterministik yang sama dengan rekomendasi, user story 8) beserta rasio bahan tersedia dan daftar bahan yang kurang (termasuk bila stok belum cukup 100%, agar pengguna langsung tahu berapa bahan lagi yang dibutuhkan), serta ringkasan `Sisa stokmu` maksimal 6 bahan dan tautan `Lihat semua stok ›`. Halaman `Dapur` (`Stok`) dibuka dari tautan tersebut dan menampilkan seluruh stok aktif tanpa batas jumlah, pencarian bahan, serta pintu tambah/ubah/hapus bahan.
 
 Pemisahan ini hanya lapisan UI/navigasi mobile. Kontrak backend tidak berubah: rekomendasi tetap deterministik dari rasio bahan tersedia, stok tetap di-scoped per `user_id`, dan tidak ada endpoint atau tabel baru yang diperlukan. Pencarian bahan (dengan normalisasi alias) dan pengurutan sisa stok ASC/DESC dilakukan di klien atas data stok akun; form tambah bahan dibuka sebagai drawer dan memakai katalog bahan dari seed yang sudah ada, jadi API tidak butuh parameter baru.
 
@@ -160,7 +160,7 @@ Pendekatan schema-first berarti tahap 1 hanya membangun fondasi data dan relasi:
 ### Integration Points
 
 - **API:** register dan login; tambah/ubah/hapus dan lihat stok; lihat resep dan minta rekomendasi; tandai/batalkan favorit resep dan lihat resep unggulan; pratinjau rencana; simpan dan ubah rencana; catat menu selesai.
-- **Database:** tabel pengguna, master bahan dan alias, konversi satuan, gambar bahan dan resep, resep, relasi resep-bahan, langkah resep, favorit resep per akun, stok per akun, rencana, isi rencana, catatan menu selesai, dan preferensi pengingat. Skema diwujudkan sebagai model SQLAlchemy di `server/app/models/` dan dikelola lewat migrasi Alembic di `server/migrations/versions/`.
+- **Database:** tabel pengguna, master bahan dan alias, konversi satuan, gambar bahan dan resep, resep, relasi resep-bahan, langkah resep, favorit resep per akun, stok per akun, rencana, isi rencana, dan catatan menu selesai. Skema diwujudkan sebagai model SQLAlchemy di `server/app/models/` dan dikelola lewat migrasi Alembic di `server/migrations/versions/`.
 - **Gambar:** relasi 1:N `ingredient_images` dan `recipe_images` dengan `source` = `seed` | `link` | `upload`. Tahap 2 hanya memakai seed dan tautan; upload Cloudinary menyusul di tahap 3 tanpa perubahan skema.
 - **Autentikasi:** native di Python; token disimpan di `flutter_secure_storage` pada perangkat.
 - **Konfigurasi awal:** seed katalog bahan, konversi satuan, dan resep kurasi memakai skrip idempoten yang dipanggil terpisah dari Alembic, menyusul pada tahap 2.

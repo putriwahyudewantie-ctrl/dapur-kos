@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
 import 'ui/common.dart';
-import 'ui/screens.dart';
+import 'ui/routes.dart';
 import 'viewmodels/app_viewmodel.dart';
+import 'viewmodels/scope.dart';
 
 class DapurKosApp extends StatefulWidget {
   final AppViewModel? viewModel;
@@ -72,9 +73,20 @@ class _DapurKosAppState extends State<DapurKosApp> {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.data,
         initialRoute: 'Splash',
-        routes: {
-          for (final entry in screens.entries) entry.key: (_) => DapurKosScreen(route: entry.key, spec: entry.value),
-        },
+        routes: appRoutes,
+        builder: (context, child) => Stack(
+          children: [
+            child ?? const SizedBox.shrink(),
+            ListenableBuilder(
+              listenable: _viewModel,
+              builder: (_, _) => DomainErrorToast(
+                message: _viewModel.domainError,
+                onDismiss: _viewModel.clearDomainError,
+                onRetry: _viewModel.hasDomainRetry ? _viewModel.retryDomain : null,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

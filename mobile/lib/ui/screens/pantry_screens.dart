@@ -1,26 +1,30 @@
 import 'package:flutter/material.dart';
 
-import '../../core/format.dart';
+import '../overlays/add_ingredient.dart';
 import '../../core/theme.dart';
+import '../../utils/format.dart';
+import '../../viewmodels/scope.dart';
 import '../common.dart';
-import '../drawers/add_ingredient.dart';
-import '../screen_spec.dart';
+import '../screen_shell.dart';
 
 String _d(BuildContext c, String key, String fallback) {
   final v = AppScope.of(c).draft(key);
   return v.isEmpty ? fallback : v;
 }
 
-final Map<String, ScreenSpec> pantryScreens = {
-  'Stok': ScreenSpec(
-    title: 'Dapur',
-    back: true,
-    chef: true,
-    body: (c) {
+class StockScreen extends StatelessWidget {
+  const StockScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final activeItems = vm.activePantry;
       if (activeItems.isEmpty) {
-        return [
+    return ScreenShell(
+      title: 'Dapur',
+      back: true,
+      chef: true,
+      children: [
           gap(100),
           Center(child: emptyIllustration(Icons.soup_kitchen_outlined)),
           gap(70),
@@ -28,7 +32,8 @@ final Map<String, ScreenSpec> pantryScreens = {
           gap(24),
           NeuButton('Tambah bahan', onTap: () => showAddIngredientDrawer(c)),
           NeuLink('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Resep')),
-        ];
+        ],
+      );
       }
       final typed = _d(c, 'stockQuery', '');
       final query = typed.trim().toLowerCase();
@@ -44,7 +49,11 @@ final Map<String, ScreenSpec> pantryScreens = {
           return sort == 'asc' ? diff : -diff;
         });
       }
-      return [
+      return ScreenShell(
+        title: 'Dapur',
+        back: true,
+        chef: true,
+        children: [
         const DisplayTitle('Stok', highlight: 'dapur.'),
         gap(6),
         metaText('${activeItems.length} bahan tersimpan'),
@@ -99,41 +108,36 @@ final Map<String, ScreenSpec> pantryScreens = {
             ),
           ),
         gap(6),
-        NeuButton('Tambah bahan', onTap: () => showAddIngredientDrawer(c)),
-      ];
-    },
-  ),
-  'Stok kosong': ScreenSpec(
-    wordmark: true,
-    chef: true,
-    tabs: true,
-    activeTab: 'Beranda',
-    body: (c) => [
-      gap(100),
-      Center(child: emptyIllustration(Icons.soup_kitchen_outlined)),
-      gap(70),
-      const Center(child: Text('Belum ada stok.', style: TextStyle(fontFamily: 'Georgia', fontSize: 32, color: cInk))),
-      gap(24),
-      NeuButton('Tambah bahan', onTap: () => showAddIngredientDrawer(c)),
-      NeuLink('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Resep')),
-    ],
-  ),
-  'Detail bahan': ScreenSpec(
-    title: 'Detail bahan',
-    back: true,
-    body: (c) {
+        NeuButton('Tambah bahan', onTap: () => showAddIngredientDrawer(c)),],
+    );
+  }
+}
+
+
+class IngredientDetailScreen extends StatelessWidget {
+  const IngredientDetailScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final item = vm.selectedIngredient;
       if (item == null) {
-        return [
+    return ScreenShell(
+      title: 'Detail bahan',
+      back: true,
+      children: [
           gap(60),
           metaText('Bahan tidak ditemukan di stok.'),
           gap(16),
           NeuButton('Kembali ke stok', primary: false, onTap: () => Navigator.of(c).pushNamed('Stok')),
-        ];
+        ],
+      );
       }
       final usage = vm.recipeUsageCount(item.ingredientId);
-      return [
+      return ScreenShell(
+        title: 'Detail bahan',
+        back: true,
+        children: [
         Center(
           child: Container(
             width: 96,
@@ -202,85 +206,7 @@ final Map<String, ScreenSpec> pantryScreens = {
             const SizedBox(width: 10),
             Expanded(child: NeuButton('Hapus', primary: false, height: 44, dangerText: true, onTap: () => Navigator.of(c).pushNamed('Hapus bahan'))),
           ],
-        ),
-      ];
-    },
-  ),
-  'Ubah bahan': ScreenSpec(
-    overlay: OverlayKind.sheet,
-    body: (c) {
-      final vm = AppScope.of(c);
-      final item = vm.selectedIngredient;
-      if (item == null) {
-        return [SheetScaffold(title: 'Ubah bahan', height: 260, children: [metaText('Bahan tidak ditemukan.')])];
-      }
-      final quantity = _d(c, 'editQuantity', formatQuantity(item.quantity));
-      final unit = _d(c, 'editUnit', item.unit);
-      final unitOptions = <String>[
-        item.unit,
-        if (item.baseUnit != item.unit) item.baseUnit,
-      ];
-      return [
-        SheetScaffold(
-          title: 'Ubah ${item.name}',
-          height: 420,
-          children: [
-            FormBox(
-              label: 'Jumlah',
-              value: quantity,
-              keyboardType: TextInputType.number,
-              error: vm.error('editQuantity'),
-              onChanged: (v) => vm.setDraft('editQuantity', v),
-            ),
-            gap(8),
-            Segmented(
-              options: unitOptions,
-              active: unitOptions.contains(unit) ? unit : unitOptions.first,
-              onChanged: (v) => vm.setDraft('editUnit', v),
-            ),
-            gap(12),
-            const SoftBanner('Perubahan tidak menghapus riwayat masak. Nilai asli tetap ditampilkan.'),
-            gap(16),
-            NeuButton('Simpan perubahan', onTap: () async {
-              if (await vm.updatePantryItem(
-                item.id,
-                quantityText: quantity,
-                unitText: unitOptions.contains(unit) ? unit : unitOptions.first,
-              ) && c.mounted) {
-                Navigator.of(c).pushNamed('Stok tersimpan');
-              }
-            }),
-          ],
-        ),
-      ];
-    },
-  ),
-  'Hapus bahan': ScreenSpec(
-    overlay: OverlayKind.dialog,
-    body: (c) {
-      final vm = AppScope.of(c);
-      final item = vm.selectedIngredient;
-      final usage = item == null ? 0 : vm.recipeUsageCount(item.ingredientId);
-      return [
-        ConfirmDialog(
-          title: 'Hapus ${item?.name ?? 'bahan'} dari stok?',
-          body: 'Bahan ini dipakai $usage resep. Rencana yang sudah dibuat tidak berubah.',
-          secondary: 'Batal',
-          primary: 'Hapus',
-          dangerPrimary: true,
-          onPrimary: () async {
-            if (item != null) await vm.deletePantryItem(item.id);
-            if (c.mounted) {
-              Navigator.of(c).pop();
-              Navigator.of(c).pushNamed('Stok tersimpan');
-            }
-          },
-        ),
-      ];
-    },
-  ),
-  'Stok tersimpan': ScreenSpec(
-    overlay: OverlayKind.toast,
-    body: (c) => [ToastPill(message: AppScope.of(c).toast.isEmpty ? 'Stok tersimpan.' : AppScope.of(c).toast)],
-  ),
-};
+        ),],
+    );
+  }
+}
