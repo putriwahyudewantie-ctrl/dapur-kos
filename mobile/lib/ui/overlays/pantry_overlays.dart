@@ -3,36 +3,39 @@ import 'package:flutter/material.dart';
 import '../../utils/format.dart';
 import '../../viewmodels/scope.dart';
 import '../common.dart';
-import '../screen_shell.dart';
+import 'popups.dart';
 
 String _d(BuildContext c, String key, String fallback) {
   final v = AppScope.of(c).draft(key);
   return v.isEmpty ? fallback : v;
 }
 
+Future<void> showEditIngredientPopup(BuildContext c) =>
+    showAppPopup(c, builder: (_) => const EditIngredientSheet());
+
+Future<void> showDeleteIngredientPopup(BuildContext c) =>
+    showAppPopup(c, builder: (_) => const DeleteIngredientDialog());
+
 class EditIngredientSheet extends StatelessWidget {
   const EditIngredientSheet({super.key});
 
   @override
   Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final item = vm.selectedIngredient;
-      if (item == null) {
-        return OverlayShell(
-          kind: OverlayKind.sheet,
-          children: [SheetScaffold(title: 'Ubah bahan', height: 260, children: [metaText('Bahan tidak ditemukan.')])],
-        );
-      }
-      final quantity = _d(c, 'editQuantity', formatQuantity(item.quantity));
-      final unit = _d(c, 'editUnit', item.unit);
-      final unitOptions = <String>[
-        item.unit,
-        if (item.baseUnit != item.unit) item.baseUnit,
-      ];
-      return OverlayShell(
-        kind: OverlayKind.sheet,
-        children: [
-        SheetScaffold(
+    final vm = AppScope.of(c);
+    return ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) {
+        final item = vm.selectedIngredient;
+        if (item == null) {
+          return SheetScaffold(title: 'Ubah bahan', height: 260, children: [metaText('Bahan tidak ditemukan.')]);
+        }
+        final quantity = _d(c, 'editQuantity', formatQuantity(item.quantity));
+        final unit = _d(c, 'editUnit', item.unit);
+        final unitOptions = <String>[
+          item.unit,
+          if (item.baseUnit != item.unit) item.baseUnit,
+        ];
+        return SheetScaffold(
           title: 'Ubah ${item.name}',
           height: 420,
           children: [
@@ -58,54 +61,34 @@ class EditIngredientSheet extends StatelessWidget {
                 quantityText: quantity,
                 unitText: unitOptions.contains(unit) ? unit : unitOptions.first,
               ) && c.mounted) {
-                Navigator.of(c).pushNamed('Stok tersimpan');
+                Navigator.of(c).pop();
               }
             }),
           ],
-        ),],
+        );
+      },
     );
   }
 }
-
 
 class DeleteIngredientDialog extends StatelessWidget {
   const DeleteIngredientDialog({super.key});
 
   @override
   Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final item = vm.selectedIngredient;
-      final usage = item == null ? 0 : vm.recipeUsageCount(item.ingredientId);
-    return OverlayShell(
-      kind: OverlayKind.dialog,
-
-      children: [
-        ConfirmDialog(
-          title: 'Hapus ${item?.name ?? 'bahan'} dari stok?',
-          body: 'Bahan ini dipakai $usage resep. Rencana yang sudah dibuat tidak berubah.',
-          secondary: 'Batal',
-          primary: 'Hapus',
-          dangerPrimary: true,
-          onPrimary: () async {
-            if (item != null) await vm.deletePantryItem(item.id);
-            if (c.mounted) {
-              Navigator.of(c).pop();
-              Navigator.of(c).pushNamed('Stok tersimpan');
-            }
-          },
-        ),],
+    final vm = AppScope.of(c);
+    final item = vm.selectedIngredient;
+    final usage = item == null ? 0 : vm.recipeUsageCount(item.ingredientId);
+    return ConfirmDialog(
+      title: 'Hapus ${item?.name ?? 'bahan'} dari stok?',
+      body: 'Bahan ini dipakai $usage resep. Rencana yang sudah dibuat tidak berubah.',
+      secondary: 'Batal',
+      primary: 'Hapus',
+      dangerPrimary: true,
+      onPrimary: () async {
+        if (item != null) await vm.deletePantryItem(item.id);
+        if (c.mounted) Navigator.of(c).pop();
+      },
     );
   }
-}
-
-
-class StockSavedToast extends StatelessWidget {
-  const StockSavedToast({super.key});
-
-  @override
-  Widget build(BuildContext c) => OverlayShell(
-      kind: OverlayKind.toast,
-
-      children: [ToastPill(message: AppScope.of(c).toast.isEmpty ? 'Stok tersimpan.' : AppScope.of(c).toast)],
-  );
 }

@@ -6,6 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.ingredient import Ingredient, IngredientAlias, IngredientConversion
 
 
+def canonical_key(value: str) -> str:
+    return "".join(value.strip().lower().split())
+
+
+def _canonical_sql(column):
+    return func.regexp_replace(func.lower(column), r"\s+", "", "g")
+
+
 async def list_visible(
     session: AsyncSession, user_id: UUID, query: str | None = None, limit: int = 100
 ) -> list[Ingredient]:
@@ -13,13 +21,13 @@ async def list_visible(
         or_(Ingredient.owner_id.is_(None), Ingredient.owner_id == user_id)
     )
     if query:
-        pattern = f"%{query.strip().lower()}%"
+        pattern = f"%{canonical_key(query)}%"
         alias_ingredient_ids = select(IngredientAlias.ingredient_id).where(
-            func.lower(IngredientAlias.alias).like(pattern)
+            _canonical_sql(IngredientAlias.alias).like(pattern)
         )
         statement = statement.where(
             or_(
-                func.lower(Ingredient.name).like(pattern),
+                _canonical_sql(Ingredient.name).like(pattern),
                 Ingredient.id.in_(alias_ingredient_ids),
             )
         )
@@ -36,15 +44,15 @@ async def list_visible(
 async def find_visible_by_name(
     session: AsyncSession, user_id: UUID, name: str
 ) -> Ingredient | None:
-    normalized = name.strip().lower()
+    normalized = canonical_key(name)
     return await session.scalar(
         select(Ingredient)
         .outerjoin(IngredientAlias, IngredientAlias.ingredient_id == Ingredient.id)
         .where(
             or_(Ingredient.owner_id.is_(None), Ingredient.owner_id == user_id),
             or_(
-                func.lower(Ingredient.name) == normalized,
-                func.lower(IngredientAlias.alias) == normalized,
+                _canonical_sql(Ingredient.name) == normalized,
+                _canonical_sql(IngredientAlias.alias) == normalized,
             ),
         )
         .order_by(Ingredient.owner_id.is_not(None))
@@ -58,7 +66,7 @@ async def find_personal_by_name(
     return await session.scalar(
         select(Ingredient).where(
             Ingredient.owner_id == user_id,
-            func.lower(Ingredient.name) == name.strip().lower(),
+            _canonical_sql(Ingredient.name) == canonical_key(name),
         )
     )
 

@@ -207,3 +207,44 @@ async def test_profile_update(client, db_session):
     assert profile.status_code == 200
     assert profile.json()["email"] == "dewantie@example.com"
     assert profile.json()["email_verified"] is False
+
+
+async def test_canonical_name_recognition_preserves_bottle_unit(client, db_session):
+    headers = await seeded(client, db_session, "canonical@example.com")
+
+    catalog = await client.post(
+        "/pantry",
+        headers=headers,
+        json={"name": "Madu", "quantity": "7", "unit": "mililiter"},
+    )
+    assert catalog.status_code == 201
+    assert catalog.json()["name"] == "Madu"
+    assert catalog.json()["base_unit"] == "mililiter"
+
+    spaced = await client.post(
+        "/pantry",
+        headers=headers,
+        json={"name": "M adu", "quantity": "3", "unit": "sdm", "personal": True},
+    )
+    assert spaced.status_code == 201
+    assert spaced.json()["name"] == "Madu"
+    assert spaced.json()["personal"] is False
+    assert spaced.json()["quantity_base"] == "52.000"
+
+    bottle = await client.post(
+        "/pantry",
+        headers=headers,
+        json={"name": "madu", "quantity": "3", "unit": "botol", "personal": True},
+    )
+    assert bottle.status_code == 201
+    assert bottle.json()["unit"] == "botol"
+    assert bottle.json()["base_unit"] == "botol"
+    assert bottle.json()["quantity"] == "3.000"
+    assert bottle.json()["personal"] is True
+
+    found = await client.get("/ingredients?q=M%20adu", headers=headers)
+    assert "Madu" in [row["name"] for row in found.json()]
+
+    pantry = (await client.get("/pantry", headers=headers)).json()
+    assert all(row["unit"] != "liter" for row in pantry)
+    assert {row["name"].lower() for row in pantry} == {"madu"}

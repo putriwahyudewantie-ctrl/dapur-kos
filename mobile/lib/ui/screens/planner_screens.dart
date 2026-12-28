@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/models.dart';
 import '../overlays/add_ingredient.dart';
+import '../overlays/planner_overlays.dart';
 import '../../core/theme.dart';
 import '../../utils/format.dart';
 import '../../viewmodels/scope.dart';
@@ -100,32 +101,9 @@ class PlanScreen extends StatelessWidget {
         NeuButton('Buat rencana baru', onTap: () => Navigator.of(c).pushNamed('Buat rencana')),
         NeuLink('Lihat daftar belanja', onTap: () => Navigator.of(c).pushNamed('Daftar belanja')),
         if (plan != null)
-          NeuLink('Hapus rencana', color: cDanger, onTap: () => Navigator.of(c).pushNamed('Hapus rencana')),],
+          NeuLink('Hapus rencana', color: cDanger, onTap: () => showDeletePlanPopup(c)),],
     );
   }
-}
-
-
-class EmptyPlanScreen extends StatelessWidget {
-  const EmptyPlanScreen({super.key});
-
-  @override
-  Widget build(BuildContext c) => ScreenShell(
-      tabs: true,
-      activeTab: 'Rencana',
-      wordmark: true,
-      chef: true,
-      children: [
-      gap(90),
-      Center(child: emptyIllustration(Icons.calendar_today_outlined)),
-      gap(60),
-      const Center(child: Text('Belum ada rencana.', style: TextStyle(fontFamily: 'Georgia', fontSize: 30, color: cInk))),
-      gap(24),
-      NeuButton('Buat rencana', onTap: () => Navigator.of(c).pushNamed('Buat rencana')),
-      gap(8),
-      NeuButton('Lihat resep dulu', primary: false, onTap: () => Navigator.of(c).pushNamed('Rekomendasi')),
-    ],
-  );
 }
 
 
@@ -247,7 +225,7 @@ class PlannerScreen extends StatelessWidget {
           ),
         ),
         gap(16),
-        NeuButton('+ Tambah menu', primary: false, onTap: () => Navigator.of(c).pushNamed('Pilih resep')),
+        NeuButton('+ Tambah menu', primary: false, onTap: () => showPickRecipePopup(c)),
         gap(12),
         metaText(
           daySim != null && daySim.shortages.isNotEmpty
@@ -258,12 +236,7 @@ class PlannerScreen extends StatelessWidget {
         gap(18),
         NeuButton('Pratinjau rencana', onTap: () => Navigator.of(c).pushNamed('Pratinjau rencana')),
         gap(8),
-        NeuButton('Simpan draf', primary: false, onTap: () async {
-          if (await vm.savePlan() && c.mounted) {
-            Navigator.of(c).pushNamed('Rencana');
-            Navigator.of(c).pushNamed('Stok tersimpan');
-          }
-        }),],
+        NeuButton('Simpan draf', primary: false, onTap: () => vm.savePlan()),],
     );
   }
 }
@@ -308,12 +281,20 @@ class PlanPreviewScreen extends StatelessWidget {
         gap(16),
         NeuButton(
           restockCount > 0 ? 'Lihat hari yang bermasalah' : 'Simpan rencana',
-          onTap: () => Navigator.of(c).pushNamed(restockCount > 0 ? 'Pratinjau — butuh restock' : 'Detail rencana'),
+          onTap: () async {
+            if (restockCount > 0) {
+              Navigator.of(c).pushNamed('Pratinjau — butuh restock');
+            } else if (await vm.savePlan() && c.mounted) {
+              Navigator.of(c).pop();
+            }
+          },
         ),
         gap(8),
         NeuButton('Sesuaikan rencana', primary: false, onTap: () => Navigator.of(c).pop()),
         if (restockCount > 0)
-          NeuLink('Simpan rencana', onTap: () => Navigator.of(c).pushNamed('Detail rencana')),],
+          NeuLink('Simpan rencana', onTap: () async {
+            if (await vm.savePlan() && c.mounted) Navigator.of(c).pop();
+          }),],
     );
   }
 }
@@ -551,56 +532,17 @@ class PlanDetailScreen extends StatelessWidget {
                     vm.selectRecipe(primaryMeal.recipeId);
                     vm.setPortions(primaryMeal.servings);
                     vm.selectMealEntry(primaryMeal.id);
-                    Navigator.of(c).pushNamed(isCooked ? 'Sudah ditandai' : 'Sudah dimasak');
+                    isCooked ? showAlreadyMarkedPopup(c) : showMarkCookedPopup(c);
                   },
                 ),
               ],
             ),
           ),
         gap(12),
-        NeuButton('Selesai masak & keluar', primary: false, onTap: () {
-          if (primaryMeal != null) {
-            vm.selectRecipe(primaryMeal.recipeId);
-            vm.selectMealEntry(primaryMeal.id);
-          }
-          Navigator.of(c).pushNamed(isCooked ? 'Sudah ditandai' : 'Sudah dimasak');
-        }),
-        NeuLink('Ubah rencana', onTap: () => Navigator.of(c).pushNamed('Ubah rencana')),],
+        NeuLink('Ubah rencana', onTap: () => showEditPlanPopup(c)),],
     );
   }
 }
 
 
-class StockAfterCookScreen extends StatelessWidget {
-  const StockAfterCookScreen({super.key});
 
-  @override
-  Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final items = vm.lastCookItems;
-      final rows = items
-          .map((i) => [
-                i.name,
-                formatAmountUnit(i.amount, i.unit),
-                formatAmountUnit(i.amountBase, i.baseUnit),
-              ])
-          .toList();
-    return ScreenShell(
-      title: 'Stok setelah masak',
-      back: true,
-      children: [
-        const DisplayTitle('Stok setelah', highlight: 'masak.'),
-        gap(16),
-        DataTableBlock(
-          headers: const ['Bahan', 'Dipotong', 'Satuan dasar'],
-          rows: rows.isEmpty ? const [['—', '—', '—']] : rows,
-        ),
-        gap(14),
-        const SoftBanner('Dipotong sekali. Menandai lagi tidak memotong dua kali.', kind: SoftBannerKind.sage),
-        gap(18),
-        NeuButton('Lihat stok', onTap: () => Navigator.of(c).pushNamed('Stok')),
-        gap(8),
-        NeuButton('Lihat rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Detail rencana')),],
-    );
-  }
-}

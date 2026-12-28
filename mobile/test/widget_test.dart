@@ -725,4 +725,80 @@ void main() {
     expect(find.textContaining('Kurang '), findsWidgets);
     expect(find.textContaining('untuk membuka resep pertama'), findsNothing);
   });
+
+  testWidgets('Profil tidak menampilkan menu duplikat Resep favorit, Kelola stok, Ubah profil', (WidgetTester tester) async {
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    await vm.loadDomain();
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.pushNamed('Profil');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Resep favorit'), findsNothing);
+    expect(find.text('Kelola stok'), findsNothing);
+    expect(find.text('Ubah profil'), findsNothing);
+    expect(find.text('Riwayat masak'), findsOneWidget);
+    expect(find.text('Akun & keamanan'), findsOneWidget);
+    expect(find.text('Tentang normalisasi'), findsOneWidget);
+    expect(find.text('Keluar'), findsOneWidget);
+  });
+
+  testWidgets('Tombol Hapus membuka dialog konfirmasi, bukan halaman baru', (WidgetTester tester) async {
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    await vm.loadDomain();
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.pushNamed('Stok');
+    await tester.pumpAndSettle();
+    final before = vm.pantry.length;
+
+    await tester.ensureVisible(find.text('Tomat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tomat'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hapus Tomat dari stok?'), findsOneWidget);
+    expect(vm.pantry.length, before);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus Tomat dari stok?'), findsNothing);
+    expect(vm.pantry.length, before);
+  });
+
+  testWidgets('Madu, madu, dan M adu tampil sebagai satu bahan dengan satuan aslinya', (WidgetTester tester) async {
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _DuplicateMaduRepository());
+    await vm.loadDomain();
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.pushNamed('Stok');
+    await tester.pumpAndSettle();
+
+    expect(vm.pantryGroups.where((g) => g.key == 'madu'), hasLength(1));
+    expect(find.text('Madu'), findsOneWidget);
+    expect(find.textContaining('7 mililiter'), findsOneWidget);
+    expect(find.textContaining('3 botol'), findsOneWidget);
+    expect(find.text('madu'), findsNothing);
+    expect(find.text('M adu'), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, 'M adu');
+    await tester.pumpAndSettle();
+    expect(find.text('Madu'), findsOneWidget);
+  });
+}
+
+class _DuplicateMaduRepository extends _FakeDomainRepository {
+  @override
+  Future<List<PantryItem>> pantry() async => [
+        ...await super.pantry(),
+        const PantryItem(id: 'p-madu-1', ingredientId: 'ing-madu', name: 'Madu', quantity: 7, unit: 'mililiter', quantityBase: 7, baseUnit: 'mililiter', personal: false, status: 'Aman'),
+        const PantryItem(id: 'p-madu-2', ingredientId: 'ing-madu-p', name: 'madu', quantity: 3, unit: 'botol', quantityBase: 3, baseUnit: 'botol', personal: true, status: 'Aman'),
+        const PantryItem(id: 'p-madu-3', ingredientId: 'ing-madu-p2', name: 'M adu', quantity: 1, unit: 'sdm', quantityBase: 15, baseUnit: 'mililiter', personal: true, status: 'Aman'),
+      ];
 }

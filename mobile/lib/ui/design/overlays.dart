@@ -19,7 +19,13 @@ class SheetScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Stack(
         children: [
-          Positioned.fill(child: Container(color: cScrim)),
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onClose ?? () => Navigator.of(context).pop(),
+              child: Container(color: cScrim),
+            ),
+          ),
           Positioned(
             left: 0,
             right: 0,
@@ -104,7 +110,13 @@ class ConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Stack(
         children: [
-          Positioned.fill(child: Container(color: cScrim)),
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onSecondary ?? () => Navigator.of(context).pop(),
+              child: Container(color: cScrim),
+            ),
+          ),
           Center(
             child: Container(
               width: 320,
@@ -138,12 +150,14 @@ class ToastPill extends StatefulWidget {
   final String message;
   final VoidCallback? onDone;
   final Duration duration;
+  final bool withScrim;
 
   const ToastPill({
     super.key,
     required this.message,
     this.onDone,
     this.duration = const Duration(milliseconds: 2500),
+    this.withScrim = true,
   });
 
   @override
@@ -177,12 +191,13 @@ class _ToastPillState extends State<ToastPill> {
   @override
   Widget build(BuildContext context) => Stack(
         children: [
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: _dismiss,
-              child: Container(color: cScrim.withValues(alpha: 0.6)),
+          if (widget.withScrim)
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: _dismiss,
+                child: Container(color: cScrim.withValues(alpha: 0.6)),
+              ),
             ),
-          ),
           Positioned(
             left: 24,
             right: 24,
@@ -212,6 +227,92 @@ class _ToastPillState extends State<ToastPill> {
           ),
         ],
       );
+}
+
+/// Toast sukses mengambang di atas halaman & pop-up; auto-dismiss 2,5 detik.
+class SuccessToast extends StatefulWidget {
+  final String? message;
+  final VoidCallback onDismiss;
+  final Duration duration;
+
+  const SuccessToast({
+    super.key,
+    required this.message,
+    required this.onDismiss,
+    this.duration = const Duration(milliseconds: 2500),
+  });
+
+  @override
+  State<SuccessToast> createState() => _SuccessToastState();
+}
+
+class _SuccessToastState extends State<SuccessToast> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant SuccessToast oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.message != widget.message) _sync();
+  }
+
+  void _sync() {
+    _timer?.cancel();
+    _timer = null;
+    if (widget.message != null && widget.message!.isNotEmpty) {
+      _timer = Timer(widget.duration, () {
+        if (mounted) widget.onDismiss();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final message = widget.message;
+    if (message == null || message.isEmpty) return const SizedBox.shrink();
+    return SafeArea(
+      bottom: false,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 100),
+          child: GestureDetector(
+            onTap: widget.onDismiss,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              decoration: BoxDecoration(color: cInk, borderRadius: BorderRadius.circular(radiusPill)),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.check_circle, size: 16, color: cSage),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      message,
+                      style: const TextStyle(fontSize: 13, color: cCanvas),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class DomainErrorToast extends StatefulWidget {

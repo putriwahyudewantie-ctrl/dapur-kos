@@ -286,35 +286,11 @@ class ForgotPasswordScreen extends StatelessWidget {
         if (vm.error('auth').isNotEmpty) ...[gap(10), SoftBanner(vm.error('auth'), kind: SoftBannerKind.danger)],
         NeuButton(
           vm.authBusy ? 'Mengirim...' : 'Kirim tautan',
-          onTap: vm.authBusy
-              ? null
-              : () async {
-                  if (await vm.requestPasswordReset() && c.mounted) Navigator.of(c).pushNamed('Tautan terkirim');
-                },
+          onTap: vm.authBusy ? null : () => vm.requestPasswordReset(),
         ),
         NeuLink('Kembali ke masuk', onTap: () => Navigator.of(c).pushNamed('Masuk')),],
     );
   }
-}
-
-
-class ResetLinkSentScreen extends StatelessWidget {
-  const ResetLinkSentScreen({super.key});
-
-  @override
-  Widget build(BuildContext c) => ScreenShell(
-      title: 'Periksa email',
-      back: true,
-      children: [
-      const DisplayTitle('Cek', highlight: 'emailmu.'),
-      gap(18),
-      metaText(
-        AppScope.of(c).toast.isEmpty ? 'Jika email terdaftar, tautan reset akan dikirim.' : AppScope.of(c).toast,
-      ),
-      gap(20),
-      NeuButton('Kembali ke masuk', onTap: () => Navigator.of(c).pushNamedAndRemoveUntil('Masuk', (_) => false)),
-    ],
-  );
 }
 
 
@@ -405,50 +381,54 @@ class ResetPasswordScreen extends StatelessWidget {
 }
 
 
-class ChangePasswordScreen extends StatelessWidget {
-  const ChangePasswordScreen({super.key});
-
-  @override
-  Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-    return ScreenShell(
+void showChangePasswordPopup(BuildContext c) => showBottomDrawer(
+      c,
       title: 'Ubah kata sandi',
-      back: true,
       children: [
-        const DisplayTitle('Keamanan', highlight: 'akun.'),
-        gap(24),
-        FormBox(
-          label: 'Kata sandi saat ini',
-          obscure: true,
-          error: vm.error('currentPassword'),
-          onChanged: (v) => vm.setDraft('currentPassword', v),
+        ListenableBuilder(
+          listenable: AppScope.of(c),
+          builder: (context, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: _changePasswordFields(c),
+          ),
         ),
-        gap(12),
-        FormBox(
-          label: 'Kata sandi baru',
-          obscure: true,
-          error: vm.error('newPassword'),
-          onChanged: (v) => vm.setDraft('newPassword', v),
-        ),
-        gap(12),
-        FormBox(
-          label: 'Ulangi kata sandi baru',
-          obscure: true,
-          error: vm.error('confirm'),
-          onChanged: (v) => vm.setDraft('confirm', v),
-        ),
-        gap(14),
-        if (vm.error('auth').isNotEmpty) SoftBanner(vm.error('auth'), kind: SoftBannerKind.danger),
-        NeuButton(
-          vm.authBusy ? 'Menyimpan...' : 'Ubah kata sandi',
-          onTap: vm.authBusy
-              ? null
-              : () async {
-                  if (await vm.changePassword() && c.mounted) Navigator.of(c).pushNamed('Akun & keamanan');
-                },
-        ),],
+      ],
     );
-  }
+
+List<Widget> _changePasswordFields(BuildContext c) {
+  final vm = AppScope.of(c);
+  return [
+    FormBox(
+      label: 'Kata sandi saat ini',
+      obscure: true,
+      error: vm.error('currentPassword'),
+      onChanged: (v) => vm.setDraft('currentPassword', v),
+    ),
+    gap(12),
+    FormBox(
+      label: 'Kata sandi baru',
+      obscure: true,
+      error: vm.error('newPassword'),
+      onChanged: (v) => vm.setDraft('newPassword', v),
+    ),
+    gap(12),
+    FormBox(
+      label: 'Ulangi kata sandi baru',
+      obscure: true,
+      error: vm.error('confirm'),
+      onChanged: (v) => vm.setDraft('confirm', v),
+    ),
+    gap(14),
+    if (vm.error('auth').isNotEmpty) SoftBanner(vm.error('auth'), kind: SoftBannerKind.danger),
+    NeuButton(
+      vm.authBusy ? 'Menyimpan...' : 'Ubah kata sandi',
+      onTap: vm.authBusy
+          ? null
+          : () async {
+              if (await vm.changePassword() && c.mounted) Navigator.of(c).pop();
+            },
+    ),
+  ];
 }
 
 
@@ -481,7 +461,7 @@ class AccountSecurityScreen extends StatelessWidget {
                     }
                   },
           ),
-        NeuButton('Ubah kata sandi', primary: false, onTap: () => Navigator.of(c).pushNamed('Ubah kata sandi')),
+        NeuButton('Ubah kata sandi', primary: false, onTap: () => showChangePasswordPopup(c)),
         NeuButton(
           'Perangkat & sesi',
           primary: false,

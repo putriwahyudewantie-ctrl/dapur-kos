@@ -106,6 +106,65 @@ class PantryRow extends StatelessWidget {
       );
 }
 
+/// Satu kartu untuk satu bahan walaupun stoknya punya beberapa satuan asli
+/// (mis. Madu 7 mililiter + 3 botol tetap tampil sebagai satu bahan).
+class PantryGroupRow extends StatelessWidget {
+  final String name;
+  final List<String> lines;
+  final VoidCallback? onTap;
+
+  const PantryGroupRow({
+    super.key,
+    required this.name,
+    required this.lines,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Semantics(
+          button: true,
+          label: '$name, ${lines.join(', ')}',
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 72),
+              padding: const EdgeInsets.all(8),
+              decoration: neuDecoration(radius: radiusRow),
+              child: Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: cSoft,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(_ingredientIcon(name), size: 22, color: cOnAccent.withValues(alpha: 0.72)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(name, style: AppTheme.rowTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        gap(2),
+                        ...lines.map((line) => metaText(line)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 IconData _ingredientIcon(String name) {
   final lower = name.toLowerCase();
   if (lower.contains('kangkung') || lower.contains('wortel') || lower.contains('bawang') || lower.contains('cabe')) {

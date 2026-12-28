@@ -4,8 +4,6 @@ import '../core/theme.dart';
 import 'common.dart';
 import '../viewmodels/scope.dart';
 
-enum OverlayKind { none, sheet, dialog, toast }
-
 class ScreenShell extends StatelessWidget {
   final String? title;
   final bool back;
@@ -14,7 +12,6 @@ class ScreenShell extends StatelessWidget {
   final String? chefRoute;
   final bool tabs;
   final String? activeTab;
-  final OverlayKind overlay;
   final String? wallpaper;
   final List<Widget> children;
 
@@ -27,7 +24,6 @@ class ScreenShell extends StatelessWidget {
     this.chefRoute,
     this.tabs = false,
     this.activeTab,
-    this.overlay = OverlayKind.none,
     this.wallpaper,
     required this.children,
   });
@@ -49,15 +45,7 @@ class ScreenShell extends StatelessWidget {
               child: SafeArea(
                 top: wallpaper == null,
                 bottom: false,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (overlay == OverlayKind.none)
-                      _frame(context, bottomInset)
-                    else
-                      _overlay(context),
-                  ],
-                ),
+                child: _frame(context, bottomInset),
               ),
             );
           },
@@ -136,19 +124,4 @@ class ScreenShell extends StatelessWidget {
     );
   }
 
-  Widget _overlay(BuildContext context) => Stack(
-        fit: StackFit.expand,
-        children: [
-          Container(color: cCanvas),
-          if (children.isNotEmpty) children.first,
-        ],
-      );
-}
-
-class OverlayShell extends ScreenShell {
-  const OverlayShell({
-    super.key,
-    required OverlayKind kind,
-    required super.children,
-  }) : super(overlay: kind);
 }

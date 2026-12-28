@@ -4,6 +4,7 @@ import '../../core/theme.dart';
 import '../../utils/format.dart';
 import '../../viewmodels/scope.dart';
 import '../common.dart';
+import '../overlays/planner_overlays.dart';
 import '../screen_shell.dart';
 
 String _d(BuildContext c, String key, String fallback) {
@@ -275,10 +276,10 @@ class RecipeDetailScreen extends StatelessWidget {
           gap(8),
           NeuButton('Tetap tambah ke rencana', primary: false, onTap: () {
             vm.selectRecipe(recipe.id);
-            Navigator.of(c).pushNamed('Tambah ke rencana');
+            showAddToPlanPopup(c);
           }),
         ] else
-          NeuButton('Tambah ke rencana', onTap: () => Navigator.of(c).pushNamed('Tambah ke rencana')),],
+          NeuButton('Tambah ke rencana', onTap: () => showAddToPlanPopup(c)),],
     );
   }
 }

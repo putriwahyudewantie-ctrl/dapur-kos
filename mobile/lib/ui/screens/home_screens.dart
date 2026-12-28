@@ -63,6 +63,7 @@ class BerandaScreen extends StatelessWidget {
   Widget build(BuildContext c) {
       final vm = AppScope.of(c);
       final activeItems = vm.activePantry;
+      final groups = vm.pantryGroups;
       if (activeItems.isEmpty) {
     return ScreenShell(
       wordmark: true,
@@ -84,7 +85,7 @@ class BerandaScreen extends StatelessWidget {
           ),
           gap(110),
           NeuButton('Tambah bahan pertama', onTap: () => showAddIngredientDrawer(c)),
-          NeuLink('Nanti saja', onTap: () => Navigator.of(c).pushNamed('Stok kosong')),
+          NeuLink('Nanti saja', onTap: () => vm.notifyToast('Kamu bisa tambah bahan kapan saja dari Dapur.')),
         ],
       );
       }
@@ -121,12 +122,15 @@ class BerandaScreen extends StatelessWidget {
           ],
         ),
         gap(12),
-        ...activeItems.take(6).map(
-          (p) => PantryRow(
-            name: p.name,
-            meta: '${formatAmountUnit(p.quantity, p.unit)} · ${formatAmountUnit(p.quantityBase, p.baseUnit)}',
+        ...groups.take(6).map(
+          (g) => PantryGroupRow(
+            name: g.name,
+            lines: [
+              for (final p in g.items)
+                '${formatAmountUnit(p.quantity, p.unit)} · ${formatAmountUnit(p.quantityBase, p.baseUnit)}',
+            ],
             onTap: () {
-              vm.selectIngredient(p.id);
+              vm.selectIngredient(g.items.first.id);
               Navigator.of(c).pushNamed('Detail bahan');
             },
           ),
@@ -136,23 +140,4 @@ class BerandaScreen extends StatelessWidget {
 }
 
 
-class EmptyStockScreen extends StatelessWidget {
-  const EmptyStockScreen({super.key});
 
-  @override
-  Widget build(BuildContext c) => ScreenShell(
-      wordmark: true,
-      chef: true,
-      tabs: true,
-      activeTab: 'Beranda',
-      children: [
-      gap(100),
-      Center(child: emptyIllustration(Icons.soup_kitchen_outlined)),
-      gap(70),
-      const Center(child: Text('Belum ada stok.', style: TextStyle(fontFamily: 'Georgia', fontSize: 32, color: cInk))),
-      gap(24),
-      NeuButton('Tambah bahan', onTap: () => showAddIngredientDrawer(c)),
-      NeuLink('Lihat semua resep', onTap: () => Navigator.of(c).pushNamed('Resep')),
-    ],
-  );
-}

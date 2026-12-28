@@ -4,6 +4,9 @@ import '../../core/theme.dart';
 import '../../utils/format.dart';
 import '../../viewmodels/scope.dart';
 import '../common.dart';
+import '../overlays/planner_overlays.dart';
+import '../overlays/popups.dart';
+import '../overlays/profile_overlays.dart';
 import '../screen_shell.dart';
 
 String _d(BuildContext c, String key, String fallback) {
@@ -11,15 +14,79 @@ String _d(BuildContext c, String key, String fallback) {
   return v.isEmpty ? fallback : v;
 }
 
+Future<void> showEditProfilePopup(BuildContext c) => showBottomDrawer(
+      c,
+      title: 'Ubah profil',
+      children: [
+        ListenableBuilder(
+          listenable: AppScope.of(c),
+          builder: (context, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: _editProfileFields(c),
+          ),
+        ),
+      ],
+    );
+
+List<Widget> _editProfileFields(BuildContext c) {
+  final vm = AppScope.of(c);
+  final nameVal = _d(c, 'profileName', vm.displayName);
+  final emailVal = _d(c, 'profileEmail', vm.displayEmail);
+  return [
+    FormBox(
+      label: 'Nama',
+      value: nameVal,
+      error: vm.error('name'),
+      onChanged: (v) => vm.setDraft('profileName', v),
+    ),
+    gap(14),
+    FormBox(
+      label: 'Email',
+      value: emailVal,
+      keyboardType: TextInputType.emailAddress,
+      error: vm.error('email'),
+      onChanged: (v) => vm.setDraft('profileEmail', v),
+    ),
+    gap(22),
+    if (vm.error('auth').isNotEmpty) ...[gap(10), SoftBanner(vm.error('auth'), kind: SoftBannerKind.danger)],
+    NeuButton(
+      'Simpan perubahan',
+      onTap: vm.authBusy
+          ? null
+          : () async {
+              final emailChanged = emailVal.trim().toLowerCase() != vm.displayEmail.toLowerCase();
+              if (await vm.updateProfile(nameOverride: nameVal, emailOverride: emailVal) && c.mounted) {
+                Navigator.of(c).pop();
+                if (emailChanged && vm.currentUser?.emailVerified != true) {
+                  showAppPopup(
+                    c,
+                    builder: (_) => ConfirmDialog(
+                      title: 'Verifikasi email baru?',
+                      body: 'Kode verifikasi sudah dikirim ke ${vm.displayEmail}. Buka layar verifikasi sekarang atau nanti dari Akun & keamanan.',
+                      secondary: 'Nanti',
+                      primary: 'Verifikasi',
+                      onPrimary: () {
+                        Navigator.of(c).pop();
+                        Navigator.of(c).pushNamed('Verifikasi email');
+                      },
+                    ),
+                  );
+                }
+              }
+            },
+    ),
+  ];
+}
+
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final displayName = vm.displayName;
-      final displayEmail = vm.displayEmail;
-      final initial = displayName.isEmpty ? 'N' : displayName[0].toUpperCase();
+    final vm = AppScope.of(c);
+    final displayName = vm.displayName;
+    final displayEmail = vm.displayEmail;
+    final initial = displayName.isEmpty ? 'N' : displayName[0].toUpperCase();
     return ScreenShell(
       title: 'Profil',
       wordmark: false,
@@ -28,7 +95,7 @@ class ProfileScreen extends StatelessWidget {
       chef: false,
       children: [
         GestureDetector(
-          onTap: () => Navigator.of(c).pushNamed('Ubah profil'),
+          onTap: () => showEditProfilePopup(c),
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: neuDecoration(radius: radiusCard, strong: true),
@@ -55,81 +122,36 @@ class ProfileScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                const Icon(Icons.arrow_forward, size: 18, color: cMuted),
               ],
             ),
           ),
         ),
         gap(14),
         ProfileMenuRow(
-          title: 'Kelola stok',
-          onTap: () => Navigator.of(c).pushNamed('Stok'),
+          title: 'Riwayat masak',
+          onTap: () => Navigator.of(c).pushNamed('Riwayat masak'),
+        ),
+        ProfileMenuRow(
+          title: 'Akun & keamanan',
+          onTap: () => Navigator.of(c).pushNamed('Akun & keamanan'),
         ),
         ProfileMenuRow(
           title: 'Tentang normalisasi',
           onTap: () => Navigator.of(c).pushNamed('Tentang normalisasi'),
         ),
-        ProfileMenuRow(title: 'Resep favorit', onTap: () => Navigator.of(c).pushNamed('Resep favorit')),
-        ProfileMenuRow(title: 'Riwayat masak', onTap: () => Navigator.of(c).pushNamed('Riwayat masak')),
-        ProfileMenuRow(title: 'Akun & keamanan', onTap: () => Navigator.of(c).pushNamed('Akun & keamanan')),
-        ProfileMenuRow(title: 'Ubah profil', onTap: () => Navigator.of(c).pushNamed('Ubah profil')),
         gap(8),
         NeuButton(
           'Keluar',
           primary: false,
           dangerText: true,
           height: 48,
-          onTap: () => Navigator.of(c).pushNamed('Keluar'),
-        ),],
+          onTap: () => showLogoutPopup(c),
+        ),
+      ],
     );
   }
 }
-
-
-class EditProfileScreen extends StatelessWidget {
-  const EditProfileScreen({super.key});
-
-  @override
-  Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final nameVal = _d(c, 'profileName', vm.displayName);
-      final emailVal = _d(c, 'profileEmail', vm.displayEmail);
-    return ScreenShell(
-      title: 'Ubah profil',
-      back: true,
-      children: [
-        const DisplayTitle('Ubah', highlight: 'profil.'),
-        gap(16),
-        FormBox(
-          label: 'Nama',
-          value: nameVal,
-          error: vm.error('name'),
-          onChanged: (v) => vm.setDraft('profileName', v),
-        ),
-        gap(14),
-        FormBox(
-          label: 'Email',
-          value: emailVal,
-          keyboardType: TextInputType.emailAddress,
-          error: vm.error('email'),
-          onChanged: (v) => vm.setDraft('profileEmail', v),
-        ),
-        gap(22),
-        if (vm.error('auth').isNotEmpty) ...[gap(10), SoftBanner(vm.error('auth'), kind: SoftBannerKind.danger)],
-        NeuButton(
-          'Simpan perubahan',
-          onTap: vm.authBusy
-              ? null
-              : () async {
-                  if (await vm.updateProfile(nameOverride: nameVal, emailOverride: emailVal) && c.mounted) {
-                    final route = vm.currentUser?.emailVerified == true ? 'Profil' : 'Verifikasi email';
-                    Navigator.of(c).pushNamedAndRemoveUntil(route, (_) => false);
-                  }
-                },
-        ),],
-    );
-  }
-}
-
 
 class AboutNormalizationScreen extends StatelessWidget {
   const AboutNormalizationScreen({super.key});
@@ -151,7 +173,7 @@ class AboutNormalizationScreen extends StatelessWidget {
       sectionTitle('Bahan pribadi'),
       gap(8),
       metaText(
-        'Bahan yang kamu input sendiri hanya terlihat oleh akunmu dan tidak menaikkan skor resep mana pun.',
+        'Bahan yang kamu input sendiri hanya terlihat oleh akunmu dan tidak menaikkan skor resep mana pun. Nama yang sama dengan katalog, seperti "madu" atau "Madu", dikenali sebagai satu bahan.',
         color: cBody,
       ),
       gap(24),
@@ -160,13 +182,12 @@ class AboutNormalizationScreen extends StatelessWidget {
   );
 }
 
-
 class CookHistoryScreen extends StatelessWidget {
   const CookHistoryScreen({super.key});
 
   @override
   Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
+    final vm = AppScope.of(c);
     return ScreenShell(
       title: 'Riwayat masak',
       back: true,
@@ -193,7 +214,7 @@ class CookHistoryScreen extends StatelessWidget {
                 undone: log.undone,
                 onUndo: () {
                   vm.selectCookLog(log.id);
-                  Navigator.of(c).pushNamed('Batalkan catatan');
+                  showUndoCookPopup(c);
                 },
               );
             },
@@ -201,7 +222,8 @@ class CookHistoryScreen extends StatelessWidget {
         gap(12),
         const SoftBanner('Menandai lagi tidak memotong stok dua kali.', kind: SoftBannerKind.sage),
         gap(18),
-        NeuButton('Kembali ke profil', primary: false, height: 44, onTap: () => Navigator.of(c).pushNamed('Profil')),],
+        NeuButton('Kembali ke profil', primary: false, height: 44, onTap: () => Navigator.of(c).pop()),
+      ],
     );
   }
 }

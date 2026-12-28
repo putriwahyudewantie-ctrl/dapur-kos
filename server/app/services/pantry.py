@@ -10,7 +10,7 @@ from app.models.user import User
 from app.repositories import ingredients as ingredient_repository
 from app.repositories import pantry as pantry_repository
 from app.schemas.domain import IngredientOut, PantryCreate, PantryOut, PantryUpdate
-from app.services.domain_units import to_base_quantity
+from app.services.domain_units import normalize_unit, to_base_quantity
 
 
 def _status(item: PantryItem) -> str:
@@ -80,7 +80,22 @@ async def add_pantry_item(
     session: AsyncSession, user: User, data: PantryCreate
 ) -> PantryOut:
     normalized_name = " ".join(data.name.strip().split())
-    if data.personal:
+    visible = await ingredient_repository.find_visible_by_name(
+        session, user.id, normalized_name
+    )
+    use_catalog = not data.personal
+    if data.personal and visible is not None and visible.owner_id is None:
+        try:
+            await to_base_quantity(session, visible, data.quantity, data.unit)
+        except AppError:
+            use_catalog = False
+        else:
+            use_catalog = True
+    if use_catalog:
+        ingredient = visible
+        if ingredient is None or ingredient.owner_id is not None:
+            raise NotFoundError("Bahan tidak ada di katalog; tandai sebagai bahan pribadi")
+    else:
         ingredient = await ingredient_repository.find_personal_by_name(
             session, user.id, normalized_name
         )
@@ -88,16 +103,10 @@ async def add_pantry_item(
             ingredient = Ingredient(
                 owner_id=user.id,
                 name=normalized_name,
-                base_unit=data.unit.strip(),
+                base_unit=normalize_unit(data.unit),
             )
             session.add(ingredient)
             await session.flush()
-    else:
-        ingredient = await ingredient_repository.find_visible_by_name(
-            session, user.id, normalized_name
-        )
-        if ingredient is None or ingredient.owner_id is not None:
-            raise NotFoundError("Bahan tidak ada di katalog; tandai sebagai bahan pribadi")
 
     base_quantity, _ = await to_base_quantity(
         session, ingredient, data.quantity, data.unit
@@ -116,7 +125,7 @@ async def add_pantry_item(
         )
         session.add(item)
     else:
-        if existing.unit_original.strip().lower() == data.unit.strip().lower():
+        if normalize_unit(existing.unit_original) == normalize_unit(data.unit):
             existing.quantity_original += data.quantity
         else:
             existing.quantity_original = existing.quantity_base + base_quantity

@@ -4,40 +4,59 @@ import '../../core/theme.dart';
 import '../../utils/format.dart';
 import '../../viewmodels/scope.dart';
 import '../common.dart';
-import '../screen_shell.dart';
+import 'popups.dart';
 
 String _d(BuildContext c, String key, String fallback) {
   final v = AppScope.of(c).draft(key);
   return v.isEmpty ? fallback : v;
 }
 
+Future<void> showAddToPlanPopup(BuildContext c) =>
+    showAppPopup(c, builder: (_) => const AddToPlanSheet());
+
+Future<void> showPickRecipePopup(BuildContext c) =>
+    showAppPopup(c, builder: (_) => const PickRecipeSheet());
+
+Future<void> showEditPlanPopup(BuildContext c) =>
+    showAppPopup(c, builder: (_) => const EditPlanSheet());
+
+Future<void> showDeletePlanPopup(BuildContext c) =>
+    showAppPopup(c, builder: (_) => const DeletePlanDialog());
+
+Future<void> showMarkCookedPopup(BuildContext c) =>
+    showAppPopup(c, builder: (_) => const MarkCookedDialog());
+
+Future<void> showAlreadyMarkedPopup(BuildContext c) =>
+    showAppPopup(c, builder: (_) => const AlreadyMarkedDialog());
+
+Future<void> showUndoCookPopup(BuildContext c) =>
+    showAppPopup(c, builder: (_) => const UndoCookDialog());
+
+Future<void> showStockAfterCookPopup(BuildContext c) =>
+    showAppPopup(c, builder: (_) => const StockAfterCookSheet());
+
 class AddToPlanSheet extends StatelessWidget {
   const AddToPlanSheet({super.key});
 
   @override
   Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final recipe = vm.selectedRecipe;
-      final days = vm.planDays.take(3).toList();
-      final dayLabel = _d(c, 'addDay', formatDayShort(vm.activeDay));
-      final selectedDay = days.firstWhere(
-        (day) => formatDayShort(day) == dayLabel,
-        orElse: () => days.first,
-      );
-      if (recipe == null || days.isEmpty) {
-        return OverlayShell(
-          kind: OverlayKind.sheet,
-          children: [
-            SheetScaffold(title: 'Tambah ke rencana', height: 280, children: [
-              metaText('Pilih resep terlebih dahulu.'),
-            ]),
-          ],
+    final vm = AppScope.of(c);
+    return ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) {
+        final recipe = vm.selectedRecipe;
+        final days = vm.planDays.take(3).toList();
+        final dayLabel = _d(c, 'addDay', formatDayShort(vm.activeDay));
+        final selectedDay = days.firstWhere(
+          (day) => formatDayShort(day) == dayLabel,
+          orElse: () => days.first,
         );
-      }
-      return OverlayShell(
-        kind: OverlayKind.sheet,
-        children: [
-        SheetScaffold(
+        if (recipe == null || days.isEmpty) {
+          return SheetScaffold(title: 'Tambah ke rencana', height: 280, children: [
+            metaText('Pilih resep terlebih dahulu.'),
+          ]);
+        }
+        return SheetScaffold(
           title: 'Tambah ke rencana',
           height: 620,
           children: [
@@ -68,29 +87,28 @@ class AddToPlanSheet extends StatelessWidget {
             gap(18),
             NeuButton('Tambahkan', onTap: () async {
               if (await vm.addMealToPlan(selectedDay, recipe.id, servingsOverride: vm.portions) && c.mounted) {
-                Navigator.of(c).pushNamed('Planner');
+                Navigator.of(c).pop();
               }
             }),
           ],
-        ),],
+        );
+      },
     );
   }
 }
-
 
 class PickRecipeSheet extends StatelessWidget {
   const PickRecipeSheet({super.key});
 
   @override
   Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final query = vm.draft('plannerQuery');
-      final list = vm.searchRecipes(query);
-    return OverlayShell(
-      kind: OverlayKind.sheet,
-
-      children: [
-        SheetScaffold(
+    final vm = AppScope.of(c);
+    return ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) {
+        final query = vm.draft('plannerQuery');
+        final list = vm.searchRecipes(query);
+        return SheetScaffold(
           title: 'Pilih resep · ${formatDayShort(vm.activeDay)}',
           height: 640,
           children: [
@@ -115,35 +133,34 @@ class PickRecipeSheet extends StatelessWidget {
                   trailingText: '${r.availableIngredients}/${r.totalIngredients}',
                   icon: Icons.add,
                   onTap: () async {
-                    if (await vm.addMealToPlan(vm.activeDay, r.id)) {
-                      if (c.mounted) Navigator.of(c).pop();
+                    if (await vm.addMealToPlan(vm.activeDay, r.id) && c.mounted) {
+                      Navigator.of(c).pop();
                     }
                   },
                 ),
               ),
           ],
-        ),],
+        );
+      },
     );
   }
 }
-
 
 class EditPlanSheet extends StatelessWidget {
   const EditPlanSheet({super.key});
 
   @override
   Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final nameVal = _d(c, 'planName', vm.plan?.name ?? 'Rencana ${vm.horizon} hari');
-      final builtDays = vm.plan == null
-          ? 0
-          : vm.plan!.entries.map((e) =>
-              '${e.entryDate.year}-${e.entryDate.month}-${e.entryDate.day}').toSet().length;
-    return OverlayShell(
-      kind: OverlayKind.sheet,
-
-      children: [
-        SheetScaffold(
+    final vm = AppScope.of(c);
+    return ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) {
+        final nameVal = _d(c, 'planName', vm.plan?.name ?? 'Rencana ${vm.horizon} hari');
+        final builtDays = vm.plan == null
+            ? 0
+            : vm.plan!.entries.map((e) =>
+                '${e.entryDate.year}-${e.entryDate.month}-${e.entryDate.day}').toSet().length;
+        return SheetScaffold(
           title: 'Ubah rencana',
           height: 620,
           children: [
@@ -167,29 +184,28 @@ class EditPlanSheet extends StatelessWidget {
             gap(12),
             const SoftBanner('Perubahan rencana dihitung ulang dari sisa stok harian.'),
             gap(16),
-            NeuButton('Buka rencana', primary: false, onTap: () => Navigator.of(c).pushNamed('Planner')),
+            NeuButton('Buka rencana', primary: false, onTap: () {
+              Navigator.of(c).pop();
+              Navigator.of(c).pushNamed('Planner');
+            }),
             gap(8),
             NeuButton('Simpan perubahan', onTap: () async {
               if (await vm.savePlan(newName: nameVal) && c.mounted) {
-                Navigator.of(c).pushNamed('Detail rencana');
+                Navigator.of(c).pop();
               }
             }),
           ],
-        ),],
+        );
+      },
     );
   }
 }
-
 
 class DeletePlanDialog extends StatelessWidget {
   const DeletePlanDialog({super.key});
 
   @override
-  Widget build(BuildContext c) => OverlayShell(
-      kind: OverlayKind.dialog,
-
-      children: [
-      ConfirmDialog(
+  Widget build(BuildContext c) => ConfirmDialog(
         title: 'Hapus rencana ini?',
         body: 'Rencana dihapus. Stok dan riwayat masak tetap tersimpan.',
         secondary: 'Batal',
@@ -197,90 +213,103 @@ class DeletePlanDialog extends StatelessWidget {
         dangerPrimary: true,
         onPrimary: () async {
           await AppScope.of(c).deletePlan();
-          if (c.mounted) Navigator.of(c).pushNamed('Rencana kosong');
+          if (c.mounted) Navigator.of(c).pop();
         },
-      ),
-    ],
-  );
+      );
 }
-
 
 class MarkCookedDialog extends StatelessWidget {
   const MarkCookedDialog({super.key});
 
   @override
   Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final recipe = vm.selectedRecipe;
-      final preview = recipe == null
-          ? ''
-          : recipe.ingredients.take(3).map((i) => '${i.name} ${formatAmountUnit(i.quantity, i.unit)}').join(' · ');
-    return OverlayShell(
-      kind: OverlayKind.dialog,
-
-      children: [
-        ConfirmDialog(
-          title: 'Tandai sudah dimasak?',
-          body: '${recipe?.title ?? 'Resep'} · ${vm.portions} porsi. $preview. Stok dipotong sekali untuk pencatatan ini.',
-          secondary: 'Batal',
-          primary: 'Tandai & potong',
-          onPrimary: () async {
-            final ok = await vm.markCooked(recipeOverride: recipe, portionsOverride: vm.portions);
-            if (c.mounted) {
-              Navigator.of(c).pushNamed(ok ? 'Stok setelah masak' : 'Sudah ditandai');
-            }
-          },
-        ),],
+    final vm = AppScope.of(c);
+    final recipe = vm.selectedRecipe;
+    final preview = recipe == null
+        ? ''
+        : recipe.ingredients.take(3).map((i) => '${i.name} ${formatAmountUnit(i.quantity, i.unit)}').join(' · ');
+    return ConfirmDialog(
+      title: 'Tandai sudah dimasak?',
+      body: '${recipe?.title ?? 'Resep'} · ${vm.portions} porsi. $preview. Stok dipotong sekali untuk pencatatan ini.',
+      secondary: 'Batal',
+      primary: 'Tandai & potong',
+      onPrimary: () async {
+        final ok = await vm.markCooked(recipeOverride: recipe, portionsOverride: vm.portions);
+        if (!c.mounted) return;
+        Navigator.of(c).pop();
+        if (ok) showStockAfterCookPopup(c);
+      },
     );
   }
 }
-
 
 class AlreadyMarkedDialog extends StatelessWidget {
   const AlreadyMarkedDialog({super.key});
 
   @override
-  Widget build(BuildContext c) => OverlayShell(
-      kind: OverlayKind.dialog,
-
-      children: [
-      ConfirmDialog(
+  Widget build(BuildContext c) => ConfirmDialog(
         title: 'Menu ini sudah ditandai.',
         body: 'Stok tidak dipotong dua kali. Pencatatan tersimpan di riwayat masak.',
         secondary: 'Lihat riwayat',
         primary: 'Mengerti',
-        onSecondary: () => Navigator.of(c).pushNamed('Riwayat masak'),
-        onPrimary: () => Navigator.of(c).pushNamed('Detail rencana'),
-      ),
-    ],
-  );
+        onSecondary: () {
+          Navigator.of(c).pop();
+          Navigator.of(c).pushNamed('Riwayat masak');
+        },
+        onPrimary: () => Navigator.of(c).pop(),
+      );
 }
-
 
 class UndoCookDialog extends StatelessWidget {
   const UndoCookDialog({super.key});
 
   @override
   Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final log = vm.selectedCookLog;
-    return OverlayShell(
-      kind: OverlayKind.dialog,
+    final vm = AppScope.of(c);
+    final log = vm.selectedCookLog;
+    return ConfirmDialog(
+      title: 'Batalkan catatan?',
+      body: log == null
+          ? 'Stok yang sudah dipotong akan dikembalikan sekali ini.'
+          : 'Catatan "${vm.titleForRecipe(log.recipeId ?? '')}" akan dibatalkan dan stok yang dipotong dikembalikan sekali ini.',
+      secondary: 'Batal',
+      primary: 'Batalkan',
+      dangerPrimary: true,
+      onPrimary: () async {
+        if (log != null) await vm.undoCook(log.id);
+        if (c.mounted) Navigator.of(c).pop();
+      },
+    );
+  }
+}
 
+class StockAfterCookSheet extends StatelessWidget {
+  const StockAfterCookSheet({super.key});
+
+  @override
+  Widget build(BuildContext c) {
+    final vm = AppScope.of(c);
+    final items = vm.lastCookItems;
+    final rows = items
+        .map((i) => [
+              i.name,
+              formatAmountUnit(i.amount, i.unit),
+              formatAmountUnit(i.amountBase, i.baseUnit),
+            ])
+        .toList();
+    return SheetScaffold(
+      title: 'Stok sudah dipotong',
+      height: 480,
       children: [
-        ConfirmDialog(
-          title: 'Batalkan catatan?',
-          body: log == null
-              ? 'Stok yang sudah dipotong akan dikembalikan sekali ini.'
-              : 'Catatan "${vm.titleForRecipe(log.recipeId ?? '')}" akan dibatalkan dan stok yang dipotong dikembalikan sekali ini.',
-          secondary: 'Batal',
-          primary: 'Batalkan',
-          dangerPrimary: true,
-          onPrimary: () async {
-            if (log != null) await vm.undoCook(log.id);
-            if (c.mounted) Navigator.of(c).pushNamed('Riwayat masak');
-          },
-        ),],
+        const SoftBanner('Dipotong sekali. Menandai lagi tidak memotong dua kali.', kind: SoftBannerKind.sage),
+        gap(16),
+        DataTableBlock(
+          headers: const ['Bahan', 'Dipotong', 'Satuan dasar'],
+          rows: rows.isEmpty ? const [['—', '—', '—']] : rows,
+        ),
+        gap(18),
+        NeuButton('Mengerti', primary: false, onTap: () => Navigator.of(c).pop()),
+      ],
     );
   }
 }

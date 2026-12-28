@@ -128,6 +128,12 @@ Pemisahan ini hanya lapisan UI/navigasi mobile. Kontrak backend tidak berubah: r
 
 Estimasi kedaluwarsa (tanggal beli, tanggal pasti, `shelf_life_days`, pengingat kedaluwarsa) dihapus dari produk pada 23 Des 2026: pengguna tahu sendiri kapan bahan layak dipakai dan estimasi otomatis tidak bisa dijamin akurat. Rekomendasi tidak lagi memakai bobot kedaluwarsa; skor murni rasio bahan tersedia.
 
+### Keputusan interaksi & identitas bahan (28 Des 2026)
+
+- Tombol aksi (`Simpan`, `Tambah`, `Ubah`, `Hapus`, `Batal`, `Tandai & potong`) selalu menampilkan pop-up (sheet input, dialog konfirmasi, atau toast sukses) di halaman yang sama; aksi yang berhasil tidak memindahkan pengguna ke halaman konfirmasi baru.
+- Halaman `Profil` berisi kartu akun (→ `Ubah profil`), `Riwayat masak`, `Akun & keamanan`, `Tentang normalisasi`, dan `Keluar`. Daftar `Resep favorit` dibuka dari tab `Resep`, stok lengkap dari `Beranda`; keduanya tidak diulang di `Profil`.
+- Nama bahan dikenali secara kanonik (huruf kecil tanpa spasi + alias), sehingga `Madu`, `madu`, dan `M adu` adalah satu bahan. Satuan yang belum punya konversi (mis. `botol`) dipertahankan apa adanya dan tidak dipaksa menjadi liter; stok dalam beberapa satuan asli tampil dalam satu kartu bahan berdampingan dengan nilai ternormalisasi.
+
 ### Non-Goals
 
 - Fitur sosial: upload, berbagi, dan komentar resep antar pengguna. Pengecualian ringan: angka favorit global untuk "Resep unggulan" (user story 26) tidak membuka fitur sosial penuh, profil publik, atau komentar.

@@ -7,6 +7,17 @@ import '../data/auth_repository.dart';
 import '../data/domain_repository.dart';
 import '../data/models.dart';
 
+class PantryGroup {
+  final String key;
+  final String name;
+  final List<PantryItem> items;
+
+  const PantryGroup({required this.key, required this.name, required this.items});
+
+  bool get personal => items.every((item) => item.personal);
+  double get totalBase => items.fold(0, (sum, item) => sum + item.quantityBase);
+}
+
 class AppViewModel extends ChangeNotifier {
   final AuthRepository _authRepository;
   late final DomainRepository _domain;
@@ -55,6 +66,34 @@ class AppViewModel extends ChangeNotifier {
   List<Ingredient> get ingredients => _ingredients;
   List<PantryItem> get pantry => _pantry;
   List<PantryItem> get activePantry => _pantry.where((p) => !p.isOutOfStock).toList();
+
+  String canonicalNameKey(String name) =>
+      name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '');
+
+  /// Satu bahan tetap satu grup walau ditulis "Madu", "madu", atau "M adu".
+  /// Satuan tanpa konversi (mis. botol) dipertahankan apa adanya, tidak diubah ke liter.
+  List<PantryGroup> get pantryGroups {
+    final groups = <String, List<PantryItem>>{};
+    for (final item in activePantry) {
+      groups.putIfAbsent(canonicalNameKey(item.name), () => []).add(item);
+    }
+    return groups.entries
+        .map((entry) {
+          final items = entry.value;
+          final canonical = items.firstWhere(
+            (item) => !item.personal,
+            orElse: () => items.first,
+          );
+          return PantryGroup(key: entry.key, name: canonical.name, items: items);
+        })
+        .toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
+  List<PantryItem> itemsForGroup(String key) => pantryGroups
+      .where((group) => group.key == key)
+      .expand((group) => group.items)
+      .toList();
   List<Recipe> get recipes => _recipes;
   List<Recipe> get recommendations => _recommendations;
   List<RecipeSummary> get favoriteRecipes => _favoriteRecipes;
@@ -85,6 +124,17 @@ class AppViewModel extends ChangeNotifier {
   String? get currentSessionId => _currentSession?.id;
   List<AuthSession> get sessionsList => _sessions;
   String get toast => _toast;
+
+  void notifyToast(String message) {
+    _toast = message;
+    notifyListeners();
+  }
+
+  void clearToast() {
+    if (_toast.isEmpty) return;
+    _toast = '';
+    notifyListeners();
+  }
 
   int get horizon => _horizon;
   DateTime get startDate => _startDate;
@@ -164,8 +214,8 @@ class AppViewModel extends ChangeNotifier {
       recipe.ingredients.where((i) => !i.available).toList();
 
   bool matchesPantryQuery(String query, String name) {
-    final q = query.trim().toLowerCase();
-    return q.isEmpty || name.toLowerCase().contains(q);
+    final q = canonicalNameKey(query);
+    return q.isEmpty || canonicalNameKey(name).contains(q);
   }
 
   List<Recipe> searchRecipes(String query) {

@@ -11,7 +11,6 @@ String _d(BuildContext c, String key, String fallback) {
 
 void _finishWithToast(BuildContext c) {
   Navigator.of(c).pop();
-  Navigator.of(c).pushNamed('Stok tersimpan');
 }
 
 Widget _listening(BuildContext c, List<Widget> Function() build) {
@@ -119,7 +118,7 @@ List<Widget> _addPersonalFields(BuildContext c) {
       onChanged: (v) => vm.setDraft('personalAmount', v),
     ),
     gap(12),
-    const SoftBanner('Bahan ini hanya terlihat oleh akun kamu.'),
+    const SoftBanner('Nama yang sama dengan katalog (mis. "madu" / "Madu") dikenali sebagai satu bahan. Satuan tanpa konversi, seperti botol, tetap ditampilkan apa adanya.'),
     gap(10),
     const SoftBanner('Belum ada resep yang pakai ini. Bahan ini tidak menaikkan skor rekomendasi.', kind: SoftBannerKind.danger),
     gap(16),

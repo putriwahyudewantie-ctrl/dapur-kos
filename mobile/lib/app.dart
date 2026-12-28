@@ -79,10 +79,18 @@ class _DapurKosAppState extends State<DapurKosApp> {
             child ?? const SizedBox.shrink(),
             ListenableBuilder(
               listenable: _viewModel,
-              builder: (_, _) => DomainErrorToast(
-                message: _viewModel.domainError,
-                onDismiss: _viewModel.clearDomainError,
-                onRetry: _viewModel.hasDomainRetry ? _viewModel.retryDomain : null,
+              builder: (_, _) => Stack(
+                children: [
+                  SuccessToast(
+                    message: _viewModel.toast,
+                    onDismiss: _viewModel.clearToast,
+                  ),
+                  DomainErrorToast(
+                    message: _viewModel.domainError,
+                    onDismiss: _viewModel.clearDomainError,
+                    onRetry: _viewModel.hasDomainRetry ? _viewModel.retryDomain : null,
+                  ),
+                ],
               ),
             ),
           ],

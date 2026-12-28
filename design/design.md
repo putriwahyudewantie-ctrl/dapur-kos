@@ -145,7 +145,7 @@ Desain ini memakai **neumorphism**. Kedalaman bukan berasal dari perbedaan warna
 - **Chip kategori** — **dihapus** dari UI; fokus aplikasi adalah memasak dari bahan seadanya, bukan kategori makan atau filter stok.
 - **Kartu media unggulan** — lebar penuh, padding 8, radius 24, fill `surface`. Foto 3:2 radius 20 (sementara; tiap resep punya foto sendiri). Di bawah foto: judul serif 18px tanpa baris meta waktu dan tanpa bookmark. Lingkaran kuning dekoratif dan dot indicator dihapus.
 - **Kartu baris daftar** — tinggi 84, radius 20, fill `surface`, padding 12. Thumbnail 64×64 radius 14, judul row-title, meta 11.5 dengan ikon 14px, tombol hati 40px di kanan.
-- **Baris stok** — seperti kartu baris, hanya nama + jumlah dan satuan. Chip status `Segera`/`Aman` **dihapus** karena konsep status stok masih dipikirkan.
+- **Baris stok** — seperti kartu baris, hanya nama + jumlah dan satuan. Chip status `Segera`/`Aman` **dihapus** karena konsep status stok masih dipikirkan. Bahan dengan ejaan atau spasi berbeda (`Madu`, `madu`, `M adu`) dikelompokkan dalam satu kartu; tiap satuan asli (mis. `7 mililiter` dan `3 botol`) tetap tampil berdampingan dengan hasil normalisasinya, tanpa mengubah satuan tanpa konversi ke satuan lain.
 - **Tab bar** — mengambang, tinggi 68, radius 32, fill `surface`, bayangan ganda. Empat item; item aktif: lingkaran 40px `accent` + label 11px; item pasif: ikon outline + label `muted`.
 - **FAB chef** — 56px bulat, fill `surface`, bayangan ganda kontrol timbul, ikon chef-hat 24px. Hanya di layar hub.
 - **FAB plus** — dihapus. Menambah bahan memakai tombol utama atau FAB chef.
@@ -236,3 +236,4 @@ Contoh microcopy:
 - 2026-12-22: hati/favorit di-wire di prototype (`variable favorit`), frame `Resep favorit` ditambahkan, dan kartu/seksi `Resep unggulan` menjadi hasil jumlah favorit global (Opsi B).
 - 2026-12-22: tombol Simpan/bookmark, kategori makan, chip filter/status stok, dan ikon filter dihapus; banner pengingat jadwal masak harian ditambahkan di `Rencana`.
 - 2026-12-23: estimasi kedaluwarsa dihapus dari copy dan komponen; `warn` tidak lagi dipakai untuk status bahan.
+- 2026-12-28: semua tombol aksi (`Simpan`, `Tambah`, `Ubah`, `Hapus`, `Batal`) memakai pop-up in-page (`BottomDrawer`, `ConfirmDialog`, `SuccessToast`), bukan route halaman baru; `Profil` dirampingkan tanpa menu duplikat; kartu stok mengelompokkan nama kanonik dan mempertahankan satuan asli tanpa konversi paksa (mis. `botol` tidak diubah ke liter).

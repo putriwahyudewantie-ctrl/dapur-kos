@@ -63,7 +63,7 @@ Grid kanvas page `Prototype`: frame berjarak **120px** horizontal dan **160px** 
 - Satu interaksi per elemen klik. `proto.interaction.add` dipasang pada layer elemen (atau frame pembungkusnya), bukan pada seluruh layar.
 - Navigasi maju: `action.type: "navigate"`, `transition.type: "push"`, `durationMs: 240`, easing `gentle`.
 - Navigasi mundur (tombol back): `navigate` ke frame tujuan dengan transisi `moveOut`/`back` 240ms.
-- Sheet/dialog: frame penuh dengan latar terang `#F4EADE`; sheet/dialog memakai `surface`. Dibuka dan ditutup dengan `navigate`/`back`, bukan `openOverlay`, supaya HTML export tetap bisa diklik.
+- Sheet/dialog: **pop-up in-page** di atas halaman yang sama (bukan `pushNamed`/route baru di Flutter). Frame sumber visual tetap disimpan di kolom kanan; interaksi prototype memakai `openOverlay`, ditutup dengan tombol atau klik di luar. Toast sukses global auto-dismiss 2,5 detik.
 - Tutup overlay: `navigate`/`back` pada tombol tutup atau Batal.
 - Toggle (hati/checkbox/eye): `setVariable` pada boolean variable, bukan navigate.
 - Toast: overlay dengan latar terang, lalu `afterDelay {ms: 2500}` yang menutupnya.
@@ -665,19 +665,19 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 #### Profil
 
 - **Tujuan:** akun, preferensi, dan pintu ke penjelasan data.
-- **Blok:** header judul `Profil`; kartu avatar + nama `Dewantie` + email `name@example.com` (menuju `Ubah profil`); baris `Stok & satuan`, `Tentang normalisasi`, `Riwayat masak`, `Akun & keamanan`, `Ubah profil`; baris `Keluar` dengan teks danger; tab bar `Profil` aktif.
+- **Blok:** header judul `Profil`; kartu avatar + nama + email (tap → pop-up `Ubah profil`); baris `Riwayat masak`, `Akun & keamanan`, `Tentang normalisasi`; tombol `Keluar` dengan teks danger; tab bar `Profil` aktif.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
-| `Tentang normalisasi` | onClick | navigate push | Tentang normalisasi |
+| Kartu akun | onClick | openOverlay | Ubah profil (sheet) |
 | `Riwayat masak` | onClick | navigate push | Riwayat masak |
-| `Stok & satuan` | onClick | navigate | Tentang normalisasi |
-| `Akun & keamanan` / `Ubah profil` | onClick | navigate | Ubah profil |
-| `Keluar` | onClick | navigate | Keluar |
+| `Akun & keamanan` | onClick | navigate push | Akun & keamanan |
+| `Tentang normalisasi` | onClick | navigate push | Tentang normalisasi |
+| `Keluar` | onClick | openOverlay | Keluar (dialog) |
 | Tab lain | onClick | navigate | hub terkait |
 
-- **Catatan:** user story 17. `Riwayat masak` dan `Ubah profil` memakai frame khusus; `Stok & satuan` menuju penjelasan normalisasi. Panah di setiap baris menghadap kanan.
+- **Catatan:** user story 17. Tidak ada menu duplikat: `Resep favorit` sudah ada di tab `Resep`, `Stok`/`Kelola stok` sudah ada dari `Beranda`, `Ubah profil` dipanggil dari kartu akun, dan `Pengingat kedaluwarsa` sudah dihapus. Panah di setiap baris menghadap kanan.
 
 #### Tentang normalisasi
 
@@ -933,6 +933,7 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 34. **Cari resep inline, nama resep saja (26 Des)** — frame `Resep — cari` dibatalkan; search field di `Resep` diketik langsung dan memfilter daftar `Semua resep` (= seluruh katalog resep mock, satu daftar tanpa katalog tersembunyi) berdasarkan **nama resep saja** (bukan nama bahan), tanpa pindah layar. Saat query aktif, kartu unggulan dan link favorit disembunyikan; judul section menjadi `Hasil pencarian`. Aturan nama saja juga berlaku untuk picker `Pilih resep` di planner.
 35. **Fitur `Lihat bahan habis` dihapus (26 Des)** — link `Lihat bahan habis (N) ›` di `Stok`, route `Stok — habis`, getter `outOfStock`/`outOfStockLabel`, serta PRD user story 20 dan spec story 43 dihapus. Stok dengan jumlah 0 tetap tersaring dari `activePantry` tetapi tidak punya tampilan khusus. Tidak ada perubahan endpoint atau skema.
 36. **Audit UX Flutter & penyelarasan (27 Des)** — hasil `$impeccable critique` (28/40) ditindaklanjuti di implementasi Flutter: layout responsif menggantikan frame tetap 390×844 (390×844 tetap jadi acuan desain), field contoh pada drawer tambah bahan dikosongkan, toast stok tidak lagi memakai data hardcode, menu `Profil` duplikat dirapikan (`Kelola stok` → `Stok`), dua halaman detail resep disatukan menjadi `Detail resep`, search inline mendapat tombol hapus & aksi keluar saat kosong, serta route prototype mati (`Dapur masih kosong`, `Rekomendasi kosong`, `Stok — cari bahan`) dan test widget lama dibersihkan. Spesifikasi FigCraft di atas tetap dipertahankan sebagai arsip prototype.
+37. **Pop-up aksi, Profil ramping, dan nama bahan kanonik (28 Des)** — seluruh tombol aksi (`Simpan`, `Tambah`, `Ubah`, `Hapus`, `Batal`, `Tandai & potong`, `Keluar`) membuka pop-up in-page (`BottomDrawer`/`ConfirmDialog`/`SuccessToast`) dan tetap berada di halaman yang sama setelah berhasil; 11 route `OverlayShell` dan route konfirmasi/empty mati dihapus dari `appRoutes`. `Profil` hanya berisi kartu akun → sheet `Ubah profil`, `Riwayat masak`, `Akun & keamanan`, `Tentang normalisasi`, `Keluar` (tanpa `Resep favorit`, `Kelola stok`, baris `Ubah profil` ganda, `Pengingat kedaluwarsa`). Nama bahan dikenali lewat kunci kanonik (huruf kecil tanpa spasi + alias): `Madu`, `madu`, `M adu` satu bahan; satuan tanpa konversi seperti `botol` dipertahankan apa adanya (tidak diubah ke liter) dan stok multi-satuan dikelompokkan dalam satu kartu. FigCraft (`Profil` & `Catatan`) dan dokumentasi diselaraskan ke keputusan ini.
 
 ## 15. Changelog
 
@@ -957,3 +958,4 @@ User menyetujui default yang diusulkan. Build mengikuti keputusan ini:
 - 2026-12-23: keputusan §14.32 — estimasi kedaluwarsa dihapus menyeluruh (UI, ranking, API, kolom DB, `user_preferences`); frame `Stok — segera dipakai` dan `Pengingat kedaluwarsa` dihapus, `Pilih tanggal` ikut dihapus, dan skor rekomendasi menjadi rasio bahan murni.
 - 2026-12-26: keputusan §14.34–35 — cari resep jadi inline di `Resep` (nama resep saja, dari daftar `Semua resep`, tanpa frame `Resep — cari`), dan fitur `Lihat bahan habis` / `Stok — habis` dihapus dari UI, ViewModel, PRD, dan spec.
 - 2026-12-27: keputusan §14.36 — tindak lanjut audit UX Flutter: layout responsif, field & toast tanpa data contoh, menu Profil tanpa duplikat, satu halaman `Detail resep`, tombol hapus pencarian, kontrak loading/error domain, serta pembersihan route mati dan test widget.
+- 2026-12-28: keputusan §14.37 — pop-up in-page untuk semua tombol aksi, Profil tanpa menu duplikat, pengenalan nama bahan kanonik (`Madu`/`madu`/`M adu`), satuan `botol` dipertahankan tanpa konversi ke liter, pengelompokan stok per bahan, dan sinkronisasi penuh Flutter + backend + FigCraft + dokumentasi.

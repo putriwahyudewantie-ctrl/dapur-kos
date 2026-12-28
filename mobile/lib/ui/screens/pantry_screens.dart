@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../data/models.dart';
 import '../overlays/add_ingredient.dart';
+import '../overlays/pantry_overlays.dart';
 import '../../core/theme.dart';
 import '../../utils/format.dart';
+import '../../viewmodels/app_viewmodel.dart';
 import '../../viewmodels/scope.dart';
 import '../common.dart';
 import '../screen_shell.dart';
@@ -18,8 +21,8 @@ class StockScreen extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
       final vm = AppScope.of(c);
-      final activeItems = vm.activePantry;
-      if (activeItems.isEmpty) {
+      final groups = vm.pantryGroups;
+      if (groups.isEmpty) {
     return ScreenShell(
       title: 'Dapur',
       back: true,
@@ -40,11 +43,11 @@ class StockScreen extends StatelessWidget {
       final filtering = query.isNotEmpty;
       final sort = _d(c, 'stockSort', 'default');
       final shown = filtering
-          ? activeItems.where((p) => vm.matchesPantryQuery(query, p.name)).toList()
-          : [...activeItems];
+          ? groups.where((g) => vm.matchesPantryQuery(query, g.name)).toList()
+          : [...groups];
       if (sort != 'default') {
         shown.sort((a, b) {
-          final diff = a.quantityBase.compareTo(b.quantityBase);
+          final diff = a.totalBase.compareTo(b.totalBase);
           if (diff == 0) return a.name.compareTo(b.name);
           return sort == 'asc' ? diff : -diff;
         });
@@ -56,7 +59,7 @@ class StockScreen extends StatelessWidget {
         children: [
         const DisplayTitle('Stok', highlight: 'dapur.'),
         gap(6),
-        metaText('${activeItems.length} bahan tersimpan'),
+        metaText('${groups.length} bahan tersimpan'),
         gap(16),
         SearchBox(
           value: typed,
@@ -98,11 +101,14 @@ class StockScreen extends StatelessWidget {
           NeuLink('Hapus pencarian', onTap: () => vm.setDraft('stockQuery', '')),
         ] else
           ...shown.map(
-            (p) => PantryRow(
-              name: p.name,
-              meta: '${formatAmountUnit(p.quantity, p.unit)} · ${formatAmountUnit(p.quantityBase, p.baseUnit)}',
+            (g) => PantryGroupRow(
+              name: g.name,
+              lines: [
+                for (final p in g.items)
+                  '${formatAmountUnit(p.quantity, p.unit)} · ${formatAmountUnit(p.quantityBase, p.baseUnit)}',
+              ],
               onTap: () {
-                vm.selectIngredient(p.id);
+                vm.selectIngredient(g.items.first.id);
                 Navigator.of(c).pushNamed('Detail bahan');
               },
             ),
@@ -113,6 +119,61 @@ class StockScreen extends StatelessWidget {
   }
 }
 
+
+Widget _groupItemCard(BuildContext c, AppViewModel vm, PantryItem item) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (item.personal) ...[
+            metaText('Bahan pribadi · satuan asli', color: cMuted, size: 11.5),
+            gap(4),
+          ],
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: neuDecoration(radius: radiusCard, strong: true),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                sectionTitle('Jumlah kamu'),
+                gap(10),
+                Row(
+                  children: [
+                    Expanded(child: Text(formatAmountUnit(item.quantity, item.unit), style: AppTheme.stat)),
+                    Container(width: 1, height: 48, color: const Color(0x142B2620)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(formatAmountUnit(item.quantityBase, item.baseUnit), style: AppTheme.stat)),
+                  ],
+                ),
+                gap(4),
+                Row(
+                  children: [
+                    Expanded(child: metaText('Yang kamu input')),
+                    const SizedBox(width: 12),
+                    Expanded(child: metaText('Satuan dasar')),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          gap(8),
+          Row(
+            children: [
+              Expanded(child: NeuButton('Ubah', primary: false, height: 44, onTap: () {
+                vm.selectIngredient(item.id);
+                showEditIngredientPopup(c);
+              })),
+              const SizedBox(width: 10),
+              Expanded(child: NeuButton('Hapus', primary: false, height: 44, dangerText: true, onTap: () {
+                vm.selectIngredient(item.id);
+                showDeleteIngredientPopup(c);
+              })),
+            ],
+          ),
+        ],
+      ),
+    );
 
 class IngredientDetailScreen extends StatelessWidget {
   const IngredientDetailScreen({super.key});
@@ -133,7 +194,11 @@ class IngredientDetailScreen extends StatelessWidget {
         ],
       );
       }
-      final usage = vm.recipeUsageCount(item.ingredientId);
+      final groupKey = vm.canonicalNameKey(item.name);
+      final groupItems = vm.itemsForGroup(groupKey);
+      final catalogItem = groupItems.firstWhere((p) => !p.personal, orElse: () => item);
+      final usage = vm.recipeUsageCount(catalogItem.ingredientId);
+      final hasCatalog = groupItems.any((p) => !p.personal);
       return ScreenShell(
         title: 'Detail bahan',
         back: true,
@@ -145,47 +210,20 @@ class IngredientDetailScreen extends StatelessWidget {
             decoration: neuDecoration(color: cSoft, radius: radiusPill),
             alignment: Alignment.center,
             child: Icon(
-              item.personal ? Icons.inventory_2_outlined : Icons.kitchen_outlined,
+              !hasCatalog ? Icons.inventory_2_outlined : Icons.kitchen_outlined,
               size: 40,
               color: cOnAccent.withValues(alpha: 0.78),
             ),
           ),
         ),
         gap(12),
-        Center(child: Text(item.name, style: AppTheme.header.copyWith(fontSize: 22))),
+        Center(child: Text(catalogItem.name, style: AppTheme.header.copyWith(fontSize: 22))),
         gap(18),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: neuDecoration(radius: radiusCard, strong: true),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              sectionTitle('Jumlah kamu'),
-              gap(10),
-              Row(
-                children: [
-                  Expanded(child: Text(formatAmountUnit(item.quantity, item.unit), style: AppTheme.stat)),
-                  Container(width: 1, height: 48, color: const Color(0x142B2620)),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(formatAmountUnit(item.quantityBase, item.baseUnit), style: AppTheme.stat)),
-                ],
-              ),
-              gap(4),
-              Row(
-                children: [
-                  Expanded(child: metaText('Yang kamu input')),
-                  const SizedBox(width: 12),
-                  Expanded(child: metaText('Satuan dasar')),
-                ],
-              ),
-            ],
-          ),
-        ),
+        ...groupItems.map((entry) => _groupItemCard(c, vm, entry)),
         gap(14),
         const SoftBanner('Nilai asli dan satuan dasar ditampilkan berdampingan sesuai normalisasi server.'),
         gap(14),
-        if (item.personal)
+        if (!hasCatalog)
           const SoftBanner('Belum ada resep yang pakai ini. Bahan ini tidak menaikkan skor rekomendasi.', kind: SoftBannerKind.danger)
         else
           ListRow(
@@ -196,17 +234,7 @@ class IngredientDetailScreen extends StatelessWidget {
             iconColor: cMuted,
             onTap: () => Navigator.of(c).pushNamed('Rekomendasi'),
           ),
-        gap(12),
-        Row(
-          children: [
-            Expanded(child: NeuButton('Ubah', primary: false, height: 44, onTap: () {
-              vm.selectIngredient(item.id);
-              Navigator.of(c).pushNamed('Ubah bahan');
-            })),
-            const SizedBox(width: 10),
-            Expanded(child: NeuButton('Hapus', primary: false, height: 44, dangerText: true, onTap: () => Navigator.of(c).pushNamed('Hapus bahan'))),
-          ],
-        ),],
+      ],
     );
   }
 }
