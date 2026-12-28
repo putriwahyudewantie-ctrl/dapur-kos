@@ -1,0 +1,4 @@
+worktree:
+  sharedDirectories:
+    - mobile/build
+    - server/.venv
