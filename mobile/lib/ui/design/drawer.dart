@@ -80,21 +80,29 @@ Future<T?> showBottomDrawer<T>(
 }) =>
     showModalBottomSheet<T>(
       context: context,
-      backgroundColor: cScrim,
-      barrierColor: cScrim,
+      backgroundColor: Colors.transparent,
+      barrierColor: cInk.withValues(alpha: 0.24),
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => SizedBox(
-        height: height ?? MediaQuery.sizeOf(context).height * 0.86,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: BottomDrawer(
-              title: title,
-              children: children,
-              onClose: () => Navigator.of(context).pop(),
+      builder: (sheetContext) {
+        final media = MediaQuery.of(sheetContext);
+        final maxH = media.size.height * 0.86;
+        final desired = height ?? maxH;
+        return Padding(
+          padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+          child: SizedBox(
+            height: desired > maxH ? maxH : desired,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: BottomDrawer(
+                  title: title,
+                  children: children,
+                  onClose: () => Navigator.of(sheetContext).pop(),
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );

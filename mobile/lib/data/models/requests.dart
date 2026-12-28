@@ -56,18 +56,21 @@ class MealPlanPreviewRequest {
 
 class MealPlanSaveRequest extends MealPlanPreviewRequest {
   final String? name;
+  final String status;
 
   const MealPlanSaveRequest({
     required super.startDate,
     required super.horizonDays,
     required super.entries,
     this.name,
+    this.status = 'active',
   });
 
   @override
   Map<String, dynamic> toJson() => {
         ...super.toJson(),
         if (name != null && name!.trim().isNotEmpty) 'name': name!.trim(),
+        'status': status,
       };
 }
 

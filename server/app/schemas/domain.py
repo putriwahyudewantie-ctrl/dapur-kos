@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
@@ -10,6 +11,7 @@ class IngredientOut(BaseModel):
     name: str
     base_unit: str
     personal: bool
+    available_units: list[str] = Field(default_factory=list)
 
 
 class PantryCreate(BaseModel):
@@ -102,6 +104,7 @@ class MealPlanPreviewRequest(BaseModel):
 class MealPlanSaveRequest(MealPlanPreviewRequest):
     horizon_days: int = Field(ge=3, le=7)
     name: str | None = Field(default=None, max_length=120)
+    status: Literal["active", "draft"] = "active"
 
     @model_validator(mode="after")
     def validate_horizon(self):
@@ -135,6 +138,7 @@ class MealPlanOut(BaseModel):
     name: str | None
     start_date: date
     horizon_days: int
+    status: str = "active"
     entries: list[MealPlanEntryOut]
     simulation: list[PlanDayOut]
 

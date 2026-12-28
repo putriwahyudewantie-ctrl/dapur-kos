@@ -130,7 +130,10 @@ Estimasi kedaluwarsa (tanggal beli, tanggal pasti, `shelf_life_days`, pengingat 
 
 ### Keputusan interaksi & identitas bahan (28 Des 2026)
 
-- Tombol aksi (`Simpan`, `Tambah`, `Ubah`, `Hapus`, `Batal`, `Tandai & potong`) selalu menampilkan pop-up (sheet input, dialog konfirmasi, atau toast sukses) di halaman yang sama; aksi yang berhasil tidak memindahkan pengguna ke halaman konfirmasi baru.
+- Tombol aksi (`Simpan`, `Tambah`, `Ubah`, `Hapus`, `Batal`, `Tandai & potong`) selalu menampilkan pop-up (sheet input, dialog konfirmasi, atau toast sukses) di halaman yang sama dengan latar scrim semi-transparan; aksi yang berhasil tidak memindahkan pengguna ke halaman konfirmasi baru.
+- Drawer `Tambah bahan` menyertakan pencarian bahan katalog inline (mendukung kunci nama kanonik) dan menampilkan satuan konversi yang valid dari server (`iket`, `sdm`, `kilogram`, `liter`, dll.).
+- Fitur **Simpan Rencana** (`status = active`, toast `Rencana tersimpan`) dan **Simpan Draft** (`status = draft`, toast `Draf tersimpan`) dibedakan secara eksplisit. Halaman `Rencana` menampilkan segmen `Aktif · Draf · Selesai` untuk mengelola rencana aktif, draf yang belum difinalisasi, dan rencana yang seluruh menunya sudah dimasak — tanpa membuat halaman baru.
+- Seluruh tombol mutasi (simpan, ubah, hapus, tandai masak, undo) mencegah klik berulang selama permintaan masih berjalan dan menampilkan indikator sibuk.
 - Halaman `Profil` berisi kartu akun (→ `Ubah profil`), `Riwayat masak`, `Akun & keamanan`, `Tentang normalisasi`, dan `Keluar`. Daftar `Resep favorit` dibuka dari tab `Resep`, stok lengkap dari `Beranda`; keduanya tidak diulang di `Profil`.
 - Nama bahan dikenali secara kanonik (huruf kecil tanpa spasi + alias), sehingga `Madu`, `madu`, dan `M adu` adalah satu bahan. Satuan yang belum punya konversi (mis. `botol`) dipertahankan apa adanya dan tidak dipaksa menjadi liter; stok dalam beberapa satuan asli tampil dalam satu kartu bahan berdampingan dengan nilai ternormalisasi.
 

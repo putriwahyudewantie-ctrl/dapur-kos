@@ -31,13 +31,16 @@ class EditIngredientSheet extends StatelessWidget {
         }
         final quantity = _d(c, 'editQuantity', formatQuantity(item.quantity));
         final unit = _d(c, 'editUnit', item.unit);
-        final unitOptions = <String>[
+        final unitSet = <String>{
           item.unit,
-          if (item.baseUnit != item.unit) item.baseUnit,
-        ];
+          item.baseUnit,
+          ...?vm.ingredientById(item.ingredientId)?.unitOptions,
+        };
+        final unitOptions = unitSet.toList();
+        final saving = vm.isActionBusy('updatePantry');
         return SheetScaffold(
           title: 'Ubah ${item.name}',
-          height: 420,
+          height: 440,
           children: [
             FormBox(
               label: 'Jumlah',
@@ -55,15 +58,21 @@ class EditIngredientSheet extends StatelessWidget {
             gap(12),
             const SoftBanner('Perubahan tidak menghapus riwayat masak. Nilai asli tetap ditampilkan.'),
             gap(16),
-            NeuButton('Simpan perubahan', onTap: () async {
-              if (await vm.updatePantryItem(
-                item.id,
-                quantityText: quantity,
-                unitText: unitOptions.contains(unit) ? unit : unitOptions.first,
-              ) && c.mounted) {
-                Navigator.of(c).pop();
-              }
-            }),
+            NeuButton(
+              saving ? 'Menyimpan...' : 'Simpan perubahan',
+              busy: saving,
+              onTap: saving
+                  ? null
+                  : () async {
+                      if (await vm.updatePantryItem(
+                        item.id,
+                        quantityText: quantity,
+                        unitText: unitOptions.contains(unit) ? unit : unitOptions.first,
+                      ) && c.mounted) {
+                        Navigator.of(c).pop();
+                      }
+                    },
+            ),
           ],
         );
       },
@@ -79,16 +88,19 @@ class DeleteIngredientDialog extends StatelessWidget {
     final vm = AppScope.of(c);
     final item = vm.selectedIngredient;
     final usage = item == null ? 0 : vm.recipeUsageCount(item.ingredientId);
+    final deleting = vm.isActionBusy('deletePantry');
     return ConfirmDialog(
       title: 'Hapus ${item?.name ?? 'bahan'} dari stok?',
       body: 'Bahan ini dipakai $usage resep. Rencana yang sudah dibuat tidak berubah.',
       secondary: 'Batal',
-      primary: 'Hapus',
+      primary: deleting ? 'Menghapus...' : 'Hapus',
       dangerPrimary: true,
-      onPrimary: () async {
-        if (item != null) await vm.deletePantryItem(item.id);
-        if (c.mounted) Navigator.of(c).pop();
-      },
+      onPrimary: deleting
+          ? null
+          : () async {
+              if (item != null) await vm.deletePantryItem(item.id);
+              if (c.mounted) Navigator.of(c).pop();
+            },
     );
   }
 }

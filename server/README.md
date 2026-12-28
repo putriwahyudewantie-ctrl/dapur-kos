@@ -16,13 +16,13 @@ Semua endpoint domain memerlukan `Authorization: Bearer <token>`.
 
 | Area | Endpoint |
 | --- | --- |
-| Bahan katalog | `GET /ingredients?q=...` |
+| Bahan katalog | `GET /ingredients?q=...` (mengembalikan `available_units` hasil konversi) |
 | Stok | `GET/POST /pantry`, `PATCH/DELETE /pantry/{item_id}` |
 | Resep | `GET /recipes`, `GET /recipes/recommendations`, `GET /recipes/{recipe_id}` |
 | Favorit | `GET /recipes/favorites`, `PUT/DELETE /recipes/{recipe_id}/favorite`, `GET /recipes/featured` |
-| Rencana | `POST /meal-plans/preview`, `GET/POST /meal-plans`, `GET/PUT/DELETE /meal-plans/{plan_id}` |
+| Rencana | `POST /meal-plans/preview`, `GET/POST /meal-plans`, `GET/PUT/DELETE /meal-plans/{plan_id}` (`status`: `active` \| `draft`) |
 | Catatan masak | `GET/POST /cooked-logs`, `POST /cooked-logs/{log_id}/undo` |
-| Profil & pengingat | `GET/PATCH /users/me`, `GET/PATCH /users/me/preferences` |
+| Profil | `GET/PATCH /users/me` |
 
 `POST /meal-plans/preview` hanya mensimulasikan stok. Stok berkurang ketika catatan masak dibuat dan kembali melalui endpoint undo yang idempoten.
 

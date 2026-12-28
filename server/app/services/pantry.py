@@ -35,15 +35,33 @@ async def list_ingredients(
     session: AsyncSession, user: User, query: str | None
 ) -> list[IngredientOut]:
     rows = await ingredient_repository.list_visible(session, user.id, query, 100)
-    return [
-        IngredientOut(
-            id=row.id,
-            name=row.name,
-            base_unit=row.base_unit,
-            personal=row.owner_id is not None,
+    conversions = await ingredient_repository.list_conversions_for_ingredients(
+        session, [row.id for row in rows]
+    )
+    result: list[IngredientOut] = []
+    for row in rows:
+        base = normalize_unit(row.base_unit)
+        units: list[str] = [row.base_unit]
+        seen = {base}
+        for conv in conversions:
+            if conv.ingredient_id not in (None, row.id):
+                continue
+            if normalize_unit(conv.to_unit) != base:
+                continue
+            unit_key = normalize_unit(conv.from_unit)
+            if unit_key not in seen:
+                units.append(conv.from_unit)
+                seen.add(unit_key)
+        result.append(
+            IngredientOut(
+                id=row.id,
+                name=row.name,
+                base_unit=row.base_unit,
+                personal=row.owner_id is not None,
+                available_units=units,
+            )
         )
-        for row in rows
-    ]
+    return result
 
 
 async def list_pantry(

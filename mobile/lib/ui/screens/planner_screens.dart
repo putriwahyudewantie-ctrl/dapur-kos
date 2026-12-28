@@ -41,24 +41,31 @@ String _d(BuildContext c, String key, String fallback) {
   return v.isEmpty ? fallback : v;
 }
 
+int _builtDaysCount(MealPlan plan) => plan.entries
+    .map((e) => '${e.entryDate.year}-${e.entryDate.month}-${e.entryDate.day}')
+    .toSet()
+    .length;
+
 class PlanScreen extends StatelessWidget {
   const PlanScreen({super.key});
 
   @override
   Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final plan = vm.plan;
-      final activeCount = plan == null ? 0 : 1;
-      final filter = _d(c, 'planFilter', 'Aktif ($activeCount)');
-      final activeLabel = 'Aktif ($activeCount)';
-      final doneLabel = 'Selesai (0)';
-      final isDoneTab = filter == doneLabel;
-      final sim = vm.simulation;
-      final restockDays = sim.where((s) => s.needsRestock).length;
-      final builtDays = plan == null
-          ? 0
-          : plan.entries.map((e) =>
-              '${e.entryDate.year}-${e.entryDate.month}-${e.entryDate.day}').toSet().length;
+    final vm = AppScope.of(c);
+    final ongoing = vm.ongoingActivePlans;
+    final drafts = vm.draftPlans;
+    final completed = vm.completedPlans;
+    final filterKey = _d(c, 'planFilterKey', 'aktif');
+    final activeLabel = 'Aktif (${ongoing.length})';
+    final draftLabel = 'Draf (${drafts.length})';
+    final doneLabel = 'Selesai (${completed.length})';
+    final activeText = switch (filterKey) {
+      'draf' => draftLabel,
+      'selesai' => doneLabel,
+      _ => activeLabel,
+    };
+    final isDraftTab = filterKey == 'draf';
+    final isDoneTab = filterKey == 'selesai';
     return ScreenShell(
       wordmark: false,
       title: 'Rencana',
@@ -67,41 +74,151 @@ class PlanScreen extends StatelessWidget {
       activeTab: 'Rencana',
       children: [
         Segmented(
-          options: [activeLabel, doneLabel],
-          active: isDoneTab ? doneLabel : activeLabel,
-          onChanged: (v) => vm.setDraft('planFilter', v),
+          options: [activeLabel, draftLabel, doneLabel],
+          active: activeText,
+          onChanged: (v) {
+            final next = v == draftLabel
+                ? 'draf'
+                : (v == doneLabel ? 'selesai' : 'aktif');
+            vm.setDraft('planFilterKey', next);
+          },
         ),
         gap(16),
         if (isDoneTab)
-          const ListRow(title: 'Belum ada rencana selesai.', meta: 'Tandai menu sudah dimasak', leadingIcon: Icons.event_available_outlined, icon: null)
-        else if (plan == null)
+          if (completed.isEmpty)
+            const ListRow(
+              title: 'Belum ada rencana selesai.',
+              meta: 'Tandai menu sudah dimasak',
+              leadingIcon: Icons.event_available_outlined,
+              icon: null,
+            )
+          else
+            ...completed.map((p) {
+              final builtDays = _builtDaysCount(p);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: InfoCard(
+                  title: p.name ?? 'Rencana ${p.horizonDays} hari',
+                  subtitle: formatDateRange(p.startDate, p.horizonDays),
+                  fill: cCanvas,
+                  progressLabel: '$builtDays dari ${p.horizonDays} hari selesai',
+                  progress: 1,
+                  badgeText: 'Selesai',
+                  badgeColor: cSoft,
+                  badgeTextColor: cSage,
+                  onTap: () {
+                    vm.selectPlan(p.id);
+                    Navigator.of(c).pushNamed('Detail rencana');
+                  },
+                ),
+              );
+            })
+        else if (isDraftTab)
+          if (drafts.isEmpty)
+            ListRow(
+              title: 'Belum ada draf tersimpan.',
+              meta: 'Simpan draf dari penyusun rencana',
+              leadingIcon: Icons.edit_note_outlined,
+              onTap: () {
+                vm.startNewPlan();
+                Navigator.of(c).pushNamed('Buat rencana');
+              },
+            )
+          else
+            ...drafts.map((d) {
+              final builtDays = _builtDaysCount(d);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    InfoCard(
+                      title: d.name ?? 'Draf ${d.horizonDays} hari',
+                      subtitle: formatDateRange(d.startDate, d.horizonDays),
+                      fill: cCanvas,
+                      progressLabel: '$builtDays dari ${d.horizonDays} hari disusun',
+                      progress: d.horizonDays == 0 ? 0 : builtDays / d.horizonDays,
+                      badgeText: 'Draf',
+                      badgeColor: cSurfaceMuted,
+                      badgeTextColor: cBody,
+                      onTap: () {
+                        vm.openPlanInPlanner(d);
+                        Navigator.of(c).pushNamed('Planner');
+                      },
+                    ),
+                    Row(
+                      children: [
+                        NeuLink(
+                          'Lanjutkan draf',
+                          color: cInk,
+                          onTap: () {
+                            vm.openPlanInPlanner(d);
+                            Navigator.of(c).pushNamed('Planner');
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        NeuLink(
+                          'Hapus draf',
+                          color: cDanger,
+                          onTap: () => showDeletePlanPopup(c, planId: d.id, isDraft: true),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            })
+        else if (ongoing.isEmpty)
           ListRow(
             title: 'Belum ada rencana.',
             meta: 'Pilih 3, 5, atau 7 hari',
             leadingIcon: Icons.calendar_today_outlined,
-            onTap: () => Navigator.of(c).pushNamed('Buat rencana'),
+            onTap: () {
+              vm.startNewPlan();
+              Navigator.of(c).pushNamed('Buat rencana');
+            },
           )
-        else
-          InfoCard(
-            title: plan.name ?? 'Rencana ${plan.horizonDays} hari',
-            subtitle: formatDateRange(plan.startDate, plan.horizonDays),
-            fill: cCanvas,
-            progressLabel: '$builtDays dari ${plan.horizonDays} hari disusun',
-            progress: plan.horizonDays == 0 ? 0 : builtDays / plan.horizonDays,
-            badgeText: restockDays > 0 ? '$restockDays hari butuh restock' : 'Stok cukup',
-            badgeColor: restockDays > 0 ? cDangerSoft : cSoft,
-            badgeTextColor: restockDays > 0 ? cDanger : cSage,
-            onTap: () => Navigator.of(c).pushNamed('Detail rencana'),
-          ),
-        if (plan != null && !isDoneTab) ...[
-          gap(12),
+        else ...[
+          ...ongoing.map((p) {
+            final restockDays = p.simulation.where((s) => s.needsRestock).length;
+            final builtDays = _builtDaysCount(p);
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  InfoCard(
+                    title: p.name ?? 'Rencana ${p.horizonDays} hari',
+                    subtitle: formatDateRange(p.startDate, p.horizonDays),
+                    fill: cCanvas,
+                    progressLabel: '$builtDays dari ${p.horizonDays} hari disusun',
+                    progress: p.horizonDays == 0 ? 0 : builtDays / p.horizonDays,
+                    badgeText: restockDays > 0 ? '$restockDays hari butuh restock' : 'Stok cukup',
+                    badgeColor: restockDays > 0 ? cDangerSoft : cSoft,
+                    badgeTextColor: restockDays > 0 ? cDanger : cSage,
+                    onTap: () {
+                      vm.selectPlan(p.id);
+                      Navigator.of(c).pushNamed('Detail rencana');
+                    },
+                  ),
+                  NeuLink(
+                    'Hapus rencana',
+                    color: cDanger,
+                    onTap: () => showDeletePlanPopup(c, planId: p.id),
+                  ),
+                ],
+              ),
+            );
+          }),
           const SoftBanner('Hari ini kamu ada jadwal masak. Jangan lupa masak, ya!', kind: SoftBannerKind.sage),
         ],
         gap(20),
-        NeuButton('Buat rencana baru', onTap: () => Navigator.of(c).pushNamed('Buat rencana')),
+        NeuButton('Buat rencana baru', onTap: () {
+          vm.startNewPlan();
+          Navigator.of(c).pushNamed('Buat rencana');
+        }),
         NeuLink('Lihat daftar belanja', onTap: () => Navigator.of(c).pushNamed('Daftar belanja')),
-        if (plan != null)
-          NeuLink('Hapus rencana', color: cDanger, onTap: () => showDeletePlanPopup(c)),],
+      ],
     );
   }
 }
@@ -158,19 +275,22 @@ class PlannerScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final days = vm.planDays;
-      final active = vm.activeDay;
-      final activeLabel = formatDayShort(active);
-      final currentEntries = vm.entriesForDay(active);
-      final dayIdx = days.indexWhere((day) =>
-          day.year == active.year && day.month == active.month && day.day == active.day);
-      final daySim = (dayIdx >= 0 && dayIdx < vm.simulation.length) ? vm.simulation[dayIdx] : null;
+    final vm = AppScope.of(c);
+    final days = vm.planDays;
+    final active = vm.activeDay;
+    final activeLabel = formatDayShort(active);
+    final currentEntries = vm.entriesForDay(active);
+    final dayIdx = days.indexWhere((day) =>
+        day.year == active.year && day.month == active.month && day.day == active.day);
+    final daySim = (dayIdx >= 0 && dayIdx < vm.simulation.length) ? vm.simulation[dayIdx] : null;
+    final editing = vm.editingPlan;
+    final saving = vm.isSavingPlan;
+    final removing = vm.isActionBusy('removeMeal');
     return ScreenShell(
-      title: 'Rencana',
+      title: editing?.isDraft == true ? 'Edit draf' : 'Rencana',
       back: true,
       children: [
-        metaText(vm.plan == null ? formatDateRange(vm.startDate, vm.horizon) : formatDateRange(vm.plan!.startDate, vm.plan!.horizonDays)),
+        metaText(formatDateRange(vm.startDate, vm.horizon)),
         gap(12),
         Segmented(options: days.map(formatDayShort).toList(), active: activeLabel, onChanged: (v) {
           final picked = days.firstWhere((day) => formatDayShort(day) == v, orElse: () => active);
@@ -213,6 +333,14 @@ class PlannerScreen extends StatelessWidget {
                               value: meal.servings,
                               onChanged: (v) => vm.updateMealPortions(active, meal.recipeId, v),
                             ),
+                            IconButton(
+                              tooltip: 'Hapus menu $title',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.delete_outline, size: 18, color: cDanger),
+                              onPressed: removing
+                                  ? null
+                                  : () => vm.removeMealFromPlan(active, meal.recipeId),
+                            ),
                           ],
                         ),
                         gap(2),
@@ -234,9 +362,22 @@ class PlannerScreen extends StatelessWidget {
           color: daySim != null && daySim.shortages.isNotEmpty ? cDanger : cBody,
         ),
         gap(18),
-        NeuButton('Pratinjau rencana', onTap: () => Navigator.of(c).pushNamed('Pratinjau rencana')),
+        NeuButton('Pratinjau rencana', onTap: () async {
+          await vm.refreshSimulation();
+          if (c.mounted) Navigator.of(c).pushNamed('Pratinjau rencana');
+        }),
         gap(8),
-        NeuButton('Simpan draf', primary: false, onTap: () => vm.savePlan()),],
+        NeuButton(
+          saving ? 'Menyimpan...' : 'Simpan draf',
+          primary: false,
+          busy: saving,
+          onTap: saving
+              ? null
+              : () async {
+                  await vm.saveDraft();
+                },
+        ),
+      ],
     );
   }
 }
@@ -250,6 +391,7 @@ class PlanPreviewScreen extends StatelessWidget {
       final vm = AppScope.of(c);
       final sim = vm.simulation;
       final restockCount = sim.where((d) => d.needsRestock).length;
+      final saving = vm.isSavingPlan;
       final rows = sim.asMap().entries.map((entry) {
         final idx = entry.key;
         final d = entry.value;
@@ -280,21 +422,34 @@ class PlanPreviewScreen extends StatelessWidget {
         ),
         gap(16),
         NeuButton(
-          restockCount > 0 ? 'Lihat hari yang bermasalah' : 'Simpan rencana',
-          onTap: () async {
-            if (restockCount > 0) {
-              Navigator.of(c).pushNamed('Pratinjau — butuh restock');
-            } else if (await vm.savePlan() && c.mounted) {
-              Navigator.of(c).pop();
-            }
-          },
+          restockCount > 0
+              ? 'Lihat hari yang bermasalah'
+              : (saving ? 'Menyimpan...' : 'Simpan rencana'),
+          busy: restockCount == 0 && saving,
+          onTap: restockCount > 0
+              ? () => Navigator.of(c).pushNamed('Pratinjau — butuh restock')
+              : (saving
+                  ? null
+                  : () async {
+                      if (await vm.saveActivePlan() && c.mounted) {
+                        Navigator.of(c).pushReplacementNamed('Detail rencana');
+                      }
+                    }),
         ),
         gap(8),
         NeuButton('Sesuaikan rencana', primary: false, onTap: () => Navigator.of(c).pop()),
         if (restockCount > 0)
-          NeuLink('Simpan rencana', onTap: () async {
-            if (await vm.savePlan() && c.mounted) Navigator.of(c).pop();
-          }),],
+          NeuLink(
+            saving ? 'Menyimpan...' : 'Simpan rencana',
+            onTap: saving
+                ? null
+                : () async {
+                    if (await vm.saveActivePlan() && c.mounted) {
+                      Navigator.of(c).pushReplacementNamed('Detail rencana');
+                    }
+                  },
+          ),
+      ],
     );
   }
 }
@@ -435,19 +590,16 @@ class PlanDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-      final vm = AppScope.of(c);
-      final plan = vm.plan;
-      final sim = vm.simulation;
-      final restockCount = sim.where((d) => d.needsRestock).length;
-      final primaryMeal = plan?.entries.firstOrNull;
-      final isCooked = primaryMeal != null && vm.isMealCooked(primaryMeal.id);
-      final builtDays = plan == null
-          ? 0
-          : plan.entries.map((e) =>
-              '${e.entryDate.year}-${e.entryDate.month}-${e.entryDate.day}').toSet().length;
-      final dayLabels = plan == null
-          ? vm.planDays
-          : List.generate(plan.horizonDays, (i) => plan.startDate.add(Duration(days: i)));
+    final vm = AppScope.of(c);
+    final plan = vm.plan;
+    final sim = plan?.simulation ?? vm.simulation;
+    final restockCount = sim.where((d) => d.needsRestock).length;
+    final entries = plan?.entries ?? const <MealPlanEntry>[];
+    final builtDays = plan == null ? 0 : _builtDaysCount(plan);
+    final dayLabels = plan == null
+        ? vm.planDays
+        : List.generate(plan.horizonDays, (i) => plan.startDate.add(Duration(days: i)));
+    final saving = vm.isSavingPlan;
     return ScreenShell(
       title: 'Detail rencana',
       back: true,
@@ -512,34 +664,69 @@ class PlanDetailScreen extends StatelessWidget {
             ),
           );
         }),
-        gap(8),
-        if (primaryMeal != null)
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: cSoft, borderRadius: BorderRadius.circular(radiusRow)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(vm.titleForRecipe(primaryMeal.recipeId), style: AppTheme.rowTitle),
-                gap(2),
-                metaText('${primaryMeal.servings} porsi'),
-                gap(10),
-                NeuButton(
-                  isCooked ? 'Sudah ditandai' : 'Tandai sudah dimasak',
-                  primary: !isCooked,
-                  height: 44,
-                  onTap: () {
-                    vm.selectRecipe(primaryMeal.recipeId);
-                    vm.setPortions(primaryMeal.servings);
-                    vm.selectMealEntry(primaryMeal.id);
-                    isCooked ? showAlreadyMarkedPopup(c) : showMarkCookedPopup(c);
-                  },
+        if (entries.isNotEmpty) ...[
+          gap(8),
+          sectionTitle('Menu terjadwal'),
+          gap(8),
+          ...entries.map((meal) {
+            final isCooked = vm.isMealCooked(meal.id);
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: cSoft, borderRadius: BorderRadius.circular(radiusRow)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(vm.titleForRecipe(meal.recipeId), style: AppTheme.rowTitle),
+                    gap(2),
+                    metaText('${formatDayShort(meal.entryDate)} · ${meal.servings} porsi'),
+                    gap(10),
+                    NeuButton(
+                      isCooked ? 'Sudah ditandai' : 'Tandai sudah dimasak',
+                      primary: !isCooked,
+                      height: 44,
+                      onTap: () {
+                        vm.selectRecipe(meal.recipeId);
+                        vm.setPortions(meal.servings);
+                        vm.selectMealEntry(meal.id);
+                        isCooked ? showAlreadyMarkedPopup(c) : showMarkCookedPopup(c);
+                      },
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            );
+          }),
+        ],
+        if (plan != null && plan.isDraft) ...[
+          gap(8),
+          NeuButton(
+            saving ? 'Menyimpan...' : 'Simpan rencana',
+            busy: saving,
+            onTap: saving
+                ? null
+                : () async {
+                    vm.openPlanInPlanner(plan);
+                    await vm.saveActivePlan();
+                  },
           ),
+        ],
         gap(12),
-        NeuLink('Ubah rencana', onTap: () => showEditPlanPopup(c)),],
+        Row(
+          children: [
+            NeuLink('Ubah rencana', onTap: () => showEditPlanPopup(c)),
+            if (plan != null) ...[
+              const SizedBox(width: 8),
+              NeuLink(
+                plan.isDraft ? 'Hapus draf' : 'Hapus rencana',
+                color: cDanger,
+                onTap: () => showDeletePlanPopup(c, planId: plan.id, isDraft: plan.isDraft),
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 }

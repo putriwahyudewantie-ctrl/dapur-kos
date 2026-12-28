@@ -12,12 +12,14 @@ class Ingredient {
   final String name;
   final String baseUnit;
   final bool personal;
+  final List<String> availableUnits;
 
   const Ingredient({
     required this.id,
     required this.name,
     required this.baseUnit,
     required this.personal,
+    this.availableUnits = const [],
   });
 
   factory Ingredient.fromJson(Map<String, dynamic> json) => Ingredient(
@@ -25,7 +27,20 @@ class Ingredient {
         name: json['name'] as String,
         baseUnit: json['base_unit'] as String,
         personal: json['personal'] as bool? ?? false,
+        availableUnits: (json['available_units'] as List<dynamic>?)
+                ?.map((item) => item as String)
+                .toList() ??
+            const [],
       );
+
+  List<String> get unitOptions {
+    if (availableUnits.isNotEmpty) return availableUnits;
+    return [
+      baseUnit,
+      if (baseUnit == 'gram') 'kilogram',
+      if (baseUnit == 'mililiter') 'liter',
+    ];
+  }
 }
 
 class PantryItem {
@@ -332,6 +347,7 @@ class MealPlan {
   final String? name;
   final DateTime startDate;
   final int horizonDays;
+  final String status;
   final List<MealPlanEntry> entries;
   final List<PlanDay> simulation;
 
@@ -340,15 +356,20 @@ class MealPlan {
     required this.name,
     required this.startDate,
     required this.horizonDays,
+    this.status = 'active',
     required this.entries,
     required this.simulation,
   });
+
+  bool get isDraft => status == 'draft';
+  bool get isActive => status != 'draft';
 
   factory MealPlan.fromJson(Map<String, dynamic> json) => MealPlan(
         id: json['id'] as String,
         name: json['name'] as String?,
         startDate: DateTime.parse(json['start_date'] as String),
         horizonDays: _integer(json['horizon_days']),
+        status: json['status'] as String? ?? 'active',
         entries: (json['entries'] as List<dynamic>)
             .map((item) => MealPlanEntry.fromJson(item as Map<String, dynamic>))
             .toList(),

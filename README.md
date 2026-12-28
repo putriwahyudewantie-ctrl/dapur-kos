@@ -12,8 +12,8 @@ dapur-kos/
 ├── design/       design system, prototype FigCraft (49 frame), referensi visual
 ├── server/       FastAPI + SQLAlchemy 2.0 async + Alembic + PostgreSQL
 │                 auth custom dan endpoint domain tersedia; seed katalog bersama
-├── mobile/       Flutter — 50 layar MVVM
-│                 auth terhubung ke API; domain masih memakai repository mock
+├── mobile/       Flutter — MVVM terhubung penuh ke API auth & domain
+│                 (stok, rekomendasi, favorit, planner aktif/draf, cooked log, profil)
 └── web/          SvelteKit, landing page (rencana, belum dibuat)
 
 Catatan: `mobile/web/` adalah hasil `flutter create --platforms web .` untuk menjalankan
@@ -62,7 +62,7 @@ Salin `server/.env.example` ke `server/.env` dan isi:
 
 File `.env` tidak boleh masuk git. Migration dijalankan sebagai langkah terpisah saat deploy, bukan pada setiap request.
 
-Seed tidak membuat akun maupun data milik pengguna. Mobile memakai API server untuk auth dan menyimpan sesi secara aman; fitur domain mobile belum terhubung. Ringkasan endpoint server tersedia di [server/README.md](server/README.md), panduan mobile di [mobile/README.md](mobile/README.md).
+Seed tidak membuat akun maupun data milik pengguna. Mobile memakai API server untuk auth maupun seluruh domain (stok, resep, rekomendasi, favorit, planner aktif/draf, riwayat masak, dan profil). Ringkasan endpoint server tersedia di [server/README.md](server/README.md), panduan mobile di [mobile/README.md](mobile/README.md).
 
 ## Dokumen
 

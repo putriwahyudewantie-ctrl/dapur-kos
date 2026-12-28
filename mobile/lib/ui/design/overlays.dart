@@ -17,73 +17,93 @@ class SheetScaffold extends StatelessWidget {
   const SheetScaffold({super.key, required this.title, required this.children, this.onClose, this.height = 690});
 
   @override
-  Widget build(BuildContext context) => Stack(
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final maxHeight = media.size.height * 0.88;
+    final sheetHeight = height > maxHeight ? maxHeight : height;
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
         children: [
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onClose ?? () => Navigator.of(context).pop(),
-              child: Container(color: cScrim),
+              child: Container(color: cInk.withValues(alpha: 0.24)),
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              height: height,
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-              decoration: const BoxDecoration(
-                color: cCanvas,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(28),
-                  topRight: Radius.circular(28),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Container(
+                  height: sheetHeight,
+                  padding: EdgeInsets.fromLTRB(24, 12, 24, 20 + media.padding.bottom),
+                  decoration: const BoxDecoration(
+                    color: cCanvas,
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(28),
+                      topRight: Radius.circular(28),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0x282B2620),
+                        blurRadius: 32,
+                        offset: Offset(0, -10),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(width: 36, height: 4, decoration: BoxDecoration(color: cSurfaceMuted, borderRadius: BorderRadius.circular(2))),
+                      ),
+                      gap(16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 40),
+                              child: Text(
+                                title,
+                                style: const TextStyle(fontFamily: 'Georgia', fontSize: 20, color: cInk),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: IconButton(
+                                tooltip: 'Tutup',
+                                icon: const Icon(Icons.close, size: 20, color: cInk),
+                                onPressed: onClose ?? () => Navigator.of(context).pop(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      gap(16),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(width: 36, height: 4, decoration: BoxDecoration(color: cSurfaceMuted, borderRadius: BorderRadius.circular(2))),
-                  ),
-                  gap(16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 40),
-                          child: Text(
-                            title,
-                            style: const TextStyle(fontFamily: 'Georgia', fontSize: 20, color: cInk),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: IconButton(
-                            icon: const Icon(Icons.close, size: 20, color: cInk),
-                            onPressed: onClose ?? () => Navigator.of(context).pop(),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  gap(16),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
-                    ),
-                  ),
-                ],
               ),
             ),
           ),
         ],
-      );
+      ),
+    );
+  }
 }
 
 /// Dialog konfirmasi dua tombol.
@@ -108,40 +128,56 @@ class ConfirmDialog extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onSecondary ?? () => Navigator.of(context).pop(),
-              child: Container(color: cScrim),
-            ),
-          ),
-          Center(
-            child: Container(
-              width: 320,
-              padding: const EdgeInsets.all(20),
-              decoration: neuDecoration(radius: radiusCard, strong: true),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: const TextStyle(fontFamily: 'Georgia', fontSize: 20, color: cInk)),
-                  gap(10),
-                  metaText(body),
-                  gap(20),
-                  Row(
-                    children: [
-                      Expanded(child: NeuButton(secondary, primary: false, height: 44, onTap: onSecondary ?? () => Navigator.of(context).pop())),
-                      const SizedBox(width: 10),
-                      Expanded(child: NeuButton(primary, primary: false, height: 44, dangerText: dangerPrimary, onTap: onPrimary)),
-                    ],
-                  ),
-                ],
+  Widget build(BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onSecondary ?? () => Navigator.of(context).pop(),
+                child: Container(color: cInk.withValues(alpha: 0.24)),
               ),
             ),
-          ),
-        ],
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Container(
+                  width: 320,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: cCanvas,
+                    borderRadius: BorderRadius.circular(radiusCard),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x302B2620),
+                        blurRadius: 30,
+                        offset: Offset(0, 12),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: const TextStyle(fontFamily: 'Georgia', fontSize: 20, color: cInk)),
+                      gap(10),
+                      metaText(body),
+                      gap(20),
+                      Row(
+                        children: [
+                          Expanded(child: NeuButton(secondary, primary: false, height: 44, onTap: onSecondary ?? () => Navigator.of(context).pop())),
+                          const SizedBox(width: 10),
+                          Expanded(child: NeuButton(primary, primary: false, height: 44, dangerText: dangerPrimary, onTap: onPrimary)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       );
 }
 
@@ -189,43 +225,46 @@ class _ToastPillState extends State<ToastPill> {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-        children: [
-          if (widget.withScrim)
-            Positioned.fill(
+  Widget build(BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            if (widget.withScrim)
+              Positioned.fill(
+                child: GestureDetector(
+                  onTap: _dismiss,
+                  child: Container(color: cInk.withValues(alpha: 0.18)),
+                ),
+              ),
+            Positioned(
+              left: 24,
+              right: 24,
+              bottom: 100,
               child: GestureDetector(
                 onTap: _dismiss,
-                child: Container(color: cScrim.withValues(alpha: 0.6)),
-              ),
-            ),
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: 100,
-            child: GestureDetector(
-              onTap: _dismiss,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 44),
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                decoration: BoxDecoration(color: cInk, borderRadius: BorderRadius.circular(radiusPill)),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.check_circle, size: 16, color: cSage),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        widget.message,
-                        style: const TextStyle(fontSize: 13, color: cCanvas),
-                        textAlign: TextAlign.center,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  decoration: BoxDecoration(color: cInk, borderRadius: BorderRadius.circular(radiusPill)),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.check_circle, size: 16, color: cSage),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          widget.message,
+                          style: const TextStyle(fontSize: 13, color: cCanvas),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
 }
 
@@ -287,25 +326,39 @@ class _SuccessToastState extends State<SuccessToast> {
         alignment: Alignment.bottomCenter,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 100),
-          child: GestureDetector(
-            onTap: widget.onDismiss,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              decoration: BoxDecoration(color: cInk, borderRadius: BorderRadius.circular(radiusPill)),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.check_circle, size: 16, color: cSage),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      message,
-                      style: const TextStyle(fontSize: 13, color: cCanvas),
-                      textAlign: TextAlign.center,
+          child: Material(
+            color: Colors.transparent,
+            child: GestureDetector(
+              onTap: widget.onDismiss,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 44, maxWidth: 480),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                decoration: BoxDecoration(
+                  color: cInk,
+                  borderRadius: BorderRadius.circular(radiusPill),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x282B2620),
+                      blurRadius: 16,
+                      offset: Offset(0, 6),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.check_circle, size: 16, color: cSage),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        message,
+                        style: const TextStyle(fontSize: 13, color: cCanvas),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

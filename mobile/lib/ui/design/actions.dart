@@ -11,6 +11,7 @@ class NeuButton extends StatelessWidget {
   final bool dangerText;
   final Color fill;
   final TextStyle? textStyle;
+  final bool busy;
 
   const NeuButton(
     this.label, {
@@ -21,10 +22,16 @@ class NeuButton extends StatelessWidget {
     this.dangerText = false,
     this.fill = cAccent,
     this.textStyle,
+    this.busy = false,
   });
 
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget build(BuildContext context) {
+    final enabled = onTap != null && !busy;
+    final contentColor = primary ? cOnAccent : (dangerText ? cDanger : cInk);
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: SizedBox(
         width: double.infinity,
         height: height,
         child: Material(
@@ -32,21 +39,46 @@ class NeuButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(radiusPill),
           child: InkWell(
             borderRadius: BorderRadius.circular(radiusPill),
-            onTap: onTap,
+            onTap: enabled ? onTap : null,
             child: Container(
               decoration: neuDecoration(color: primary ? fill : cCanvas, radius: radiusPill),
               alignment: Alignment.center,
-              child: Text(
-                label,
-                style: textStyle ??
-                    (primary
-                        ? AppTheme.button
-                        : AppTheme.buttonSecondary.copyWith(color: dangerText ? cDanger : cInk)),
-              ),
+              child: busy
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: contentColor,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          label,
+                          style: textStyle ??
+                              (primary
+                                  ? AppTheme.button
+                                  : AppTheme.buttonSecondary.copyWith(color: contentColor)),
+                        ),
+                      ],
+                    )
+                  : Text(
+                      label,
+                      style: textStyle ??
+                          (primary
+                              ? AppTheme.button
+                              : AppTheme.buttonSecondary.copyWith(color: contentColor)),
+                    ),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 class NeuLink extends StatelessWidget {

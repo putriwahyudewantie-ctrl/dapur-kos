@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -30,9 +32,11 @@ class AppViewModel extends ChangeNotifier {
 
   final Map<String, String> _draft = {};
   final Map<String, String> _errors = {};
+  final Set<String> _busyActions = {};
+  Timer? _simDebounce;
   bool _authInitializing = true;
   bool _authBusy = false;
-  bool _domainLoading = false;
+  int _loadingCount = 0;
   String? _domainError;
   Future<void> Function()? _domainRetry;
   AuthUser? _currentUser;
@@ -56,12 +60,20 @@ class AppViewModel extends ChangeNotifier {
   int _horizon = 5;
   DateTime? _activeDay;
   int _portions = 2;
+  String? _selectedPlanId;
+  String? _editingPlanId;
   String? _selectedIngredientId;
   String? _selectedRecipeId;
   String? _selectedCookLogId;
   String? _selectedMealEntryId;
   final Set<String> _shoppingChecked = {};
   String _toast = '';
+
+  @override
+  void dispose() {
+    _simDebounce?.cancel();
+    super.dispose();
+  }
 
   List<Ingredient> get ingredients => _ingredients;
   List<PantryItem> get pantry => _pantry;
@@ -99,7 +111,24 @@ class AppViewModel extends ChangeNotifier {
   List<RecipeSummary> get favoriteRecipes => _favoriteRecipes;
   RecipeSummary? get featuredRecipe => _featuredRecipe;
   List<MealPlan> get plans => _plans;
-  MealPlan? get plan => _plans.firstOrNull;
+  List<MealPlan> get activePlans => _plans.where((p) => p.isActive).toList();
+  List<MealPlan> get draftPlans => _plans.where((p) => p.isDraft).toList();
+  bool isPlanCompleted(MealPlan target) =>
+      target.isActive &&
+      target.entries.isNotEmpty &&
+      target.entries.every((e) => isMealCooked(e.id));
+  List<MealPlan> get ongoingActivePlans =>
+      activePlans.where((p) => !isPlanCompleted(p)).toList();
+  List<MealPlan> get completedPlans =>
+      activePlans.where(isPlanCompleted).toList();
+  MealPlan? get plan =>
+      _plans.where((p) => p.id == _selectedPlanId).firstOrNull ??
+      ongoingActivePlans.firstOrNull ??
+      activePlans.firstOrNull;
+  MealPlan? get editingPlan =>
+      _plans.where((p) => p.id == _editingPlanId).firstOrNull;
+  bool get isSavingPlan => _busyActions.contains('savePlan');
+  bool isActionBusy(String key) => _busyActions.contains(key);
   List<CookedLog> get cookedLogs => _cookedLogs;
   List<PlanDay> get simulation => _simulation;
   List<CookedLogItem> get lastCookItems => _lastCookItems;
@@ -109,7 +138,7 @@ class AppViewModel extends ChangeNotifier {
   String get authDestination => _currentUser?.emailVerified == true ? 'Beranda' : 'Verifikasi email';
   bool get authInitializing => _authInitializing;
   bool get authBusy => _authBusy;
-  bool get domainLoading => _domainLoading;
+  bool get domainLoading => _loadingCount > 0;
   String? get domainError => _domainError;
   bool get hasDomainRetry => _domainRetry != null;
   AuthUser? get currentUser => _currentUser;
@@ -177,10 +206,14 @@ class AppViewModel extends ChangeNotifier {
     _lastCookItems = const [];
     _profile = null;
     _draftEntries = const [];
+    _selectedPlanId = null;
+    _editingPlanId = null;
     _selectedIngredientId = null;
     _selectedRecipeId = null;
     _selectedCookLogId = null;
     _selectedMealEntryId = null;
+    _busyActions.clear();
+    _simDebounce?.cancel();
     _domainError = null;
     _domainRetry = null;
     _toast = '';
@@ -258,9 +291,29 @@ class AppViewModel extends ChangeNotifier {
   }
 
   void setDomainLoading(bool value) {
-    _domainLoading = value;
-    if (value) _domainError = null;
+    if (value) {
+      _loadingCount++;
+      _domainError = null;
+    } else if (_loadingCount > 0) {
+      _loadingCount--;
+    }
     notifyListeners();
+  }
+
+  Future<bool> _runExclusive(
+    String key,
+    Future<bool> Function() action, {
+    Future<void> Function()? retry,
+  }) async {
+    if (_busyActions.contains(key)) return false;
+    _busyActions.add(key);
+    notifyListeners();
+    try {
+      return await runDomainAction(action, retry: retry);
+    } finally {
+      _busyActions.remove(key);
+      notifyListeners();
+    }
   }
 
   Future<bool> runDomainAction(
@@ -281,8 +334,7 @@ class AppViewModel extends ChangeNotifier {
       _domainRetry = retry;
       return false;
     } finally {
-      _domainLoading = false;
-      notifyListeners();
+      setDomainLoading(false);
     }
   }
 
@@ -316,15 +368,27 @@ class AppViewModel extends ChangeNotifier {
   }
 
   Future<bool> loadDomain() => runDomainAction(() async {
-        final ingredients = await _domain.ingredients();
-        final pantry = await _domain.pantry();
-        final recipes = await _domain.recipes();
-        final recommendations = await _domain.recommendations();
-        final featured = await _domain.featuredRecipe();
-        final favorites = await _domain.favoriteRecipes();
-        final plans = await _domain.plans();
-        final cookedLogs = await _domain.cookedLogs();
-        final profile = await _domain.profile();
+        final results = await Future.wait<dynamic>([
+          _domain.ingredients(),
+          _domain.pantry(),
+          _domain.recipes(),
+          _domain.recommendations(),
+          _domain.featuredRecipe(),
+          _domain.favoriteRecipes(),
+          _domain.plans(),
+          _domain.cookedLogs(),
+          _domain.profile(),
+        ]);
+
+        final ingredients = results[0] as List<Ingredient>;
+        final pantry = results[1] as List<PantryItem>;
+        final recipes = results[2] as List<Recipe>;
+        final recommendations = results[3] as List<Recipe>;
+        final featured = results[4] as RecipeSummary;
+        final favorites = results[5] as List<RecipeSummary>;
+        final plans = results[6] as List<MealPlan>;
+        final cookedLogs = results[7] as List<CookedLog>;
+        final profile = results[8] as Profile;
 
         _ingredients = ingredients;
         _pantry = pantry;
@@ -336,7 +400,9 @@ class AppViewModel extends ChangeNotifier {
         _cookedLogs = cookedLogs;
         _profile = profile;
 
-        final active = plans.firstOrNull;
+        final active = plans.where((p) => p.isActive).firstOrNull ?? plans.firstOrNull;
+        _selectedPlanId = active?.id;
+        _editingPlanId = active?.id;
         _startDate = active?.startDate ?? DateTime.now();
         _horizon = active?.horizonDays ?? 5;
         _draftEntries = active?.entries ?? const [];
@@ -680,21 +746,23 @@ class AppViewModel extends ChangeNotifier {
   }
 
   Future<void> _refreshDerivedDomain() async {
-    final recipesFuture = _domain.recipes();
-    final recommendationsFuture = _domain.recommendations();
-    final simulationFuture = _domain.previewPlan(
-      MealPlanPreviewRequest(
-        startDate: _startDate,
-        horizonDays: _horizon,
-        entries: _draftEntries,
+    final results = await Future.wait<dynamic>([
+      _domain.recipes(),
+      _domain.recommendations(),
+      _domain.previewPlan(
+        MealPlanPreviewRequest(
+          startDate: _startDate,
+          horizonDays: _horizon,
+          entries: _draftEntries,
+        ),
       ),
-    );
-    _recipes = await recipesFuture;
-    _recommendations = await recommendationsFuture;
-    _simulation = await simulationFuture;
+    ]);
+    _recipes = results[0] as List<Recipe>;
+    _recommendations = results[1] as List<Recipe>;
+    _simulation = results[2] as List<PlanDay>;
   }
 
-  Future<bool> addPantryItem() => runDomainAction(() async {
+  Future<bool> addPantryItem() => _runExclusive('addPantry', () async {
         if (!validate(['name', 'quantity', 'unit'])) return false;
         final parsed = _parseAmount(draft('quantity'));
         if (parsed == null || parsed <= 0) {
@@ -718,7 +786,7 @@ class AppViewModel extends ChangeNotifier {
       });
 
   Future<bool> addPersonalPantryItem({required String name, required String rawAmount}) =>
-      runDomainAction(() async {
+      _runExclusive('addPantry', () async {
         _errors.clear();
         if (name.trim().isEmpty) {
           _errors['personalName'] = 'Kolom ini belum diisi.';
@@ -746,6 +814,18 @@ class AppViewModel extends ChangeNotifier {
         );
         _upsertPantry(created);
         _selectedIngredientId = created.id;
+        if (created.personal && !_ingredients.any((i) => i.id == created.ingredientId)) {
+          _ingredients = [
+            ..._ingredients,
+            Ingredient(
+              id: created.ingredientId,
+              name: created.name,
+              baseUnit: created.baseUnit,
+              personal: true,
+              availableUnits: [created.baseUnit],
+            ),
+          ];
+        }
         _toast = 'Stok tersimpan · ${created.name} ${formatAmountUnit(created.quantity, created.unit)}';
         return true;
       });
@@ -755,7 +835,7 @@ class AppViewModel extends ChangeNotifier {
     String? quantityText,
     String? unitText,
   }) =>
-      runDomainAction(() async {
+      _runExclusive('updatePantry', () async {
         final existing = _pantry.where((item) => item.id == itemId).firstOrNull;
         if (existing == null) return false;
         final rawQuantity = quantityText ?? draft('editQuantity');
@@ -780,7 +860,7 @@ class AppViewModel extends ChangeNotifier {
         return true;
       });
 
-  Future<bool> deletePantryItem(String itemId) => runDomainAction(() async {
+  Future<bool> deletePantryItem(String itemId) => _runExclusive('deletePantry', () async {
         final removed = _pantry.where((item) => item.id == itemId).firstOrNull;
         await _domain.deletePantry(itemId);
         _pantry = _pantry.where((item) => item.id != itemId).toList();
@@ -844,23 +924,59 @@ class AppViewModel extends ChangeNotifier {
     return _cookedLogs.any((log) => log.mealPlanEntryId == entryId && !log.undone);
   }
 
-  Future<bool> refreshSimulation() => runDomainAction(() async {
-        _simulation = await _domain.previewPlan(
-          MealPlanPreviewRequest(
-            startDate: _startDate,
-            horizonDays: _horizon,
-            entries: _draftEntries,
-          ),
-        );
-        return true;
-      });
+  void selectPlan(String id) {
+    final target = _plans.where((item) => item.id == id).firstOrNull;
+    if (target == null) return;
+    _selectedPlanId = target.id;
+    _simulation = target.simulation;
+    notifyListeners();
+  }
+
+  void openPlanInPlanner(MealPlan target) {
+    _simDebounce?.cancel();
+    _selectedPlanId = target.id;
+    _editingPlanId = target.id;
+    _startDate = target.startDate;
+    _horizon = target.horizonDays;
+    _draftEntries = [...target.entries];
+    _simulation = target.simulation;
+    _activeDay = null;
+    _draft['planName'] = target.name ?? '';
+    notifyListeners();
+  }
+
+  void startNewPlan({int horizon = 5}) {
+    _simDebounce?.cancel();
+    _editingPlanId = null;
+    _startDate = DateTime.now();
+    _horizon = horizon;
+    _draftEntries = const [];
+    _simulation = const [];
+    _activeDay = null;
+    _draft['planName'] = '';
+    notifyListeners();
+  }
+
+  Future<bool> refreshSimulation() {
+    _simDebounce?.cancel();
+    return runDomainAction(() async {
+      _simulation = await _domain.previewPlan(
+        MealPlanPreviewRequest(
+          startDate: _startDate,
+          horizonDays: _horizon,
+          entries: _draftEntries,
+        ),
+      );
+      return true;
+    });
+  }
 
   Future<bool> addMealToPlan(
     DateTime entryDate,
     String recipeId, {
     int? servingsOverride,
   }) =>
-      runDomainAction(() async {
+      _runExclusive('addMeal', () async {
         final exists = _draftEntries.any(
           (entry) =>
               entry.entryDate.year == entryDate.year &&
@@ -880,6 +996,7 @@ class AppViewModel extends ChangeNotifier {
         );
         _draftEntries = [..._draftEntries, entry];
         _activeDay = entryDate;
+        _simDebounce?.cancel();
         _simulation = await _domain.previewPlan(
           MealPlanPreviewRequest(
             startDate: _startDate,
@@ -891,26 +1008,15 @@ class AppViewModel extends ChangeNotifier {
         return true;
       });
 
-  Future<bool> updateMealPortions(
-    DateTime entryDate,
-    String recipeId,
-    int value,
-  ) =>
-      runDomainAction(() async {
-        _draftEntries = [
-          for (final entry in _draftEntries)
-            entry.entryDate.year == entryDate.year &&
-                    entry.entryDate.month == entryDate.month &&
-                    entry.entryDate.day == entryDate.day &&
-                    entry.recipeId == recipeId
-                ? MealPlanEntry(
-                    id: entry.id,
-                    entryDate: entry.entryDate,
-                    recipeId: entry.recipeId,
-                    servings: value.clamp(1, 20),
-                  )
-                : entry,
-        ];
+  Future<bool> removeMealFromPlan(DateTime entryDate, String recipeId) =>
+      _runExclusive('removeMeal', () async {
+        _draftEntries = _draftEntries
+            .where((entry) => !(entry.entryDate.year == entryDate.year &&
+                entry.entryDate.month == entryDate.month &&
+                entry.entryDate.day == entryDate.day &&
+                entry.recipeId == recipeId))
+            .toList();
+        _simDebounce?.cancel();
         _simulation = await _domain.previewPlan(
           MealPlanPreviewRequest(
             startDate: _startDate,
@@ -918,34 +1024,106 @@ class AppViewModel extends ChangeNotifier {
             entries: _draftEntries,
           ),
         );
+        _toast = 'Menu dihapus dari ${formatDayShort(entryDate)}';
         return true;
       });
 
-  Future<bool> savePlan({String? newName}) => runDomainAction(() async {
+  Future<bool> updateMealPortions(
+    DateTime entryDate,
+    String recipeId,
+    int value,
+  ) async {
+    _draftEntries = [
+      for (final entry in _draftEntries)
+        entry.entryDate.year == entryDate.year &&
+                entry.entryDate.month == entryDate.month &&
+                entry.entryDate.day == entryDate.day &&
+                entry.recipeId == recipeId
+            ? MealPlanEntry(
+                id: entry.id,
+                entryDate: entry.entryDate,
+                recipeId: entry.recipeId,
+                servings: value.clamp(1, 20),
+              )
+            : entry,
+    ];
+    notifyListeners();
+    _simDebounce?.cancel();
+    _simDebounce = Timer(const Duration(milliseconds: 350), () {
+      refreshSimulation();
+    });
+    return true;
+  }
+
+  Future<bool> saveDraft({String? newName}) =>
+      savePlan(newName: newName, status: 'draft');
+
+  Future<bool> saveActivePlan({String? newName}) =>
+      savePlan(newName: newName, status: 'active');
+
+  Future<bool> savePlan({
+    String? newName,
+    String status = 'active',
+    String? toastMessage,
+    String? targetPlanId,
+  }) =>
+      _runExclusive('savePlan', () async {
+        _simDebounce?.cancel();
+        final resolvedId = targetPlanId ?? _editingPlanId;
         final saved = await _domain.savePlan(
           MealPlanSaveRequest(
             startDate: _startDate,
             horizonDays: _horizon,
             entries: _draftEntries,
             name: newName?.trim().isEmpty == true ? null : newName,
+            status: status,
           ),
-          planId: plan?.id,
+          planId: resolvedId,
         );
         _plans = [saved, ..._plans.where((item) => item.id != saved.id)];
+        _selectedPlanId = saved.id;
+        _editingPlanId = saved.id;
+        _startDate = saved.startDate;
+        _horizon = saved.horizonDays;
         _draftEntries = saved.entries;
         _simulation = saved.simulation;
-        _toast = 'Draf tersimpan';
+        _toast = toastMessage ??
+            (status == 'draft' ? 'Draf tersimpan' : 'Rencana tersimpan');
         return true;
       });
 
-  Future<bool> deletePlan() => runDomainAction(() async {
-        final existing = plan;
+  Future<bool> updatePlanMetadata({required String newName}) {
+    final target = plan;
+    if (target == null) return saveActivePlan(newName: newName);
+    _startDate = target.startDate;
+    _horizon = target.horizonDays;
+    _draftEntries = target.entries;
+    return savePlan(
+      newName: newName,
+      status: target.status,
+      targetPlanId: target.id,
+      toastMessage: target.isDraft ? 'Draf diperbarui' : 'Perubahan disimpan',
+    );
+  }
+
+  Future<bool> deletePlan({String? planId}) =>
+      _runExclusive('deletePlan', () async {
+        final targetId = planId ?? plan?.id;
+        final existing = _plans.where((item) => item.id == targetId).firstOrNull;
         if (existing == null) return true;
         await _domain.deletePlan(existing.id);
         _plans = _plans.where((item) => item.id != existing.id).toList();
-        _draftEntries = const [];
-        _simulation = const [];
-        _toast = 'Rencana dihapus';
+        if (_editingPlanId == existing.id) {
+          _editingPlanId = null;
+          _draftEntries = const [];
+          _simulation = const [];
+        }
+        if (_selectedPlanId == existing.id) {
+          final next = ongoingActivePlans.firstOrNull ?? _plans.firstOrNull;
+          _selectedPlanId = next?.id;
+          _simulation = next?.simulation ?? const [];
+        }
+        _toast = existing.isDraft ? 'Draf dihapus' : 'Rencana dihapus';
         return true;
       });
 
@@ -953,7 +1131,10 @@ class AppViewModel extends ChangeNotifier {
     final parsed = int.tryParse(value.replaceAll(RegExp(r'\D'), ''));
     if (parsed == null || !{3, 5, 7}.contains(parsed)) return;
     _horizon = parsed;
-    await refreshSimulation();
+    notifyListeners();
+    if (_draftEntries.isNotEmpty) {
+      await refreshSimulation();
+    }
   }
 
   void setActiveDay(DateTime day) {
@@ -971,7 +1152,7 @@ class AppViewModel extends ChangeNotifier {
     int? portionsOverride,
     String? mealEntryId,
   }) =>
-      runDomainAction(() async {
+      _runExclusive('markCooked', () async {
         final recipe = recipeOverride ?? selectedRecipe;
         if (recipe == null) return false;
         final entryId = mealEntryId ?? _selectedMealEntryId;
@@ -983,8 +1164,12 @@ class AppViewModel extends ChangeNotifier {
             servings: (portionsOverride ?? _portions).clamp(1, 20),
           ),
         );
-        _cookedLogs = await _domain.cookedLogs();
-        _pantry = await _domain.pantry();
+        final results = await Future.wait<dynamic>([
+          _domain.cookedLogs(),
+          _domain.pantry(),
+        ]);
+        _cookedLogs = results[0] as List<CookedLog>;
+        _pantry = results[1] as List<PantryItem>;
         await _refreshDerivedDomain();
         _lastCookItems = log.items;
         _selectedCookLogId = log.id;
@@ -992,10 +1177,14 @@ class AppViewModel extends ChangeNotifier {
         return true;
       });
 
-  Future<bool> undoCook(String id) => runDomainAction(() async {
+  Future<bool> undoCook(String id) => _runExclusive('undoCook', () async {
         await _domain.undoCook(id);
-        _cookedLogs = await _domain.cookedLogs();
-        _pantry = await _domain.pantry();
+        final results = await Future.wait<dynamic>([
+          _domain.cookedLogs(),
+          _domain.pantry(),
+        ]);
+        _cookedLogs = results[0] as List<CookedLog>;
+        _pantry = results[1] as List<PantryItem>;
         await _refreshDerivedDomain();
         _toast = 'Catatan dibatalkan';
         return true;

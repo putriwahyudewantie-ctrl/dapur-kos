@@ -86,7 +86,7 @@ class ProfileScreen extends StatelessWidget {
     final vm = AppScope.of(c);
     final displayName = vm.displayName;
     final displayEmail = vm.displayEmail;
-    final initial = displayName.isEmpty ? 'N' : displayName[0].toUpperCase();
+    final initial = displayName.isEmpty ? '?' : displayName[0].toUpperCase();
     return ScreenShell(
       title: 'Profil',
       wordmark: false,

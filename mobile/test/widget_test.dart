@@ -6,6 +6,7 @@ import 'package:dapur_kos_mobile/data/auth_repository.dart';
 import 'package:dapur_kos_mobile/data/domain_repository.dart';
 import 'package:dapur_kos_mobile/data/models.dart';
 import 'package:dapur_kos_mobile/main.dart';
+import 'package:dapur_kos_mobile/ui/common.dart';
 import 'package:dapur_kos_mobile/ui/routes.dart';
 import 'package:dapur_kos_mobile/viewmodels/app_viewmodel.dart';
 
@@ -32,7 +33,7 @@ class _OfflineAuthRepository extends AuthRepository {
 class _FakeDomainRepository implements DomainRepository {
   final List<Ingredient> _ingredients = [
     const Ingredient(id: 'ing-telur', name: 'Telur', baseUnit: 'butir', personal: false),
-    const Ingredient(id: 'ing-kangkung', name: 'Kangkung', baseUnit: 'gram', personal: false),
+    const Ingredient(id: 'ing-kangkung', name: 'Kangkung', baseUnit: 'gram', personal: false, availableUnits: ['gram', 'iket', 'kilogram']),
     const Ingredient(id: 'ing-wortel', name: 'Wortel', baseUnit: 'buah', personal: false),
     const Ingredient(id: 'ing-baput', name: 'Bawang putih', baseUnit: 'siung', personal: false),
     const Ingredient(id: 'ing-cabe', name: 'Cabe', baseUnit: 'buah', personal: false),
@@ -77,7 +78,7 @@ class _FakeDomainRepository implements DomainRepository {
     emailVerified: true,
   );
 
-  _FakeDomainRepository() {
+  _FakeDomainRepository({this.saveDelay = Duration.zero}) {
     _recipes = [
       _recipe('r-dadar', 'Telur Dadar Sayur', 2, [
         ('ing-telur', 'Telur', 2.0, 'butir', 2.0, 'butir'),
@@ -315,8 +316,13 @@ class _FakeDomainRepository implements DomainRepository {
   @override
   Future<List<MealPlan>> plans() async => List.unmodifiable(_plans);
 
+  final Duration saveDelay;
+  int savePlanCalls = 0;
+
   @override
   Future<MealPlan> savePlan(MealPlanSaveRequest body, {String? planId}) async {
+    savePlanCalls++;
+    if (saveDelay > Duration.zero) await Future<void>.delayed(saveDelay);
     final simulation = await previewPlan(body);
     final entries = body.entries.asMap().entries.map((e) => MealPlanEntry(
           id: 'entry-${e.key}',
@@ -325,10 +331,11 @@ class _FakeDomainRepository implements DomainRepository {
           servings: e.value.servings,
         )).toList();
     final saved = MealPlan(
-      id: planId ?? 'plan-new',
+      id: planId ?? 'plan-new-$savePlanCalls',
       name: body.name,
       startDate: body.startDate,
       horizonDays: body.horizonDays,
+      status: body.status,
       entries: entries,
       simulation: simulation,
     );
@@ -479,7 +486,7 @@ void main() {
     final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: repo);
     await vm.loadDomain();
     final before = vm.pantry.length;
-    vm.setDraft('name', 'ing-kecap');
+    vm.setDraft('name', 'Kecap');
     vm.setDraft('quantity', '2');
     vm.setDraft('unit', 'sdm');
     vm.setDraft('personal', 'false');
@@ -658,6 +665,7 @@ void main() {
     expect(find.text('Tambah bahan'), findsWidgets);
     expect(find.text('Pilih bahan dulu untuk menentukan satuan.'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Simpan ke stok'));
     await tester.tap(find.text('Simpan ke stok'));
     await tester.pumpAndSettle();
     expect(find.text('Kolom ini belum diisi.'), findsWidgets);
@@ -670,6 +678,7 @@ void main() {
     expect(find.text('Satuan'), findsOneWidget);
     expect(find.text('butir'), findsWidgets);
 
+    await tester.ensureVisible(find.text('Simpan ke stok'));
     await tester.tap(find.text('Simpan ke stok'));
     await tester.pumpAndSettle();
     expect(vm.draft('name'), 'Telur');
@@ -790,6 +799,108 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'M adu');
     await tester.pumpAndSettle();
     expect(find.text('Madu'), findsOneWidget);
+  });
+
+  testWidgets('Tambah menu di Planner membuka PickRecipeSheet tanpa error Material', (WidgetTester tester) async {
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    await vm.loadDomain();
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.pushNamed('Planner');
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('+ Tambah menu'));
+    await tester.tap(find.text('+ Tambah menu'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Pilih resep'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('Pencarian bahan di drawer Tambah bahan memfilter katalog dan menampilkan satuan konversi', (WidgetTester tester) async {
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    await vm.loadDomain();
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.pushNamed('Stok');
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Tambah bahan'));
+    await tester.tap(find.text('Tambah bahan'));
+    await tester.pumpAndSettle();
+
+    final drawer = find.byType(BottomDrawer);
+    final searchField = find.descendant(of: drawer, matching: find.byType(TextField)).first;
+    await tester.enterText(searchField, 'kang');
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: drawer, matching: find.text('Kangkung')), findsOneWidget);
+    expect(find.descendant(of: drawer, matching: find.text('Telur')), findsNothing);
+
+    await tester.tap(find.descendant(of: drawer, matching: find.text('Kangkung')));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: drawer, matching: find.textContaining('Kangkung (gram)')), findsOneWidget);
+    expect(vm.ingredientById('ing-kangkung')?.unitOptions, contains('iket'));
+  });
+
+  test('Simpan Rencana vs Simpan Draft membedakan status, toast, dan mencegah klik ganda', () async {
+    final repo = _FakeDomainRepository(saveDelay: const Duration(milliseconds: 20));
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: repo);
+    await vm.loadDomain();
+
+    vm.startNewPlan(horizon: 5);
+    final draftFutures = [vm.saveDraft(newName: 'Draf uji'), vm.saveDraft(newName: 'Draf uji')];
+    final draftResults = await Future.wait(draftFutures);
+    expect(draftResults, [true, false]);
+    expect(repo.savePlanCalls, 1);
+    expect(vm.toast, 'Draf tersimpan');
+    expect(vm.draftPlans.length, 1);
+    expect(vm.draftPlans.first.name, 'Draf uji');
+
+    final activeResults = await Future.wait([vm.saveActivePlan(newName: 'Rencana uji'), vm.saveActivePlan(newName: 'Rencana uji')]);
+    expect(activeResults, [true, false]);
+    expect(repo.savePlanCalls, 2);
+    expect(vm.toast, 'Rencana tersimpan');
+    expect(vm.draftPlans, isEmpty);
+    expect(vm.activePlans.any((p) => p.name == 'Rencana uji'), isTrue);
+  });
+
+  testWidgets('Tab Rencana menampilkan Draf terpisah dan menyembunyikan Hapus rencana di tab Selesai', (WidgetTester tester) async {
+    final repo = _FakeDomainRepository();
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: repo);
+    await vm.loadDomain();
+    vm.startNewPlan(horizon: 3);
+    await vm.saveDraft(newName: 'Draf mingguan');
+    vm.clearToast();
+
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.pushNamed('Rencana');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aktif (1)'), findsOneWidget);
+    expect(find.text('Draf (1)'), findsOneWidget);
+    expect(find.text('Selesai (0)'), findsOneWidget);
+    expect(find.text('Hapus rencana'), findsOneWidget);
+
+    await tester.tap(find.text('Selesai (0)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada rencana selesai.'), findsOneWidget);
+    expect(find.text('Hapus rencana'), findsNothing);
+
+    await tester.tap(find.text('Draf (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Draf mingguan'), findsOneWidget);
+    expect(find.text('Hapus draf'), findsOneWidget);
+    await tester.tap(find.text('Hapus draf'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus draf ini?'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
   });
 }
 

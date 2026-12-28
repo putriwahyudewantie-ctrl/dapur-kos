@@ -30,6 +30,9 @@ class MealPlan(Base, TimestampMixin):
     name: Mapped[str | None] = mapped_column(String(120))
     start_date: Mapped[datetime.date] = mapped_column(Date)
     horizon_days: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(
+        String(16), default="active", server_default="active"
+    )
 
 
 class MealPlanEntry(Base, TimestampMixin):

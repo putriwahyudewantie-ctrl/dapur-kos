@@ -106,7 +106,7 @@ class BerandaScreen extends StatelessWidget {
           ),
         ),
         gap(6),
-        metaText('${activeItems.length} bahan tersimpan'),
+        metaText('${groups.length} bahan tersimpan'),
         gap(16),
         if (top.isNotEmpty) _cookTodayList(c, top) else _cookTodayEmpty(c),
         gap(20),

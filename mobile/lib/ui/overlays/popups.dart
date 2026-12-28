@@ -10,6 +10,13 @@ Future<T?> showAppPopup<T>(
       barrierDismissible: true,
       barrierLabel: 'Tutup',
       barrierColor: Colors.transparent,
-      transitionDuration: const Duration(milliseconds: 240),
-      pageBuilder: (dialogContext, animation, secondaryAnimation) => builder(dialogContext),
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) => Material(
+        type: MaterialType.transparency,
+        child: builder(dialogContext),
+      ),
+      transitionBuilder: (_, animation, _, child) => FadeTransition(
+        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+        child: child,
+      ),
     );

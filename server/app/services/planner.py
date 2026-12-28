@@ -124,6 +124,7 @@ async def _plan_out(session: AsyncSession, user: User, plan: MealPlan) -> MealPl
         name=plan.name,
         start_date=plan.start_date,
         horizon_days=plan.horizon_days,
+        status=plan.status,
         entries=[
             MealPlanEntryOut(
                 id=entry.id,
@@ -169,6 +170,7 @@ async def save_plan(
             name=data.name,
             start_date=data.start_date,
             horizon_days=data.horizon_days,
+            status=data.status,
         )
         session.add(plan)
         await session.flush()
@@ -177,6 +179,8 @@ async def save_plan(
         plan.horizon_days = data.horizon_days
         if "name" in data.model_fields_set:
             plan.name = data.name
+        if "status" in data.model_fields_set:
+            plan.status = data.status
 
     existing = await planner_repository.entries_for_plan(session, plan.id)
     keyed = {(entry.entry_date, entry.recipe_id): entry for entry in existing}

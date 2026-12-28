@@ -67,12 +67,32 @@ void main() {
     expect(recipe.images.length, 2);
   });
 
-  test('MealPlan.fromJson memetakan entries dan simulasi shortage', () {
+  test('Ingredient.fromJson memetakan available_units dan fallback', () {
+    final withUnits = Ingredient.fromJson({
+      'id': 'ing-kangkung',
+      'name': 'Kangkung',
+      'base_unit': 'gram',
+      'personal': false,
+      'available_units': ['gram', 'iket', 'kilogram'],
+    });
+    expect(withUnits.unitOptions, ['gram', 'iket', 'kilogram']);
+
+    final fallback = Ingredient.fromJson({
+      'id': 'ing-susu',
+      'name': 'Susu',
+      'base_unit': 'mililiter',
+      'personal': false,
+    });
+    expect(fallback.unitOptions, ['mililiter', 'liter']);
+  });
+
+  test('MealPlan.fromJson memetakan entries, status, dan simulasi shortage', () {
     final plan = MealPlan.fromJson({
       'id': 'plan-1',
       'name': 'Rencana 5 hari',
       'start_date': '2026-12-22',
       'horizon_days': 5,
+      'status': 'draft',
       'entries': [
         {
           'id': 'entry-1',
@@ -100,6 +120,8 @@ void main() {
       ],
     });
     expect(plan.horizonDays, 5);
+    expect(plan.isDraft, isTrue);
+    expect(plan.isActive, isFalse);
     expect(plan.entries.single.servings, 2);
     expect(plan.simulation.single.needsRestock, isTrue);
     expect(plan.simulation.single.shortages.single.shortage, 1);
@@ -176,10 +198,12 @@ void main() {
         ),
       ],
       name: 'Rencana awal',
+      status: 'draft',
     ).toJson();
     expect(body['start_date'], '2026-12-22');
     expect(body['horizon_days'], 3);
     expect(body['name'], 'Rencana awal');
+    expect(body['status'], 'draft');
     expect(body['entries'].first['recipe_id'], 'r-1');
   });
 }

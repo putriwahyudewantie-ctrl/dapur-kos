@@ -184,8 +184,27 @@ async def test_saved_plans_are_scoped_and_return_entry_ids(client, db_session):
     created = await client.post("/meal-plans", headers=headers, json=payload)
     assert created.status_code == 201
     assert created.json()["name"] == "Tiga hari"
+    assert created.json()["status"] == "active"
     assert created.json()["entries"][0]["id"]
     assert created.json()["simulation"][0]["entry_date"] == start.isoformat()
+
+    draft_payload = {
+        **payload,
+        "name": "Draf lima hari",
+        "horizon_days": 5,
+        "status": "draft",
+    }
+    draft = await client.post("/meal-plans", headers=headers, json=draft_payload)
+    assert draft.status_code == 201
+    assert draft.json()["status"] == "draft"
+
+    promoted = await client.put(
+        f"/meal-plans/{draft.json()['id']}",
+        headers=headers,
+        json={**draft_payload, "status": "active"},
+    )
+    assert promoted.status_code == 200
+    assert promoted.json()["status"] == "active"
 
     hidden = await client.get(
         f"/meal-plans/{created.json()['id']}", headers=other_headers
@@ -195,6 +214,23 @@ async def test_saved_plans_are_scoped_and_return_entry_ids(client, db_session):
         f"/meal-plans/{created.json()['id']}", headers=headers
     )
     assert deleted.status_code == 204
+    deleted_draft = await client.delete(
+        f"/meal-plans/{draft.json()['id']}", headers=headers
+    )
+    assert deleted_draft.status_code == 204
+
+
+async def test_ingredients_expose_available_conversion_units(client, db_session):
+    headers = await seeded(client, db_session, "units@example.com")
+    catalog = (await client.get("/ingredients", headers=headers)).json()
+    kangkung = next(row for row in catalog if row["name"] == "Kangkung")
+    madu = next(row for row in catalog if row["name"] == "Madu")
+    assert "gram" in kangkung["available_units"]
+    assert "iket" in kangkung["available_units"]
+    assert "kilogram" in kangkung["available_units"]
+    assert "mililiter" in madu["available_units"]
+    assert "sdm" in madu["available_units"]
+    assert "liter" in madu["available_units"]
 
 
 async def test_profile_update(client, db_session):

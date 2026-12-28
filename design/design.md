@@ -138,7 +138,7 @@ Desain ini memakai **neumorphism**. Kedalaman bukan berasal dari perbedaan warna
 
 ## Komponen
 
-- **Tombol utama** — pil, tinggi 48, padding 0 20, fill `accent`, teks `on-accent` weight 600. State: hover `accent-strong`, pressed `scale(0.98)`, disabled opacity 40%.
+- **Tombol utama** — pil, tinggi 48, padding 0 20, fill `accent`, teks `on-accent` weight 600. State: hover `accent-strong`, pressed `scale(0.98)`, disabled/busy opacity 50% (spinner kecil saat `busy`).
 - **Tombol sekunder** — pil, tinggi 44, fill `surface`, bayangan ganda kontrol timbul, teks `ink`. Dipakai untuk "Nanti" / aksi pendamping.
 - **Tombol ikon bulat** — 44px, fill `surface`, ikon outline 20px. Contoh: back, tutup, filter. Tidak ada tombol bulat kuning; satu-satunya lingkaran aksen adalah tab aktif.
 - **Search field** — tinggi 48, pil, fill `surface-muted`, bayangan inset (ditekan ke permukaan), ikon kiri 20px, placeholder `muted` 14px. Tidak ada ikon filter di kanan.
@@ -236,4 +236,4 @@ Contoh microcopy:
 - 2026-12-22: hati/favorit di-wire di prototype (`variable favorit`), frame `Resep favorit` ditambahkan, dan kartu/seksi `Resep unggulan` menjadi hasil jumlah favorit global (Opsi B).
 - 2026-12-22: tombol Simpan/bookmark, kategori makan, chip filter/status stok, dan ikon filter dihapus; banner pengingat jadwal masak harian ditambahkan di `Rencana`.
 - 2026-12-23: estimasi kedaluwarsa dihapus dari copy dan komponen; `warn` tidak lagi dipakai untuk status bahan.
-- 2026-12-28: semua tombol aksi (`Simpan`, `Tambah`, `Ubah`, `Hapus`, `Batal`) memakai pop-up in-page (`BottomDrawer`, `ConfirmDialog`, `SuccessToast`), bukan route halaman baru; `Profil` dirampingkan tanpa menu duplikat; kartu stok mengelompokkan nama kanonik dan mempertahankan satuan asli tanpa konversi paksa (mis. `botol` tidak diubah ke liter).
+- 2026-12-28: semua tombol aksi (`Simpan`, `Tambah`, `Ubah`, `Hapus`, `Batal`) memakai pop-up in-page (`BottomDrawer`, `ConfirmDialog`, `SuccessToast`) dengan wrapper `Material` dan scrim hangat semi-transparan (`cInk` 24%) agar halaman induk tetap terlihat; `NeuButton` mendukung state `busy`/disabled anti klik ganda; `Profil` dirampingkan tanpa menu duplikat; kartu stok mengelompokkan nama kanonik dan mempertahankan satuan asli tanpa konversi paksa.

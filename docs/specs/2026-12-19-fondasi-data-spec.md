@@ -66,7 +66,7 @@ Aplikasi mobile yang menjadikan **stok pribadi per akun** sebagai pusat. Rekomen
   - `recipe_steps`: langkah memasak 1:N per resep, diurutkan dengan `position`.
   - `recipe_images`: gambar resep dengan kolom yang sama seperti `ingredient_images`.
   - `pantry_items`: stok per akun dengan jumlah asli dan ternormalisasi, `created_at`, dan relasi ke bahan. Satuan hasil normalisasi dibaca dari `ingredients.base_unit`, tidak diduplikat. Jumlah 0 menandakan bahan habis.
-  - `meal_plans`: akun, tanggal mulai, dan jumlah hari horizon.
+  - `meal_plans`: akun, tanggal mulai, jumlah hari horizon, dan `status` (`active` \| `draft`, default `active`, migrasi `8a47d07a263a`).
   - `meal_plan_entries`: tanggal, resep, dan porsi dalam sebuah rencana.
   - `cooked_log`: catatan menu yang benar-benar dimasak beserta porsi, waktu, `undone_at`, dan `reversal_of_id` untuk pembatalan idempoten.
   - `recipe_favorites`: relasi 1 hati per pasangan `(user_id, recipe_id)` dengan unique constraint; menjadi sumber jumlah favorit global untuk "Resep unggulan".
@@ -86,7 +86,7 @@ Aplikasi mobile yang menjadikan **stok pribadi per akun** sebagai pusat. Rekomen
 - **Konversi dua lapis:** pencarian konversi mengutamakan baris per-bahan, lalu jatuh ke baris global. Satuan universal (gram↔kilogram, mililiter↔liter) cukup satu baris global; satuan yang bergantung pada bahan (butir, buah) memakai baris per-bahan.
 - **`horizon_days`:** tidak ada check di database. Pratinjau boleh menerima horizon di luar 3/5/7 untuk dinilai dan disarankan memperpendek; validasi Pydantic membatasi nilai yang disimpan ke 3/5/7. Aturan ini mengikuti `AGENTS.md`: validasi input ada di Pydantic, bukan di constraint database.
 - **Tahapan implementasi:** (1) schema, model, docs, dan verifikasi hijau; (2) endpoint domain, CRUD gambar via link, dan seed katalog; (3) upload Cloudinary saat ada kebutuhan nyata.
-- **Status implementasi (2026-12-27):** endpoint domain server sudah tersedia untuk pantry, resep/rekomendasi/favorit, planner, cooked log, dan profil (tabel `user_preferences` sudah dibuang bersama estimasi kedaluwarsa lewat migrasi `9c1e4b8a7d2f`). Seed idempoten hanya mengisi katalog bersama; akun tetap dibuat melalui registrasi manual. Mobile sudah terhubung penuh ke API auth & domain lewat `api_client.dart` dan `domain_repository.dart`, dengan widget-per-screen (`routes.dart`, `screen_shell.dart`, `overlays/`, `screens/`).
+- **Status implementasi (2026-12-28):** endpoint domain server tersedia untuk pantry, `GET /ingredients` (`available_units`), resep/rekomendasi/favorit, planner dengan `status` (`active` \| `draft`), cooked log, dan profil (tabel `user_preferences` sudah dibuang bersama estimasi kedaluwarsa lewat migrasi `9c1e4b8a7d2f`). Seed idempoten hanya mengisi katalog bersama; akun tetap dibuat melalui registrasi manual. Mobile sudah terhubung penuh ke API auth & domain lewat `api_client.dart` dan `domain_repository.dart`, dengan pop-up in-page (`Material` wrapper + scrim semi-transparan), pencarian bahan di drawer `Tambah bahan`, tab `Aktif · Draf · Selesai`, dan guard anti double-click.
 - **Sumber kebenaran:** PRD dan spec ini mengikat. Jika `AGENTS.md` bertentangan, misalnya catatan tentang kalori per 100g, PRD yang menang: estimasi kalori dan ringkasan gizi berada di luar MVP sehingga tidak ada kolom kalori di skema.
 
 ## Testing Decisions

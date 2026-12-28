@@ -101,3 +101,23 @@ async def conversion_factor(
             IngredientConversion.to_unit == to_unit,
         )
     )
+
+
+async def list_conversions_for_ingredients(
+    session: AsyncSession, ingredient_ids: list[UUID]
+) -> list[IngredientConversion]:
+    conditions = [IngredientConversion.ingredient_id.is_(None)]
+    if ingredient_ids:
+        conditions.append(IngredientConversion.ingredient_id.in_(ingredient_ids))
+    return list(
+        (
+            await session.scalars(
+                select(IngredientConversion)
+                .where(or_(*conditions))
+                .order_by(
+                    IngredientConversion.ingredient_id.is_(None),
+                    IngredientConversion.from_unit,
+                )
+            )
+        ).all()
+    )
