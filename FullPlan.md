@@ -1,6 +1,6 @@
 # FullPlan — Dapur Kos: Arah Produksi & Arsitektur
 
-> **Status: Keputusan final (29 Des 2026); progres: Fase 1 selesai.** File ini adalah sumber kebenaran tunggal untuk arah produk & arsitektur, ditulis agar agentic baru (context window baru) langsung bisa bekerja tanpa interpretasi tambahan. Baca bersama `AGENTS.md`, `docs/prd/2026-12-19-dapur-kos-prd.md`, `docs/specs/2026-12-19-fondasi-data-spec.md`, dan `docs/specs/2026-12-27offline.md`. Bila ada kontradiksi, `FullPlan.md` mengikat dan dokumen lama diselaraskan mengikuti file ini.
+> **Status: Keputusan final (29 Des 2026); progres: Fase 1–2 selesai.** File ini adalah sumber kebenaran tunggal untuk arah produk & arsitektur, ditulis agar agentic baru (context window baru) langsung bisa bekerja tanpa interpretasi tambahan. Baca bersama `AGENTS.md`, `docs/prd/2026-12-19-dapur-kos-prd.md`, `docs/specs/2026-12-19-fondasi-data-spec.md`, dan `docs/specs/2026-12-27offline.md`. Bila ada kontradiksi, `FullPlan.md` mengikat dan dokumen lama diselaraskan mengikuti file ini.
 
 ---
 
@@ -164,11 +164,12 @@ Semua endpoint per akun wajib memakai `AuthContext.user` dan tidak menerima `use
 2. ✅ `get_optional_auth_context()` untuk `/recipes/featured` dan katalog baca (`/ingredients`, `/recipes`, `/recipes/recommendations`, `/recipes/{id}`); bearer invalid tetap 401.
 3. ✅ `alembic revision --autogenerate` → review → `upgrade head` → `alembic check` (*No new upgrade operations detected*) → `pytest` **41/41**; test baru `server/tests/test_idempotency.py` (replay pantry/patch/delete/cooked/undo/meal-plan, isolasi `user_id`, header invalid, katalog & featured anonim). Fixture `client` membersihkan `recipe_favorites` di dalam transaksi yang di-rollback agar baseline deterministik saat menguji branch Neon yang mewarisi data `production`.
 
-### Fase 2 — Browse-first & Login Gate
-- `app.dart`: `initialRoute: 'Beranda'`; `_initialize()` tidak await `restoreSession()` & tidak `_goTo(authDestination)`; restore non-blocking hanya bila ada token. `SplashScreen` keluar dari alur awal.
-- `AuthRepository.sessionInfo()`: cek token secure storage dulu → kosong = anonim tanpa request jaringan; ada token tapi offline/timeout → tangkap, lanjut dengan status "belum tersinkron".
-- `AppViewModel`: guard aksi tulis pertama → pop-up `Masuk / Daftar` in-page, lanjutkan aksi setelah login. Baca katalog (`GET /ingredients`, `GET /recipes`) & rekomendasi tanpa akun (stok kosong → skor 0).
-- Gate: `flutter analyze` 0 error/warning; `flutter test` hijau; **tanpa token → 0 request jaringan & `Beranda` tampil**; aksi `Tambah bahan` memicu login.
+### Fase 2 — Browse-first & Login Gate ✅ Selesai
+- ✅ `app.dart`: `initialRoute: 'Beranda'`; `_initialize()` langsung `_ready.complete()`, tidak await `restoreSession()` & tidak `_goTo(authDestination)`; restore non-blocking hanya bila `hasToken()`. `SplashScreen` dan route `'Splash'` dihapus.
+- ✅ `ApiClient.hasToken()` + `AuthRepository.sessionInfo()`: cek token secure storage dulu → kosong = anonim tanpa request jaringan; ada token tapi offline/timeout → tangkap `AuthFailure` tanpa menghapus token, set `sessionRestorePending` → penanda halus *"Belum tersinkron"* di `ScreenShell`.
+- ✅ `AppViewModel`: `loadCatalog()` memakai 4 endpoint optional-auth; `_gateWrite` + `_pendingWriteAction` menahan seluruh mutasi domain (stok, favorit, rencana/preview, tandai masak, undo) dan melanjutkannya setelah `login`/`register`/`verifyEmailOtp`/OAuth berhasil. Pop-up `Masuk / Daftar` in-page (`ui/overlays/auth_gate.dart`, `showAppPopup` + `SheetScaffold`) dipicu `AuthGateWatcher` di `ScreenShell`. `authGateEnabled` di konstruktor dipakai test lama agar tetap bisa menguji domain dengan fake auth.
+- ✅ `Beranda` dengan stok kosong tetap menampilkan 3 rekomendasi (skor 0) + empty state `Sisa stokmu` + `Tambah bahan pertama`.
+- ✅ Gate: `flutter analyze` 0 error/warning (30 info depresiasi `material.dart` bawaan Flutter 3.47); `flutter test` **34/34**; test baru memverifikasi tanpa token → 0 request sesi & `Beranda` tampil, katalog/rekomendasi anonim, `Tambah bahan` memicu gate, dan login dari gate melanjutkan aksi tanpa pindah halaman.
 
 ### Fase 3 — SnapshotStore & OutboxStore (SQLite)
 - Tambah `sqflite`, `path_provider`, `path`, `connectivity_plus` (dan `workmanager` bila perlu flush saat background); **tidak menambah porting logika domain ke Dart**.

@@ -7,16 +7,24 @@ import 'package:dapur_kos_mobile/data/domain_repository.dart';
 import 'package:dapur_kos_mobile/data/models.dart';
 import 'package:dapur_kos_mobile/main.dart';
 import 'package:dapur_kos_mobile/ui/common.dart';
+import 'package:dapur_kos_mobile/ui/overlays/auth_gate.dart';
 import 'package:dapur_kos_mobile/ui/routes.dart';
 import 'package:dapur_kos_mobile/viewmodels/app_viewmodel.dart';
 
 class _OfflineAuthRepository extends AuthRepository {
+  int sessionInfoCalls = 0;
+
+  @override
+  Future<bool> hasToken() async => false;
+
   @override
   Future<void> clearToken() async {}
 
   @override
-  Future<AuthSessionInfo> sessionInfo() async =>
-      throw const AuthFailure('Belum ada sesi.', code: 'unauthorized');
+  Future<AuthSessionInfo> sessionInfo() async {
+    sessionInfoCalls++;
+    throw const AuthFailure('Belum ada sesi.', code: 'no_session');
+  }
 
   @override
   Future<AuthUser> login({required String email, required String password}) async =>
@@ -28,6 +36,38 @@ class _OfflineAuthRepository extends AuthRepository {
 
   @override
   Future<void> requestPasswordReset(String email) async {}
+}
+
+class _LoginAuthRepository extends _OfflineAuthRepository {
+  bool tokenPresent = false;
+
+  @override
+  Future<bool> hasToken() async => tokenPresent;
+
+  @override
+  Future<AuthSessionInfo> sessionInfo() async => AuthSessionInfo(
+        user: const AuthUser(
+          id: 'user-1',
+          email: 'koki@example.com',
+          name: 'Koki',
+          emailVerified: true,
+        ),
+        session: AuthSession(
+          id: 'session-1',
+          createdAt: DateTime(2026),
+          expiresAt: DateTime(2027),
+        ),
+      );
+
+  @override
+  Future<AuthUser> login({required String email, required String password}) async {
+    tokenPresent = true;
+    return (await sessionInfo()).user;
+  }
+
+  @override
+  Future<AuthUser> register({required String email, required String password, String? name}) async =>
+      login(email: email, password: password);
 }
 
 class _FakeDomainRepository implements DomainRepository {
@@ -429,7 +469,11 @@ class _FakeDomainRepository implements DomainRepository {
 }
 
 Widget _offlineApp({AppViewModel? viewModel}) => DapurKosApp(
-      viewModel: viewModel ?? AppViewModel(authRepository: _OfflineAuthRepository()),
+      viewModel: viewModel ?? AppViewModel(
+        authRepository: _OfflineAuthRepository(),
+        authGateEnabled: false,
+        domainRepository: _FakeDomainRepository(),
+      ),
     );
 
 Future<void> _pumpOfflineApp(WidgetTester tester) async {
@@ -439,31 +483,86 @@ Future<void> _pumpOfflineApp(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('Splash menampilkan wordmark dan tombol Mulai', (WidgetTester tester) async {
-    await _pumpOfflineApp(tester);
+  testWidgets('Beranda tampil langsung tanpa akun dan tanpa request sesi', (WidgetTester tester) async {
+    final auth = _OfflineAuthRepository();
+    final vm = AppViewModel(authRepository: auth, domainRepository: _FakeDomainRepository());
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
 
     expect(find.text('Dapur Kos'), findsWidgets);
-    expect(find.text('Mulai'), findsOneWidget);
+    expect(find.text('Mulai'), findsNothing);
+    expect(find.text('Masak hari ini'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_back), findsNothing);
+    expect(vm.loggedIn, isFalse);
+    expect(auth.sessionInfoCalls, 0);
   });
 
-  testWidgets('Tombol Mulai membuka halaman Masuk tanpa auto-login', (WidgetTester tester) async {
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository());
-    await tester.pumpWidget(_offlineApp(viewModel: vm));
-    await tester.pump();
-    await tester.pump();
-    await tester.tap(find.text('Mulai'));
+  testWidgets('Tanpa token katalog dan rekomendasi anonim tampil dengan stok kosong', (WidgetTester tester) async {
+    final auth = _OfflineAuthRepository();
+    final vm = AppViewModel(authRepository: auth, domainRepository: _FakeDomainRepository());
+    await tester.pumpWidget(
+      _offlineApp(viewModel: vm),
+    );
+    await tester.pumpAndSettle();
+    await vm.loadCatalog();
     await tester.pumpAndSettle();
 
     expect(vm.loggedIn, isFalse);
-    expect(find.text('Selamat datang'), findsOneWidget);
-    expect(find.text('Lupa kata sandi?'), findsOneWidget);
-    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    expect(vm.pantry, isEmpty);
+    expect(vm.recommendations, isNotEmpty);
+    expect(find.text('Dapur masih kosong.'), findsOneWidget);
+    expect(find.text('Masak hari ini'), findsOneWidget);
+    expect(auth.sessionInfoCalls, 0);
   });
 
-  testWidgets('Lupa kata sandi membuka toast terkirim', (WidgetTester tester) async {
-    await _pumpOfflineApp(tester);
-    await tester.tap(find.text('Mulai'));
+  testWidgets('Aksi tulis pertama membuka pop-up Masuk / Daftar in-page lalu melanjutkan aksi', (WidgetTester tester) async {
+    final auth = _LoginAuthRepository();
+    final vm = AppViewModel(authRepository: auth, domainRepository: _FakeDomainRepository());
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
+
+    await vm.toggleFavorite('r-dadar');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masuk / Daftar'), findsOneWidget);
+    expect(vm.loggedIn, isFalse);
+
+    vm.setDraft('email', 'koki@example.com');
+    vm.setDraft('password', 'rahasia123');
+    await tester.pump();
+    await tester.tap(find.descendant(of: find.byType(AuthGateSheet), matching: find.text('Masuk')));
+    await tester.pumpAndSettle();
+
+    expect(vm.loggedIn, isTrue);
+    expect(find.text('Masuk / Daftar'), findsNothing);
+    expect(vm.isFavorite('r-dadar'), isTrue);
+  });
+
+  testWidgets('Tambah bahan saat anonim memicu login gate', (WidgetTester tester) async {
+    final auth = _OfflineAuthRepository();
+    final vm = AppViewModel(authRepository: auth, domainRepository: _FakeDomainRepository());
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Tambah bahan pertama'));
+    await tester.tap(find.text('Tambah bahan pertama'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Simpan ke stok'));
+    await tester.tap(find.text('Simpan ke stok'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masuk / Daftar'), findsOneWidget);
+    expect(vm.loggedIn, isFalse);
+    expect(find.text('Selamat datang'), findsNothing);
+  });
+
+  testWidgets('Lupa kata sandi dari gate membuka toast terkirim', (WidgetTester tester) async {
+    final auth = _OfflineAuthRepository();
+    final vm = AppViewModel(authRepository: auth, domainRepository: _FakeDomainRepository());
+    await tester.pumpWidget(_offlineApp(viewModel: vm));
+    await tester.pumpAndSettle();
+
+    await vm.toggleFavorite('r-dadar');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lupa kata sandi?'));
     await tester.pumpAndSettle();
@@ -475,7 +574,7 @@ void main() {
   });
 
   testWidgets('Kolom kosong memunculkan peringatan', (WidgetTester tester) async {
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository());
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: _FakeDomainRepository());
     vm.setDraft('name', '');
     expect(vm.validate(['name']), isFalse);
     expect(vm.error('name'), 'Kolom ini belum diisi.');
@@ -483,7 +582,7 @@ void main() {
 
   test('ViewModel: tambah, ubah, dan hapus stok lewat repository', () async {
     final repo = _FakeDomainRepository();
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: repo);
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: repo);
     await vm.loadDomain();
     final before = vm.pantry.length;
     vm.setDraft('name', 'Kecap');
@@ -506,7 +605,7 @@ void main() {
 
   test('ViewModel: tambah bahan pribadi mem-parse angka dan satuan', () async {
     final repo = _FakeDomainRepository();
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: repo);
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: repo);
     await vm.loadDomain();
     expect(await vm.addPersonalPantryItem(name: 'Kecap manis', rawAmount: '2 botol'), isTrue);
     final item = vm.pantry.firstWhere((p) => p.name == 'Kecap manis');
@@ -517,7 +616,7 @@ void main() {
 
   test('ViewModel: markCooked idempoten per entry dan undo mengembalikan stok', () async {
     final repo = _FakeDomainRepository();
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: repo);
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: repo);
     await vm.loadDomain();
     final telurBefore = vm.pantry.firstWhere((p) => p.name == 'Telur').quantity;
     final kangkungBefore = vm.pantry.firstWhere((p) => p.name == 'Kangkung').quantityBase;
@@ -537,7 +636,7 @@ void main() {
 
   test('ViewModel: undo catatan masak dan hapus rencana', () async {
     final repo = _FakeDomainRepository();
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: repo);
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: repo);
     await vm.loadDomain();
     expect(vm.plan, isNotNull);
     expect(await vm.undoCook('1'), isTrue);
@@ -548,7 +647,7 @@ void main() {
 
   test('ViewModel: favorit per akun mengubah count tanpa menggeser urutan rekomendasi', () async {
     final repo = _FakeDomainRepository();
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: repo);
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: repo);
     await vm.loadDomain();
     final order = vm.recipes.map((r) => r.title).toList();
     expect(vm.featuredRecipe?.title, 'Pancake Pisang Madu');
@@ -566,7 +665,7 @@ void main() {
 
   testWidgets('Masuk dengan email belum terdaftar membuka layar error', (WidgetTester tester) async {
     await _pumpOfflineApp(tester);
-    await tester.tap(find.text('Mulai'));
+    tester.state<NavigatorState>(find.byType(Navigator)).pushNamed('Masuk');
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'baru@kos.id');
     await tester.enterText(find.byType(TextField).at(1), 'rahasia123');
@@ -578,7 +677,7 @@ void main() {
 
   testWidgets('Daftar dengan email sudah dipakai membuka layar error', (WidgetTester tester) async {
     await _pumpOfflineApp(tester);
-    await tester.tap(find.text('Mulai'));
+    tester.state<NavigatorState>(find.byType(Navigator)).pushNamed('Masuk');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Belum punya akun? Daftar sekarang'));
     await tester.pumpAndSettle();
@@ -611,7 +710,7 @@ void main() {
   });
 
   testWidgets('Cari resep inline memfilter nama dan detail resep menampilkan Langkah', (WidgetTester tester) async {
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: _FakeDomainRepository());
     await vm.loadDomain();
     await tester.pumpWidget(_offlineApp(viewModel: vm));
     await tester.pumpAndSettle();
@@ -631,7 +730,7 @@ void main() {
   });
 
   testWidgets('Cari stok inline memfilter nama dan punya tombol hapus pencarian', (WidgetTester tester) async {
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: _FakeDomainRepository());
     await vm.loadDomain();
     await tester.pumpWidget(_offlineApp(viewModel: vm));
     await tester.pumpAndSettle();
@@ -650,7 +749,7 @@ void main() {
   });
 
   testWidgets('Drawer Tambah bahan aman saat katalog belum dipilih', (WidgetTester tester) async {
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: _FakeDomainRepository());
     await vm.loadDomain();
     await tester.pumpWidget(_offlineApp(viewModel: vm));
     await tester.pumpAndSettle();
@@ -703,7 +802,7 @@ void main() {
   });
 
   testWidgets('Error domain muncul sebagai toast overlay dan hilang otomatis', (WidgetTester tester) async {
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: _FakeDomainRepository());
     await tester.pumpWidget(_offlineApp(viewModel: vm));
     await tester.pumpAndSettle();
 
@@ -720,7 +819,7 @@ void main() {
   });
 
   testWidgets('Beranda menampilkan 3 rekomendasi terdekat beserta bahan kurang', (WidgetTester tester) async {
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: _FakeDomainRepository());
     await vm.loadDomain();
     await tester.pumpWidget(_offlineApp(viewModel: vm));
     await tester.pumpAndSettle();
@@ -736,7 +835,7 @@ void main() {
   });
 
   testWidgets('Profil tidak menampilkan menu duplikat Resep favorit, Kelola stok, Ubah profil', (WidgetTester tester) async {
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: _FakeDomainRepository());
     await vm.loadDomain();
     await tester.pumpWidget(_offlineApp(viewModel: vm));
     await tester.pumpAndSettle();
@@ -754,7 +853,7 @@ void main() {
   });
 
   testWidgets('Tombol Hapus membuka dialog konfirmasi, bukan halaman baru', (WidgetTester tester) async {
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: _FakeDomainRepository());
     await vm.loadDomain();
     await tester.pumpWidget(_offlineApp(viewModel: vm));
     await tester.pumpAndSettle();
@@ -781,7 +880,7 @@ void main() {
   });
 
   testWidgets('Madu, madu, dan M adu tampil sebagai satu bahan dengan satuan aslinya', (WidgetTester tester) async {
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _DuplicateMaduRepository());
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: _DuplicateMaduRepository());
     await vm.loadDomain();
     await tester.pumpWidget(_offlineApp(viewModel: vm));
     await tester.pumpAndSettle();
@@ -802,7 +901,7 @@ void main() {
   });
 
   testWidgets('Tambah menu di Planner membuka PickRecipeSheet tanpa error Material', (WidgetTester tester) async {
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: _FakeDomainRepository());
     await vm.loadDomain();
     await tester.pumpWidget(_offlineApp(viewModel: vm));
     await tester.pumpAndSettle();
@@ -820,7 +919,7 @@ void main() {
   });
 
   testWidgets('Pencarian bahan di drawer Tambah bahan memfilter katalog dan menampilkan satuan konversi', (WidgetTester tester) async {
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: _FakeDomainRepository());
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: _FakeDomainRepository());
     await vm.loadDomain();
     await tester.pumpWidget(_offlineApp(viewModel: vm));
     await tester.pumpAndSettle();
@@ -847,7 +946,7 @@ void main() {
 
   test('Simpan Rencana vs Simpan Draft membedakan status, toast, dan mencegah klik ganda', () async {
     final repo = _FakeDomainRepository(saveDelay: const Duration(milliseconds: 20));
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: repo);
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: repo);
     await vm.loadDomain();
 
     vm.startNewPlan(horizon: 5);
@@ -869,7 +968,7 @@ void main() {
 
   testWidgets('Tab Rencana menampilkan Draf terpisah dan menyembunyikan Hapus rencana di tab Selesai', (WidgetTester tester) async {
     final repo = _FakeDomainRepository();
-    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), domainRepository: repo);
+    final vm = AppViewModel(authRepository: _OfflineAuthRepository(), authGateEnabled: false, domainRepository: repo);
     await vm.loadDomain();
     vm.startNewPlan(horizon: 3);
     await vm.saveDraft(newName: 'Draf mingguan');

@@ -47,6 +47,11 @@ class ApiClient {
     );
   }
 
+  Future<bool> hasToken() async {
+    _token ??= await _storage.read(key: tokenKey);
+    return _token != null && _token!.isNotEmpty;
+  }
+
   Future<void> saveToken(String token) async {
     _token = token;
     await _storage.write(key: tokenKey, value: token);

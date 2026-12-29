@@ -10,48 +10,6 @@ String _d(BuildContext c, String key, String fallback) {
   return v.isEmpty ? fallback : v;
 }
 
-class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key});
-
-  @override
-  Widget build(BuildContext c) {
-      final viewHeight = MediaQuery.sizeOf(c).height - 76;
-      if (AppScope.of(c).authInitializing) {
-        return ScreenShell(
-          wallpaper: 'assets/images/splash_wallpaper.jpg',
-          children: [SizedBox(height: viewHeight, child: const Center(child: CircularProgressIndicator()))],
-        );
-      }
-      final topGap = (viewHeight * 0.56).clamp(60.0, 478.0);
-      final midGap = (viewHeight * 0.08).clamp(20.0, 65.0);
-      return ScreenShell(
-        wallpaper: 'assets/images/splash_wallpaper.jpg',
-        children: [
-          gap(topGap),
-          const Center(
-            child: Text(
-              'Dapur Kos',
-              style: TextStyle(fontFamily: 'Georgia', fontSize: 26, color: cInk),
-            ),
-          ),
-          gap(8),
-          const Center(child: Text('Masak dari yang kamu punya.', style: AppTheme.sub)),
-          gap(midGap),
-          NeuButton(
-            'Mulai',
-            height: 56,
-            textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: cOnAccent),
-            onTap: () => Navigator.of(c).pushNamed('Masuk'),
-          ),
-          gap(12),
-          NeuLink('Sudah punya akun? Masuk', onTap: () => Navigator.of(c).pushNamed('Masuk'), color: cFaint),
-          gap(24),
-        ],
-      );
-  }
-}
-
-
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 

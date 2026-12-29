@@ -65,25 +65,24 @@ class BerandaScreen extends StatelessWidget {
       final activeItems = vm.activePantry;
       final groups = vm.pantryGroups;
       if (activeItems.isEmpty) {
+        final top = vm.recommendations.take(3).toList();
     return ScreenShell(
       wordmark: true,
       chef: true,
       tabs: true,
       activeTab: 'Beranda',
       children: [
-          gap(100),
-          Center(child: emptyIllustration(Icons.soup_kitchen_outlined)),
-          gap(70),
-          const Center(child: Text('Dapur masih kosong.', style: TextStyle(fontFamily: 'Georgia', fontSize: 32, color: cInk))),
-          gap(16),
-          const Center(
-            child: Text(
-              'Tambahkan beberapa bahan. Setelah itu kami carikan resep yang bisa langsung dimasak.',
-              textAlign: TextAlign.center,
-              style: AppTheme.sub,
-            ),
-          ),
-          gap(110),
+          gap(20),
+          const Text('Dapur masih kosong.', style: TextStyle(fontFamily: 'Georgia', fontSize: 26, color: cInk)),
+          gap(6),
+          metaText('Tambahkan bahan untuk mulai memasak.'),
+          gap(20),
+          if (top.isNotEmpty) _cookTodayList(c, top) else _cookTodayEmpty(c),
+          gap(20),
+          sectionTitle('Sisa stokmu'),
+          gap(8),
+          metaText('Belum ada stok.'),
+          gap(20),
           NeuButton('Tambah bahan pertama', onTap: () => showAddIngredientDrawer(c)),
           NeuLink('Nanti saja', onTap: () => vm.notifyToast('Kamu bisa tambah bahan kapan saja dari Dapur.')),
         ],

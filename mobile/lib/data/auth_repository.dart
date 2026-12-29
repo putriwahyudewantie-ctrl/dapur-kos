@@ -58,6 +58,8 @@ class AuthRepository {
   AuthRepository({ApiClient? apiClient, FlutterSecureStorage? storage, Dio? dio})
       : api = apiClient ?? ApiClient(storage: storage, dio: dio);
 
+  Future<bool> hasToken() => api.hasToken();
+
   Future<void> clearToken() => api.clearToken();
 
   AuthFailure _failure(Object error) {
@@ -98,6 +100,9 @@ class AuthRepository {
       _request(() async => _authResponse((await api.dio.post('/auth/login', data: {'email': email, 'password': password})).data as Map<String, dynamic>));
 
   Future<AuthSessionInfo> sessionInfo() => _request(() async {
+    if (!await api.hasToken()) {
+      throw const AuthFailure('Belum ada sesi.', code: 'no_session');
+    }
     final response = await api.dio.get('/auth/session');
     final data = response.data as Map<String, dynamic>;
     return AuthSessionInfo(

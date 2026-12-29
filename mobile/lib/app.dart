@@ -37,9 +37,12 @@ class _DapurKosAppState extends State<DapurKosApp> {
   }
 
   Future<void> _initialize() async {
-    await _viewModel.restoreSession();
-    if (!_ready.isCompleted) _ready.complete();
-    if (_viewModel.loggedIn) _goTo(_viewModel.authDestination);
+    _ready.complete();
+    if (await _viewModel.hasToken()) {
+      unawaited(_viewModel.restoreSession());
+    } else {
+      unawaited(_viewModel.loadCatalog());
+    }
     try {
       final initialLink = await _appLinks.getInitialLink();
       if (initialLink != null) await _handleAuthLink(initialLink);
@@ -72,7 +75,7 @@ class _DapurKosAppState extends State<DapurKosApp> {
         title: 'Dapur Kos',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.data,
-        initialRoute: 'Splash',
+        initialRoute: 'Beranda',
         routes: appRoutes,
         builder: (context, child) => Stack(
           children: [

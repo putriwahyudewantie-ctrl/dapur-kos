@@ -22,10 +22,15 @@ class PantryGroup {
 
 class AppViewModel extends ChangeNotifier {
   final AuthRepository _authRepository;
+  final bool _authGateEnabled;
   late final DomainRepository _domain;
 
-  AppViewModel({AuthRepository? authRepository, DomainRepository? domainRepository})
-      : _authRepository = authRepository ?? AuthRepository() {
+  AppViewModel({
+    AuthRepository? authRepository,
+    DomainRepository? domainRepository,
+    bool authGateEnabled = true,
+  })  : _authRepository = authRepository ?? AuthRepository(),
+        _authGateEnabled = authGateEnabled {
     _domain = domainRepository ?? HttpDomainRepository(_authRepository.api);
     _authRepository.api.onUnauthorized = _handleUnauthorized;
   }
@@ -34,8 +39,11 @@ class AppViewModel extends ChangeNotifier {
   final Map<String, String> _errors = {};
   final Set<String> _busyActions = {};
   Timer? _simDebounce;
-  bool _authInitializing = true;
+  bool _authInitializing = false;
   bool _authBusy = false;
+  bool _needsAuthGate = false;
+  bool _sessionRestorePending = false;
+  Future<bool> Function()? _pendingWriteAction;
   int _loadingCount = 0;
   String? _domainError;
   Future<void> Function()? _domainRetry;
@@ -134,10 +142,14 @@ class AppViewModel extends ChangeNotifier {
   List<CookedLogItem> get lastCookItems => _lastCookItems;
   Profile? get profile => _profile;
 
+  Future<bool> hasToken() => _authRepository.hasToken();
+
   bool get loggedIn => _currentUser != null;
   String get authDestination => _currentUser?.emailVerified == true ? 'Beranda' : 'Verifikasi email';
   bool get authInitializing => _authInitializing;
   bool get authBusy => _authBusy;
+  bool get needsAuthGate => _needsAuthGate;
+  bool get sessionRestorePending => _sessionRestorePending;
   bool get domainLoading => _loadingCount > 0;
   String? get domainError => _domainError;
   bool get hasDomainRetry => _domainRetry != null;
@@ -189,7 +201,9 @@ class AppViewModel extends ChangeNotifier {
     _authRepository.api.clearToken();
     _currentUser = null;
     _currentSession = null;
+    _sessionRestorePending = false;
     _clearDomain();
+    unawaited(loadCatalog());
     notifyListeners();
   }
 
@@ -298,6 +312,31 @@ class AppViewModel extends ChangeNotifier {
       _loadingCount--;
     }
     notifyListeners();
+  }
+
+  bool get _shouldGate => !loggedIn && _authGateEnabled;
+
+  Future<bool> _gateWrite(Future<bool> Function() resume) async {
+    _pendingWriteAction = resume;
+    _needsAuthGate = true;
+    notifyListeners();
+    return false;
+  }
+
+  void dismissAuthGate() {
+    if (!_needsAuthGate) return;
+    _needsAuthGate = false;
+    _pendingWriteAction = null;
+    notifyListeners();
+  }
+
+  Future<void> _resumePendingWrite() async {
+    final pending = _pendingWriteAction;
+    _pendingWriteAction = null;
+    _needsAuthGate = false;
+    notifyListeners();
+    if (pending == null) return;
+    await pending();
   }
 
   Future<bool> _runExclusive(
@@ -421,19 +460,45 @@ class AppViewModel extends ChangeNotifier {
         return true;
       }, retry: loadDomain);
 
+  Future<bool> loadCatalog() => runDomainAction(() async {
+        final results = await Future.wait<dynamic>([
+          _domain.ingredients(),
+          _domain.recipes(),
+          _domain.recommendations(),
+          _domain.featuredRecipe(),
+        ]);
+
+        _ingredients = results[0] as List<Ingredient>;
+        _recipes = results[1] as List<Recipe>;
+        _recommendations = results[2] as List<Recipe>;
+        _featuredRecipe = results[3] as RecipeSummary;
+        _simulation = const [];
+        _activeDay = null;
+        _selectedRecipeId ??= _recipes.firstOrNull?.id;
+        return true;
+      }, retry: loadCatalog);
+
   Future<void> restoreSession() async {
     try {
+      if (!await _authRepository.hasToken()) {
+        await loadCatalog();
+        return;
+      }
       final info = await _authRepository.sessionInfo();
       _currentUser = info.user;
       _currentSession = info.session;
+      _sessionRestorePending = false;
       if (!info.user.emailVerified) {
         _draft['email'] = info.user.email;
         _draft['otpPurpose'] = 'email-verification';
       }
       await loadDomain();
     } on AuthFailure catch (failure) {
-      await _authRepository.clearToken();
-      if (failure.code != 'unauthorized') _errors['startup'] = failure.message;
+      if (failure.code == null) _sessionRestorePending = true;
+      if (failure.code != 'unauthorized' && failure.code != 'no_session') {
+        _errors['startup'] = failure.message;
+      }
+      await loadCatalog();
     } finally {
       _authInitializing = false;
       notifyListeners();
@@ -455,6 +520,7 @@ class AppViewModel extends ChangeNotifier {
         _draft['email'] = user.email;
         _draft['otpPurpose'] = 'email-verification';
       }
+      await _resumePendingWrite();
       return true;
     } on AuthFailure catch (failure) {
       _errors['auth'] = failure.message;
@@ -495,6 +561,7 @@ class AppViewModel extends ChangeNotifier {
       );
       _draft['otpPurpose'] = 'email-verification';
       _toast = 'Kode verifikasi dikirim ke emailmu.';
+      await _resumePendingWrite();
       return true;
     } on AuthFailure catch (failure) {
       _errors['auth'] = failure.message;
@@ -507,6 +574,7 @@ class AppViewModel extends ChangeNotifier {
 
   Future<void> _setAuthenticated(AuthUser user) async {
     _currentUser = user;
+    _sessionRestorePending = false;
     _toast = '';
     try {
       _currentSession = (await _authRepository.sessionInfo()).session;
@@ -557,6 +625,7 @@ class AppViewModel extends ChangeNotifier {
       _currentUser = null;
       _currentSession = null;
       _clearDomain();
+      unawaited(loadCatalog());
       _toast = 'Kata sandi diperbarui. Silakan masuk.';
       return true;
     } on AuthFailure catch (failure) {
@@ -626,6 +695,7 @@ class AppViewModel extends ChangeNotifier {
         code: draft('otp').trim(),
       );
       _toast = 'Email berhasil diverifikasi.';
+      await _resumePendingWrite();
       return true;
     } on AuthFailure catch (failure) {
       _errors['auth'] = failure.message;
@@ -676,6 +746,7 @@ class AppViewModel extends ChangeNotifier {
       }
       if (action == 'google' && code != null) {
         await _setAuthenticated(await _authRepository.exchangeGoogleCode(code));
+        await _resumePendingWrite();
         return authDestination;
       }
     } on AuthFailure catch (failure) {
@@ -711,6 +782,7 @@ class AppViewModel extends ChangeNotifier {
         await _authRepository.clearToken();
         _currentUser = null;
         _clearDomain();
+        unawaited(loadCatalog());
       }
       await loadSessions();
     } on AuthFailure catch (failure) {
@@ -729,7 +801,9 @@ class AppViewModel extends ChangeNotifier {
     _currentUser = null;
     _currentSession = null;
     _sessions = const [];
+    _sessionRestorePending = false;
     _clearDomain();
+    unawaited(loadCatalog());
     notifyListeners();
   }
 
@@ -762,7 +836,9 @@ class AppViewModel extends ChangeNotifier {
     _simulation = results[2] as List<PlanDay>;
   }
 
-  Future<bool> addPantryItem() => _runExclusive('addPantry', () async {
+  Future<bool> addPantryItem() {
+    if (_shouldGate) return _gateWrite(addPantryItem);
+    return _runExclusive('addPantry', () async {
         if (!validate(['name', 'quantity', 'unit'])) return false;
         final parsed = _parseAmount(draft('quantity'));
         if (parsed == null || parsed <= 0) {
@@ -784,9 +860,11 @@ class AppViewModel extends ChangeNotifier {
         _toast = 'Stok tersimpan · ${created.name} ${formatAmountUnit(created.quantity, created.unit)}';
         return true;
       });
+  }
 
-  Future<bool> addPersonalPantryItem({required String name, required String rawAmount}) =>
-      _runExclusive('addPantry', () async {
+  Future<bool> addPersonalPantryItem({required String name, required String rawAmount}) {
+    if (_shouldGate) return _gateWrite(() => addPersonalPantryItem(name: name, rawAmount: rawAmount));
+    return _runExclusive('addPantry', () async {
         _errors.clear();
         if (name.trim().isEmpty) {
           _errors['personalName'] = 'Kolom ini belum diisi.';
@@ -829,13 +907,15 @@ class AppViewModel extends ChangeNotifier {
         _toast = 'Stok tersimpan · ${created.name} ${formatAmountUnit(created.quantity, created.unit)}';
         return true;
       });
+  }
 
   Future<bool> updatePantryItem(
     String itemId, {
     String? quantityText,
     String? unitText,
-  }) =>
-      _runExclusive('updatePantry', () async {
+  }) {
+    if (_shouldGate) return _gateWrite(() => updatePantryItem(itemId, quantityText: quantityText, unitText: unitText));
+    return _runExclusive('updatePantry', () async {
         final existing = _pantry.where((item) => item.id == itemId).firstOrNull;
         if (existing == null) return false;
         final rawQuantity = quantityText ?? draft('editQuantity');
@@ -859,8 +939,11 @@ class AppViewModel extends ChangeNotifier {
         _toast = 'Perubahan disimpan · ${updated.name} ${formatAmountUnit(updated.quantity, updated.unit)}';
         return true;
       });
+  }
 
-  Future<bool> deletePantryItem(String itemId) => _runExclusive('deletePantry', () async {
+  Future<bool> deletePantryItem(String itemId) {
+    if (_shouldGate) return _gateWrite(() => deletePantryItem(itemId));
+    return _runExclusive('deletePantry', () async {
         final removed = _pantry.where((item) => item.id == itemId).firstOrNull;
         await _domain.deletePantry(itemId);
         _pantry = _pantry.where((item) => item.id != itemId).toList();
@@ -871,8 +954,11 @@ class AppViewModel extends ChangeNotifier {
         _toast = 'Bahan dihapus';
         return true;
       });
+  }
 
-  Future<bool> toggleFavorite(String recipeId) => runDomainAction(() async {
+  Future<bool> toggleFavorite(String recipeId) {
+    if (_shouldGate) return _gateWrite(() => toggleFavorite(recipeId));
+    return runDomainAction(() async {
         final favorite = !isFavorite(recipeId);
         final out = await _domain.setFavorite(recipeId, favorite: favorite);
         _recipes = [
@@ -893,6 +979,7 @@ class AppViewModel extends ChangeNotifier {
         if (_featuredRecipe?.id == recipeId) _featuredRecipe = out;
         return true;
       });
+  }
 
   void selectIngredient(String id) {
     _selectedIngredientId = id;
@@ -958,6 +1045,7 @@ class AppViewModel extends ChangeNotifier {
   }
 
   Future<bool> refreshSimulation() {
+    if (_shouldGate) return _gateWrite(refreshSimulation);
     _simDebounce?.cancel();
     return runDomainAction(() async {
       _simulation = await _domain.previewPlan(
@@ -975,8 +1063,9 @@ class AppViewModel extends ChangeNotifier {
     DateTime entryDate,
     String recipeId, {
     int? servingsOverride,
-  }) =>
-      _runExclusive('addMeal', () async {
+  }) {
+    if (_shouldGate) return _gateWrite(() => addMealToPlan(entryDate, recipeId, servingsOverride: servingsOverride));
+    return _runExclusive('addMeal', () async {
         final exists = _draftEntries.any(
           (entry) =>
               entry.entryDate.year == entryDate.year &&
@@ -1007,9 +1096,11 @@ class AppViewModel extends ChangeNotifier {
         _toast = 'Menu ditambahkan ke ${formatDayShort(entryDate)}';
         return true;
       });
+  }
 
-  Future<bool> removeMealFromPlan(DateTime entryDate, String recipeId) =>
-      _runExclusive('removeMeal', () async {
+  Future<bool> removeMealFromPlan(DateTime entryDate, String recipeId) {
+    if (_shouldGate) return _gateWrite(() => removeMealFromPlan(entryDate, recipeId));
+    return _runExclusive('removeMeal', () async {
         _draftEntries = _draftEntries
             .where((entry) => !(entry.entryDate.year == entryDate.year &&
                 entry.entryDate.month == entryDate.month &&
@@ -1027,12 +1118,14 @@ class AppViewModel extends ChangeNotifier {
         _toast = 'Menu dihapus dari ${formatDayShort(entryDate)}';
         return true;
       });
+  }
 
   Future<bool> updateMealPortions(
     DateTime entryDate,
     String recipeId,
     int value,
   ) async {
+    if (_shouldGate) return _gateWrite(() => updateMealPortions(entryDate, recipeId, value));
     _draftEntries = [
       for (final entry in _draftEntries)
         entry.entryDate.year == entryDate.year &&
@@ -1066,8 +1159,9 @@ class AppViewModel extends ChangeNotifier {
     String status = 'active',
     String? toastMessage,
     String? targetPlanId,
-  }) =>
-      _runExclusive('savePlan', () async {
+  }) {
+    if (_shouldGate) return _gateWrite(() => savePlan(newName: newName, status: status, toastMessage: toastMessage, targetPlanId: targetPlanId));
+    return _runExclusive('savePlan', () async {
         _simDebounce?.cancel();
         final resolvedId = targetPlanId ?? _editingPlanId;
         final saved = await _domain.savePlan(
@@ -1091,6 +1185,7 @@ class AppViewModel extends ChangeNotifier {
             (status == 'draft' ? 'Draf tersimpan' : 'Rencana tersimpan');
         return true;
       });
+  }
 
   Future<bool> updatePlanMetadata({required String newName}) {
     final target = plan;
@@ -1106,8 +1201,9 @@ class AppViewModel extends ChangeNotifier {
     );
   }
 
-  Future<bool> deletePlan({String? planId}) =>
-      _runExclusive('deletePlan', () async {
+  Future<bool> deletePlan({String? planId}) {
+    if (_shouldGate) return _gateWrite(() => deletePlan(planId: planId));
+    return _runExclusive('deletePlan', () async {
         final targetId = planId ?? plan?.id;
         final existing = _plans.where((item) => item.id == targetId).firstOrNull;
         if (existing == null) return true;
@@ -1126,8 +1222,16 @@ class AppViewModel extends ChangeNotifier {
         _toast = existing.isDraft ? 'Draf dihapus' : 'Rencana dihapus';
         return true;
       });
+  }
 
   Future<void> setHorizon(String value) async {
+    if (_shouldGate) {
+      await _gateWrite(() async {
+        await setHorizon(value);
+        return true;
+      });
+      return;
+    }
     final parsed = int.tryParse(value.replaceAll(RegExp(r'\D'), ''));
     if (parsed == null || !{3, 5, 7}.contains(parsed)) return;
     _horizon = parsed;
@@ -1151,8 +1255,9 @@ class AppViewModel extends ChangeNotifier {
     Recipe? recipeOverride,
     int? portionsOverride,
     String? mealEntryId,
-  }) =>
-      _runExclusive('markCooked', () async {
+  }) {
+    if (_shouldGate) return _gateWrite(() => markCooked(recipeOverride: recipeOverride, portionsOverride: portionsOverride, mealEntryId: mealEntryId));
+    return _runExclusive('markCooked', () async {
         final recipe = recipeOverride ?? selectedRecipe;
         if (recipe == null) return false;
         final entryId = mealEntryId ?? _selectedMealEntryId;
@@ -1176,8 +1281,11 @@ class AppViewModel extends ChangeNotifier {
         _toast = 'Stok sudah dipotong';
         return true;
       });
+  }
 
-  Future<bool> undoCook(String id) => _runExclusive('undoCook', () async {
+  Future<bool> undoCook(String id) {
+    if (_shouldGate) return _gateWrite(() => undoCook(id));
+    return _runExclusive('undoCook', () async {
         await _domain.undoCook(id);
         final results = await Future.wait<dynamic>([
           _domain.cookedLogs(),
@@ -1189,6 +1297,7 @@ class AppViewModel extends ChangeNotifier {
         _toast = 'Catatan dibatalkan';
         return true;
       });
+  }
 
   Future<bool> updateProfile({String? nameOverride, String? emailOverride}) async {
     final name = (nameOverride ?? draft('name')).trim();

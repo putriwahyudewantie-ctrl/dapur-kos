@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import 'common.dart';
+import 'overlays/auth_gate.dart';
 import '../viewmodels/scope.dart';
 
 class ScreenShell extends StatelessWidget {
@@ -94,6 +95,11 @@ class ScreenShell extends StatelessWidget {
               )
             else
               const SizedBox(height: 76),
+            if (vm.sessionRestorePending)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: inset),
+                child: metaText('Belum tersinkron', size: 11),
+              ),
             if (vm.domainLoading)
               const LinearProgressIndicator(
                 minHeight: 3,
@@ -120,8 +126,41 @@ class ScreenShell extends StatelessWidget {
           ],
         ),
         if (tabs) FloatingTabBar(active: activeTab ?? 'Beranda', rootContext: context),
+        const AuthGateWatcher(),
       ],
     );
   }
 
+}
+
+class AuthGateWatcher extends StatefulWidget {
+  const AuthGateWatcher({super.key});
+
+  @override
+  State<AuthGateWatcher> createState() => _AuthGateWatcherState();
+}
+
+class _AuthGateWatcherState extends State<AuthGateWatcher> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = AppScope.of(context);
+    return ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) {
+        if (vm.needsAuthGate && !_open) {
+          _open = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) async {
+            if (!mounted) return;
+            await showAuthGatePopup(context);
+            if (!mounted) return;
+            _open = false;
+            vm.dismissAuthGate();
+          });
+        }
+        return const SizedBox.shrink();
+      },
+    );
+  }
 }
