@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import 'common.dart';
+import 'overlays/popups.dart';
 
 import '../viewmodels/scope.dart';
 
@@ -141,6 +142,16 @@ class AuthRouteWatcher extends StatefulWidget {
 }
 
 class _AuthRouteWatcherState extends State<AuthRouteWatcher> {
+  static const _authRoutes = {
+    'Masuk',
+    'Daftar',
+    'Masuk — email belum terdaftar',
+    'Daftar — email sudah dipakai',
+    'Lupa kata sandi',
+    'Verifikasi email',
+    'Atur ulang kata sandi',
+  };
+
   bool _open = false;
 
   @override
@@ -149,14 +160,32 @@ class _AuthRouteWatcherState extends State<AuthRouteWatcher> {
     return ListenableBuilder(
       listenable: vm,
       builder: (context, _) {
-        if (vm.authRoutePending && !_open) {
+        final routeName = ModalRoute.of(context)?.settings.name;
+        if (vm.authRoutePending && !_open && !_authRoutes.contains(routeName)) {
           _open = true;
           WidgetsBinding.instance.addPostFrameCallback((_) async {
             if (!mounted) return;
-            await Navigator.of(context).pushNamed('Masuk');
+            final navigator = Navigator.of(context);
+            final goLogin = await showAppPopup<bool>(
+              context,
+              builder: (dialogContext) => ConfirmDialog(
+                title: 'Masuk dulu yuk',
+                body:
+                    'Untuk menyimpan perubahan seperti stok, rencana, atau favorit, kamu perlu masuk atau daftar akun dulu.',
+                secondary: 'Nanti saja',
+                primary: 'Masuk',
+                primaryAccent: true,
+                onSecondary: () => Navigator.of(dialogContext).pop(false),
+                onPrimary: () => Navigator.of(dialogContext).pop(true),
+              ),
+            );
             if (!mounted) return;
+            if (goLogin == true) {
+              await navigator.pushNamed('Masuk');
+              if (!mounted) return;
+            }
             _open = false;
-            vm.cancelAuthRoute();
+            if (vm.authRoutePending && !vm.loggedIn) vm.cancelAuthRoute();
           });
         }
         return const SizedBox.shrink();

@@ -1,7 +1,6 @@
 # Dapur Kos — Design System
 
-Status: acuan utama untuk seluruh UI aplikasi mobile. Diturunkan dari `design/references/app.jpeg`.
-Rencana prototype, wiring, dan operasional FigCraft ada di `design/flow.md`.
+Status: acuan UI mobile. Diturunkan dari `references/app.jpeg`.
 
 Bahasa visual editorial lama ("Aboard", kertas hangat + cokelat + oranye) sudah tidak dipakai. Yang dipertahankan darinya hanya disiplin penulisan: kalimat pendek, jujur, tanpa hype.
 
@@ -226,9 +225,9 @@ Contoh microcopy:
 
 ## Changelog
 
-- 2026-12-20: bahasa visual diganti mengikuti `design/references/app.jpeg`; referensi plant-app dihapus. Rencana prototype, wiring, dan operasional FigCraft dipindah ke `design/flow.md`.
+- 2026-12-20: bahasa visual diganti mengikuti `references/app.jpeg`; referensi plant-app dihapus. Rencana prototype/wiring FigCraft dipisahkan (file prototype lama dihapus).
 - 2026-12-20: `muted` dan `danger` digelapkan (`#6F6556`, `#A8442F`) setelah audit kontras; pengecualian untuk sorotan kuning dan chip peringatan didokumentasikan.
-- 2026-12-20: bahasa visual dikoreksi — desain ini memakai **neumorphism**, sesuai `app.jpeg`. Larangan lama terhadap neumorphism dihapus; spesifikasi bayangan ganda, kontrol timbul, dan state inset ditambahkan.
+- 2026-12-20: bahasa visual dikoreksi — desain ini memakai **neumorphism**. spesifikasi bayangan ganda, kontrol timbul, dan state inset ditambahkan.
 - 2026-12-20: revisi alur — overlay memakai latar terang, tombol back tanpa lingkaran, bulatan kuning/FAB plus dihapus, baris meta waktu masak dan fitur kalori dihapus, teks "katalog" diganti "resep", panah Profil menghadap kanan, font dirapikan.
 - 2026-12-21: komponen baru — dialog konfirmasi dua tombol untuk hapus rencana/undo catatan, baris aksi "Batalkan" pada riwayat, field profil, segmented aktif/nonaktif, dan toast teks. Semua memakai latar terang dan satu aksi kuning per layar.
 - 2026-12-21: microcopy satuan diselaraskan dengan kode mobile — satuan dapur dipakai apa adanya, berat gram hanya perkiraan opsional yang ditampilkan di samping nilai asli.

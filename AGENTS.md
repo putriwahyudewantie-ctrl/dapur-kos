@@ -1,199 +1,248 @@
 # AGENTS.md — Dapur Kos
 
-> Baca dulu sebelum mengubah kode. Routing cepat: Frontend (`mobile/`) | Backend (`server/`) | Shared (`docs/`, `design/`).
+> Primary context file for coding agents working on this project.
+> Read this first before making any changes.
 
-Proyek ini satu git untuk seluruh aplikasi. Jangan menganggap folder mana pun sebagai repo terpisah. Setiap app punya toolchain dan lockfile sendiri; tidak ada Turborepo.
+**Split architecture — read the section matching your task:**
 
-## Skills & References
+> - Mobile work (`mobile/`) → About the Project, Project Structure, Mobile Architecture & UI Rules, Mobile Conventions, Offline Mode.
+> - Server work (`server/`) → Project Structure, Server Architecture, API/Auth/RBAC & Scoping, Database & Migrations, Environment Variables.
+> - Cross-cutting (domain rules, sync, safety) → Domain Invariants, Offline Mode, Performance/Loading/Error States, Common Mistakes to Avoid.
+>
+> **Current status:** `mobile/` (Flutter, MVVM) is fully connected to `server/` (FastAPI) for auth and domain features (ingredients, pantry, recipes/recommendations/favorites, meal plans, cooked logs, profile). Offline snapshot+outbox is implemented. `web/` admin/landing is only a draft spec and is not implemented.
 
-Skill keamanan terpasang di `.agents/skills/` dan tercatat di `skills-lock.json`:
+## Available Skills
 
-- `jwt-security-vulnerabilities` — validasi token, algoritma eksplisit, issuer/audience.
-- `oauth2-pkce-security` — PKCE S256, state sekali pakai, verifikasi id_token.
-- `password-hashing-argon2` — Argon2id, tuning parameter, rehash, timing seragam.
-- `rate-limiting-ddos-app` — limit per IP + identifier, cooldown, `429` + `Retry-After`.
-- `session-management-cookies` — entropi token, hash di server, expiry, revoke.
+These skills are installed in `.agents/skills/` and tracked in `skills-lock.json`. Load a skill when the task matches.
 
-Sebelum memakai skill, jalankan script diagnostiknya (`node .agents/skills/<nama>/scripts/*.mjs --json`). Referensi wajib:
+| Skill                                                  | When to use                                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `auditing-python-security`                             | Python security audit (Bandit/pip-audit/Semgrep patterns, secrets, injection, unsafe crypto/deserialization) |
+| `fastapi`                                              | FastAPI routes, dependencies, Pydantic models, streaming/serving patterns                                    |
+| `fastapi-patterns`                                     | FastAPI project structure, Pydantic v2 schemas, DI, async handlers, auth, transactional services, testing    |
+| `flutter-add-widget-test`                              | Flutter widget tests (only if explicitly requested)                                                          |
+| `flutter-apply-architecture-best-practices`            | Flutter architecture/refactor guidance                                                                       |
+| `flutter-implement-json-serialization`                 | Flutter/Dart JSON model serialization (`fromJson`/`toJson`)                                                  |
+| `sqlalchemy-alembic-expert-best-practices-code-review` | SQLAlchemy ORM + Alembic migration/schema/query review                                                       |
 
-- `docs/prd/2026-12-19-dapur-kos-prd.md` — sumber kebenaran fitur.
-- `docs/specs/2026-12-19-fondasi-data-spec.md` — fondasi data, relasi, seam test.
-- `design/design.md` dan `design/flow.md` — design system dan alur UI.
-- `server/NOTICE` — atribusi Better Auth (MIT). Auth kita custom; Better Auth hanya referensi desain.
+## References
 
-## Overview, Roles & Domain Invariants
+- `docs/prd.md` — PRD + domain/data foundation (user stories, domain decisions, testing).
+- `docs/design.md` — UI reference (tokens/components/visual rules still in use).
+- `docs/specs/web-landing-admin.md` — future draft (not implemented; do not build without an explicit decision).
+- `docs/log.md` — short change log (3–5 bullets per meaningful task).
+- Actual DB table shape: `server/app/models/` and `server/migrations/versions/` (do not create a manual schema doc).
 
-Dapur Kos adalah aplikasi mobile untuk anak kos/mahasiswa yang memasak sendiri. Pusatnya adalah stok bahan per akun, bukan daftar resep.
+## About the Project
 
-Invariant domain yang tidak boleh dilanggar:
+**Dapur Kos** is a mobile app for boarding-house students who cook for themselves. The center of the product is the user's own pantry stock per account, not a recipe catalog.
 
-- Stok, rencana, dan bahan pribadi selalu dimiliki satu akun. Semua query domain wajib difilter `user_id` (atau `owner_id` untuk bahan pribadi).
-- Bahan pribadi (`ingredients.owner_id` terisi) tidak pernah menaikkan skor resep akun lain dan tidak terlihat akun lain.
-- Rekomendasi resep deterministik: rasio bahan tersedia / total bahan, dengan tie-break judul yang stabil. Tidak ada ML/embedding di MVP.
-- Planner bersifat simulasi: pratinjau dan perubahan rencana tidak mengubah stok.
-- Pengurangan stok hanya lewat `cooked_log`, satu kali per `meal_plan_entry_id` (kolom unique).
-- Satuan dinormalisasi ke satuan dasar saat disimpan; nilai asli tetap disimpan dan ditampilkan berdampingan.
+It helps users record what ingredients they have, see recipe recommendations based on available stock, plan meals for 3/5/7 days with cumulative stock simulation, and mark meals as cooked so stock is deducted only when cooking actually happened.
 
-Role saat ini hanya pemilik akun. Belum ada RBAC admin/organisasi; jangan menambahkannya tanpa keputusan user.
+### Product Principles
 
-## Repository Structure & Vertical Slice
+- **Server is the source of truth** (FastAPI + Neon Postgres) for shared catalog, accounts, and per-user domain data.
+- **Browse-first / delayed login:** users can browse catalog/recipes/recommendations/details without an account. Login is required only on the first write action (pantry, plan, favorite, mark cooked) via the `Masuk` route; after a valid session, return to the original page and continue the action.
+- **UI instant, sync best-effort:** local writes feel instant; server sync happens in the background; sync status is honest.
+- **Deterministic domain logic:** recommendations and stock-impacting calculations are deterministic and server-owned.
 
-```
+### What Is Built
+
+- Auth (email/password register+login, email OTP verification, Google OAuth, forgot/reset/change password, sessions).
+- Domain API + mobile integration: ingredients, pantry, recipes/recommendations/featured/favorites, meal plans (active/draft), cooked logs/undo, profile.
+- Offline mode: SQLite snapshot (read) + outbox (write) with FIFO single-flight sync and idempotent replay.
+- Flutter UI following the Dapur Kos design rules (browse-first, in-page popups, global toasts, no expiry UI).
+
+### Not Implemented / Deferred
+
+- `web/` landing page + admin dashboard (draft spec only).
+- User-published/shared recipes, social features, ML/embedding ranking.
+- iOS, 2FA/passkey, external image upload pipeline, heavy observability/CRDT/auto-merge.
+
+## Project Structure
+
+```text
 dapur-kos/
-├── docs/prd/            PRD produk
-├── docs/specs/          spec teknis fondasi data
-├── design/              design system, flow, referensi visual
-├── server/              FastAPI + SQLAlchemy async + Alembic
+├── AGENTS.md
+├── docs/
+│   ├── prd.md                 # PRD + domain/data foundation
+│   ├── design.md              # UI reference
+│   ├── log.md                 # short change log
+│   ├── references/            # design reference assets
+│   └── specs/
+│       └── web-landing-admin.md  # future draft (not implemented)
+├── server/                    # FastAPI + SQLAlchemy async + Alembic
 │   ├── app/
-│   │   ├── api/routes/   HTTP endpoint per domain
-│   │   ├── core/        config, db, security, deps, email, rate limit, exceptions
-│   │   ├── models/      tabel SQLAlchemy
-│   │   ├── schemas/     kontrak request/response Pydantic
-│   │   ├── services/    logika bisnis
-│   │   ├── repositories/ query data
-│   │   └── seed_data/   katalog awal
-│   ├── migrations/      Alembic (env.py, versions/)
-│   ├── scripts/         utilitas mandiri
-│   └── tests/           test HTTP end-to-end
-└── mobile/              Flutter MVVM (terhubung penuh ke API auth & domain; widget-per-screen)
+│   │   ├── api/routes/        # HTTP endpoints per domain
+│   │   ├── core/              # config, db, security, deps, email, rate limit, exceptions
+│   │   ├── models/            # SQLAlchemy tables (schema source of truth)
+│   │   ├── schemas/           # Pydantic request/response contracts
+│   │   ├── services/          # business logic
+│   │   ├── repositories/      # data access
+│   │   └── seed_data/         # initial shared catalog
+│   ├── migrations/            # Alembic (env.py, versions/)
+│   ├── scripts/               # standalone utilities
+│   └── tests/                 # end-to-end HTTP tests
+└── mobile/                    # Flutter MVVM (connected to auth + domain API)
+    └── lib/
+        ├── data/              # api_client, auth_repository, domain_repository, models, local stores
+        ├── viewmodels/        # AppViewModel + scope
+        ├── ui/                # routes, screen_shell, design, overlays, screens
+        └── utils/             # format/helpers
 ```
 
-Vertical slice backend domain: `api/routes` → `services` → `repositories` → `models`, dengan `schemas` sebagai kontrak. Auth dapat memakai service dan repository sesuai kebutuhan. Jangan menaruh logika bisnis di route atau query mentah di route.
+This is one git repo for the whole app. Do not treat any folder as a separate repo. Each app has its own toolchain and lockfile; there is no Turborepo.
 
-## Architecture & UI Rules
+## Domain Invariants (CRITICAL)
 
-Backend:
+- Pantry, plans, and private ingredients are always owned by one account. Every domain query must be filtered by `user_id` (or `owner_id` for private ingredients).
+- Private ingredients (`ingredients.owner_id` is set) must never increase another account's recipe score and must never be visible to another account.
+- Recipe recommendations are deterministic: `available ingredients / total ingredients`, with stable title tie-break. No ML/embedding in MVP.
+- The planner is a simulation: preview and plan changes do not mutate stock.
+- Stock deduction happens only through `cooked_log`, once per `meal_plan_entry_id` (unique column).
+- Units are normalized to a base unit when stored; the original value is still stored and displayed alongside the normalized value.
+- Ingredient names are recognized via canonical key (lowercase, spaces removed) + catalog aliases: `Madu`, `madu`, `M adu` are the same ingredient.
+- Units without conversion (e.g. `botol`) remain as-is and are never force-converted (e.g. to liters); multi-unit stock is grouped per ingredient (`PantryGroup`) with original + base values shown side by side.
+- Global favorites come from logged-in accounts and do not affect deterministic stock-based recommendation ordering.
+- Current role is account owner only. No admin/org RBAC unless explicitly decided by the user.
 
-- `app/main.py` hanya wiring: router, exception handler, app factory.
-- `app/api/router.py` merangkai router domain. Prefix auth: `/auth`.
-- Error aplikasi memakai `AppError` (`app/core/exceptions.py`) dan diubah ke envelope JSON `{"error": {"code", "message", "details"}}`.
-- Dependency sesi: `get_session`. Auth: `get_auth_context` (`app/core/deps.py`).
-- Kode Python tanpa docstring/komentar penjelas. Pengecualian: boilerplate komentar bawaan Alembic di file migrasi dipertahankan.
+## Mobile Architecture & UI Rules
 
-UI (mobile):
+### Architecture
 
-- Ikuti `design/design.md`: kanvas `#FAF1E8`, aksi kuning madu `#F2C96B`, terracotta `#A8442F` hanya untuk peringatan, kartu radius 24px, satu aksi kuning per layar.
-- Tab bar 4 item: `Beranda · Resep · Rencana · Profil`. `Beranda` adalah layar pertama setelah login (sambutan + 3 rekomendasi resep terdekat beserta bahan kurang + ringkasan `Sisa stokmu` maksimal 6 baris); `Dapur` (`Stok`) bukan tab, dibuka dari `Beranda` untuk daftar stok lengkap tanpa limit. Pemisahan ini UI-only — backend tetap menyajikan stok dan rekomendasi deterministik yang sama.
-- Cari di `Stok` diketik langsung (inline) dan hanya memfilter stok milik akun ini; pencarian katalog global hanya di drawer `Tambah bahan`. Kontrol urutan sisa stok ASC/DESC ada di dalam search field (perbandingan memakai satuan dasar).
-- Form cepat seperti `Tambah bahan` dibuka sebagai drawer (`BottomDrawer` di `ui/design/drawer.dart`), bukan route baru; pilihan panjang memakai `SelectBox` (`ui/design/select.dart`), bukan button group. Komponen dinamai per peran tanpa prefix `App` (kecuali `AppHeader` yang sudah ada).
-- Mobile memakai **MVVM tanpa package state**: `data/` (`api_client.dart`, `auth_repository.dart`, `domain_repository.dart`, `models.dart` + `models/`), `viewmodels/` (`AppViewModel`, `scope.dart`), `utils/format.dart`, dan `ui/` (`routes.dart`, `screen_shell.dart`, `design/`, `overlays/`, `screens/`). View tidak mengubah repository langsung.
-- Error domain ditampilkan sebagai floating overlay toast global (`DomainErrorToast` di `MaterialApp.builder`) yang auto-dismiss 3,5 detik dan tetap terlihat di atas modal bottom sheet (`BottomDrawer`). Umpan balik sukses memakai `SuccessToast` global (auto-dismiss 2,5 detik) dari `vm.toast`.
-- Semua tombol aksi (`Simpan`, `Tambah`, `Ubah`, `Hapus`, `Batal`, `Tandai & potong`, `Keluar`) **wajib pop-up in-page** (`showBottomDrawer` / `showAppPopup` dengan `SheetScaffold` atau `ConfirmDialog`), bukan `pushNamed` ke route halaman/overlay baru; setelah aksi berhasil, tetap di halaman yang sama dengan toast + data ter-update. `showAppPopup` wajib membungkus konten dalam `Material(type: MaterialType.transparency)` dengan scrim semi-transparan agar halaman induk tetap terlihat dan tidak memicu error `No Material widget found`. Hanya perubahan sesi/auth (logout, reset password, verifikasi email atas permintaan) yang boleh reset route.
-- Drawer `Tambah bahan` menyediakan pencarian katalog inline berbasis kunci kanonik dan menampilkan satuan konversi yang didukung server (`available_units`).
-- `MealPlan` membedakan `status = active` dan `status = draft`: `Simpan rencana` menyimpan/mempromosikan ke `active` (`Rencana tersimpan`), `Simpan draf` menyimpan ke `draft` (`Draf tersimpan`), dan tab `Rencana` memakai segmen `Aktif · Draf · Selesai` di halaman yang sama. Tombol mutasi wajib memakai guard anti klik ganda (`_runExclusive` + `NeuButton.busy`).
-- `Profil` hanya berisi kartu akun (→ sheet `Ubah profil`), `Riwayat masak`, `Akun & keamanan`, `Tentang normalisasi`, dan `Keluar`; tidak mengulang `Resep favorit` (tab `Resep`) maupun `Stok` (dari `Beranda`).
-- Nama bahan dikenali lewat kunci kanonik (huruf kecil tanpa spasi) + alias katalog: `Madu`, `madu`, `M adu` adalah satu bahan. Satuan tanpa konversi (mis. `botol`) tetap ditampilkan apa adanya dan tidak diubah ke liter; stok multi-satuan dikelompokkan per bahan (`PantryGroup`) dengan nilai asli + satuan dasar berdampingan.
-- Status bar (jam/sinyal/baterai) dan home indicator **tidak digambar** — disediakan perangkat saat di-run.
-- Tidak ada chip kategori makan, chip filter/status stok, ikon filter di search, maupun tombol Simpan/bookmark. Favorit (hati) tetap aktif dengan daftar di `Resep favorit`. Estimasi kedaluwarsa sudah dihapus: jangan tampilkan tanggal beli, tanggal pasti, `shelf_life_days`, atau pengingat kedaluwarsa.
-- Field email/kata sandi auth terhubung ke server; teks contoh hanya placeholder. Normalisasi alias nama (`baput` → `Bawang putih`) berlaku saat input stok; `Rencana` menampilkan pengingat jadwal masak harian.
-- Jangan memakai warna/typography di luar token design tanpa alasan yang dicatat.
+- Pattern: **MVVM without a state-management package**.
+- `data/` contains API client, repositories, models, and local stores.
+- `viewmodels/` contains `AppViewModel` (`ChangeNotifier`) and scope wiring.
+- `ui/` contains routes, screens, design components, and overlays.
+- Views do not mutate repositories directly.
 
-## Tech Stack & Rejected Alternatives
+### Navigation & Auth Gate
 
-Dipakai:
+- Splash is the entry screen and shows: `Masuk`, `Daftar`, `Jelajahi dulu tanpa akun`.
+- Browse-first: catalog/recipes/recommendations/detail/about can be opened without an account.
+- First write action (add/edit/delete pantry, save plan, mark cooked, favorite) must route to `Masuk` (not a sheet/drawer). After login/register, return to the original page and continue the pending action.
+- Auth/session changes (logout, reset password, email verification flows as required) may reset routes.
 
-- Backend: Python 3.12+, FastAPI, SQLAlchemy 2.0 async, Alembic, asyncpg, Pydantic v2/pydantic-settings, uv.
-- Auth: custom di `server/` (opaque session token, Argon2id, tabel di schema `auth`).
-- Database: Neon PostgreSQL 18.7.
-- Mobile: Flutter/Dart (MVVM: Model + `ChangeNotifier` ViewModel + View `InheritedNotifier` + `MaterialApp.routes` di `ui/routes.dart`; terhubung ke API auth & domain server).
-- Test: pytest + pytest-asyncio + httpx.
+### UI Rules
 
-Ditolak / ditunda (jangan dihidupkan lagi tanpa keputusan user):
+- Follow `docs/design.md`: canvas `#FAF1E8`, honey action `#F2C96B`, terracotta `#A8442F` for warnings only, 24px card radius, one yellow primary action per screen.
+- Bottom nav has 4 items: `Beranda · Resep · Rencana · Profil`. `Beranda` is the first screen after login (greeting + 3 closest recipe recommendations + missing ingredients + `Sisa stokmu` summary, max 6 rows). `Dapur` (`Stok`) is not a tab; open it from `Beranda` for full stock list.
+- Stock search is inline and filters only the current account's stock; global catalog search is only in the `Tambah bahan` drawer. Stock sort ASC/DESC is inside the search field (comparison uses base unit).
+- Quick forms such as `Tambah bahan` open as a drawer (`BottomDrawer` in `ui/design/drawer.dart`), not a new route; long choices use `SelectBox` (`ui/design/select.dart`), not button groups.
+- Component naming follows role (no `App` prefix), except `AppHeader` which already exists.
+- Domain errors are shown as a global floating overlay toast (`DomainErrorToast` in `MaterialApp.builder`), auto-dismiss 3.5s, and must remain visible above modal bottom sheets (`BottomDrawer`). Success feedback uses global `SuccessToast` (auto-dismiss 2.5s) from `vm.toast`.
+- All action buttons (`Simpan`, `Tambah`, `Ubah`, `Hapus`, `Batal`, `Tandai & potong`, `Keluar`) must use in-page popups (`showBottomDrawer` / `showAppPopup` with `SheetScaffold` or `ConfirmDialog`), not `pushNamed` to a new page/overlay route. After a successful action, stay on the same page with toast + refreshed data.
+- `showAppPopup` must wrap content in `Material(type: MaterialType.transparency)` with a semi-transparent scrim so the parent page remains visible and to avoid `No Material widget found`.
+- `MealPlan` distinguishes `status = active` and `status = draft`: `Simpan rencana` saves/promotes to `active` (`Rencana tersimpan`), `Simpan draf` saves to `draft` (`Draf tersimpan`), and the `Rencana` tab uses `Aktif · Draf · Selesai` segments on the same page.
+- Mutation buttons must prevent double taps while a request is in flight (`_runExclusive` + `NeuButton.busy`).
+- `Profil` contains only account card (→ `Ubah profil` sheet), `Riwayat masak`, `Akun & keamanan`, `Tentang normalisasi`, and `Keluar`; do not duplicate `Resep favorit` (Recipes tab) or `Stok` (from `Beranda`).
+- Status bar (clock/signal/battery) and home indicator are not drawn by the app.
+- No meal-category chips, stock filter/status chips, filter icon in search, or save/bookmark button. Favorite (heart) remains active with list in `Resep favorit`.
+- Expiry estimation is removed: do not show purchase date, exact expiry date, `shelf_life_days`, or expiry reminders.
+- Auth email/password fields are connected to the server; example text is placeholder only. Alias normalization (`baput` → `Bawang putih`) applies on pantry input; `Rencana` shows daily cooking reminders.
 
-- Backend TypeScript/ElysiaJS/Hono untuk saat ini.
-- Better Auth sebagai dependensi (hanya referensi desain MIT).
-- Pindah database ke Supabase/IdP managed sebagai default.
-- JWT access/refresh untuk sesi kita sendiri (dipilih opaque token).
-- 2FA/passkey, web app, iOS, fitur sosial, ML/embedding di MVP.
+## Server Architecture
+
+- `app/main.py` is wiring only: router, exception handler, app factory.
+- `app/api/router.py` composes domain routers. Auth prefix: `/auth`.
+- Backend domain vertical slice: `api/routes` → `services` → `repositories` → `models`, with `schemas` as contracts. Auth may use services/repositories as needed. Do not put business logic in routes or raw queries in routes.
+- App errors use `AppError` (`app/core/exceptions.py`) and are converted to JSON envelope `{"error": {"code", "message", "details"}}`.
+- Session dependency: `get_session`. Auth dependency: `get_auth_context` (`app/core/deps.py`).
+- Python code has no docstrings/explanatory comments. Exception: keep Alembic-generated boilerplate comments in migration files.
 
 ## API, Auth, RBAC & Scoping
 
-- Auth memakai bearer token: `Authorization: Bearer <token>`. Token opaque, hanya hash SHA-256 yang disimpan di `auth.sessions.token_hash`.
-- Tabel auth ada di schema `auth`: `users`, `accounts`, `sessions`, `verifications`. Nama tabel tanpa prefix `auth_`.
-- Password ada di `auth.accounts` (`provider = 'credential'`, `provider_account_id = user.id`), bukan di `auth.users`.
-- Endpoint auth: `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/logout-all`, `/auth/session`, `/auth/sessions`, `/auth/sessions/revoke`, `/auth/email-verification/request`, `/auth/email-verification/verify`, `/auth/magic-link/request`, `/auth/magic-link/verify`, `/auth/otp/request`, `/auth/otp/verify`, `/auth/google/authorize`, `/auth/google/callback`, `/auth/google/exchange`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/password/change`.
-- Sesi: sliding expiry (`SESSION_EXPIRE_DAYS`), absolute cap (`SESSION_ABSOLUTE_DAYS`), refresh tiap `SESSION_UPDATE_AGE_HOURS`, revoke saat reset/ganti password.
-- Token verifikasi berada di `auth.verifications` dengan `purpose` (`email_verification`, `magic_link`, `password_reset`, `otp_sign_in`, `otp_email_verification`, `oauth_state`, `oauth_code`), `attempts`, dan `consumed_at`. Selalu konsumsi atomik (`SELECT ... FOR UPDATE`) dan anggap `null` = gagal.
-- OAuth Google: PKCE S256, state sekali pakai, `id_token` diverifikasi RS256 + issuer + audience. App menerima one-time code lalu menukarnya jadi bearer session.
-- Alur auth mobile: email/password untuk registrasi dan login; registrasi mengirim OTP untuk verifikasi email. OTP hanya dipakai untuk verifikasi email, bukan login. Google OAuth membuat sesi langsung tanpa password credential lokal.
-- Lupa password mengirim tautan reset sekali pakai ke deep link `dapurkos://auth/reset-password`; password baru disimpan lewat `/auth/password/reset` dan semua sesi dicabut. Saat sudah login, ganti password memakai password saat ini lewat `/auth/password/change`.
-- Mobile sengaja tidak menyediakan magic link sign-in atau OTP sign-in. Endpoint tersebut tetap ada di server, tetapi bukan bagian dari flow auth mobile.
-- Rate limit di endpoint auth: per IP + email. Dev in-memory; produksi multi-instance butuh Redis/DB (belum diputuskan).
-- Scoping: setiap endpoint domain wajib memakai `AuthContext.user` dan tidak boleh menerima `user_id` dari client.
+- Auth uses bearer tokens: `Authorization: Bearer <token>`. Tokens are opaque; only SHA-256 hash is stored in `auth.sessions.token_hash`.
+- Auth tables are in schema `auth`: `users`, `accounts`, `sessions`, `verifications`. Table names have no `auth_` prefix.
+- Passwords are stored in `auth.accounts` (`provider = 'credential'`, `provider_account_id = user.id`), not in `auth.users`.
+- Auth endpoints: `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/logout-all`, `/auth/session`, `/auth/sessions`, `/auth/sessions/revoke`, `/auth/email-verification/request`, `/auth/email-verification/verify`, `/auth/magic-link/request`, `/auth/magic-link/verify`, `/auth/otp/request`, `/auth/otp/verify`, `/auth/google/authorize`, `/auth/google/callback`, `/auth/google/exchange`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/password/change`.
+- Sessions: sliding expiry (`SESSION_EXPIRE_DAYS`), absolute cap (`SESSION_ABSOLUTE_DAYS`), refresh every `SESSION_UPDATE_AGE_HOURS`, revoke on reset/change password.
+- Verification tokens live in `auth.verifications` with `purpose` (`email_verification`, `magic_link`, `password_reset`, `otp_sign_in`, `otp_email_verification`, `oauth_state`, `oauth_code`), `attempts`, and `consumed_at`. Always consume atomically (`SELECT ... FOR UPDATE`) and treat `null` as failure.
+- Google OAuth: PKCE S256, one-time state, `id_token` verified with RS256 + issuer + audience. The app receives a one-time code and exchanges it for a bearer session.
+- Mobile auth flow: email/password for register and login; register sends OTP for email verification. OTP is only for email verification, not sign-in. Google OAuth creates a session directly without a local password credential.
+- Forgot password sends a one-time reset link to deep link `dapurkos://auth/reset-password`; the new password is stored via `/auth/password/reset` and all sessions are revoked. When logged in, password change uses current password via `/auth/password/change`.
+- Mobile intentionally does not provide magic-link sign-in or OTP sign-in. Those endpoints remain on the server but are not part of the mobile auth flow.
+- Auth rate limiting: per IP + email. Dev is in-memory; multi-instance production needs Redis/DB (not decided).
+- Scoping: every domain endpoint must use `AuthContext.user` and must never accept `user_id` from the client.
 
-## Data Fetching, Tables & Cache Policy
+## Data, Sync & Cache Policy
 
-- Auth & domain mobile memakai API server melalui Dio bersama (`mobile/lib/data/api_client.dart`, `auth_repository.dart`, `domain_repository.dart`); bearer token disimpan di `flutter_secure_storage`, dan deep link reset/OAuth memakai `dapurkos://auth`. URL API dapat diatur lewat `--dart-define=API_BASE_URL=...` dengan default emulator Android `http://10.0.2.2:8000` (`http://localhost:8000` di web).
-- Profil auth memakai `GET/PATCH /users/me`; perubahan email meminta OTP verifikasi ke alamat baru. Seluruh domain (ingredients, pantry, recipes/recommendations/featured/favorites, meal-plans, cooked-logs) sudah terhubung ke FastAPI.
-- Server tidak memakai cookie/cookie cache. Setiap request bearer divalidasi ke database.
-- Tidak ada cache layer di MVP. Jangan menambah Redis untuk cache tanpa kebutuhan yang jelas.
-- Response list domain harus scoped per user; jangan pernah mengembalikan data akun lain.
-- Rate limiter menyimpan hitungan di memori proses dan dibatasi jumlah entri; jangan dijadikan satu-satunya kontrol produksi.
+- Mobile auth/domain uses the server API through shared Dio setup (`mobile/lib/data/api_client.dart`, `auth_repository.dart`, `domain_repository.dart`); bearer token is stored in `flutter_secure_storage`, and reset/OAuth deep links use `dapurkos://auth`.
+- API base URL can be set with `--dart-define=API_BASE_URL=...`; default Android emulator is `http://10.0.2.2:8000` (`http://localhost:8000` on web).
+- Auth profile uses `GET/PATCH /users/me`; email change requires OTP verification to the new address.
+- All domain features (ingredients, pantry, recipes/recommendations/featured/favorites, meal-plans, cooked-logs) are connected to FastAPI.
+- Server does not use cookie/cookie cache. Each bearer request is validated against the database.
+- No cache layer in MVP. Do not add Redis for caching without a clear need.
+- Domain list responses must be user-scoped; never return another account's data.
+- The rate limiter stores counters in process memory and caps entry count; do not treat it as the only production control.
 
 ## Offline Mode (SQLite Snapshot + Outbox)
 
-- Server tetap *source of truth*. SQLite di HP (`mobile/lib/data/local/` → `dapur_kos.db`, sandbox privat aplikasi) hanya **snapshot baca + antrean tulis sementara**, bukan arbiter data.
-- `SnapshotStore` menyimpan katalog (`catalog`) dan data user terakhir per `user_id` (`user_snapshot`) sebagai JSON mentah server; `CatalogSnapshotService` refresh `/ingredients` (global) + `/recipes` paginated saat online, gagal → salinan lama utuh. `meta` menyimpan `last_synced_at`, `user_id`, `schema_version`.
-- `OutboxStore.commitWithSnapshot()` menulis update snapshot + operasi delta (`client_request_id` UUID) dalam **satu transaksi SQLite** → UI berubah 0 ms. `SyncService` flush **FIFO single-flight**, kirim header `X-Client-Request-Id`, re-konsiliasi `tempId → serverId` via `replaceTempIds`, lalu **satu pull `server-wins`** di akhir.
-- 401 saat flush: token dibersihkan, outbox **tidak dihapus**, gate route `Masuk` dipakai ulang; setelah login antrean lanjut otomatis. Logout / reset password / ganti akun membersihkan snapshot user, bukan outbox.
-- Field turunan (`score`, `quantity_base`, `status`, `missing_ingredients`, `simulation`) dihitung server; **jangan porting logika normalisasi/pemotongan stok ke Dart**. `markCooked` offline langsung mencatat log, angka stok menyusul setelah flush/pull.
-- Status sinkron satu baris halus di `ScreenShell` **hanya saat ada yang perlu diketahui user**: *"N perubahan menunggu sinkron"* bila antrean pending, *"Belum tersinkron"* bila restore sesi tertunda; **tidak ada baris permanen saat kondisi normal**, tanpa chip/warna baru.
-- Splash menampilkan `Masuk`, `Daftar`, `Jelajahi dulu tanpa akun`; aksi tulis pertama mengarah ke **route `Masuk`** (bukan sheet). Tombol primary 48 / secondary 44, satu aksen kuning per layar.
+- Server remains the _source of truth_. SQLite on device (`mobile/lib/data/local/` → `dapur_kos.db`, private app sandbox) is only a **read snapshot + temporary write outbox**, not a data arbiter.
+- `SnapshotStore` stores catalog (`catalog`) and latest per-user data (`user_snapshot`) as raw server JSON; `CatalogSnapshotService` refreshes `/ingredients` (global) + paginated `/recipes` when online; on failure, the old snapshot remains intact. `meta` stores `last_synced_at`, `user_id`, `schema_version`.
+- `OutboxStore.commitWithSnapshot()` writes snapshot update + delta operation (`client_request_id` UUID) in **one SQLite transaction** → UI updates in 0 ms. `SyncService` flushes **FIFO single-flight**, sends `X-Client-Request-Id`, reconciles `tempId → serverId` via `replaceTempIds`, then performs **one server-wins pull** at the end.
+- On 401 during flush: clear token, **do not delete outbox**, reuse the `Masuk` route gate; after login, queue continues automatically. Logout/reset password/account switch clears user snapshot, not the outbox.
+- Derived fields (`score`, `quantity_base`, `status`, `missing_ingredients`, `simulation`) are computed by the server; **do not port normalization/stock-deduction logic to Dart**. Offline `markCooked` records the log immediately; stock numbers catch up after flush/pull.
+- Sync status is a subtle single line in `ScreenShell` **only when the user needs to know**: _"N perubahan menunggu sinkron"_ when there are pending outbox items, _"Belum tersinkron"_ when session restore is pending; **no permanent status line in normal condition**, no new chips/colors.
+- Splash shows `Masuk`, `Daftar`, `Jelajahi dulu tanpa akun`; the first write action goes to the `Masuk` route (not a sheet). Primary button 48 / secondary 44, one yellow accent per screen.
 
-## Database, ERD & Migrations
+## Database & Migrations
 
-- Database: Neon Postgres 18.7. `DATABASE_URL` di `server/.env` (jangan commit, jangan print).
-- Schema: `auth` untuk identitas/sesi; `public` untuk katalog dan tabel domain. `alembic_version` tetap di `public`.
-- PK UUIDv7 (`app/core/ids.py`). Waktu pakai `timestamptz`. Jumlah bahan `Numeric(10,3)`.
-- Foreign key memakai objek tabel (`ForeignKey(User.id)`), bukan string `auth.users.id`.
-- Naming convention Alembic ada di `app/core/db.py` (`ix_<table>_<column>`, `fk_<table>_<column>_<referred>`, dst).
-- Model wajib diimpor di `app/models/__init__.py` agar Alembic melihatnya.
-- Alur migrasi: ubah model → `uv run alembic revision --autogenerate -m "..."` → review file → `uv run alembic upgrade head` → `uv run alembic check`.
-- Jangan mengedit migrasi yang sudah diterapkan di DB. Buat migrasi baru.
-- Seed katalog dijalankan terpisah dari migrasi dengan `uv run python -m app.seed`. Seed hanya mengisi data bersama; akun wajib dibuat melalui `/auth/register` dan tidak pernah dibuat oleh seed.
+- Database: Neon Postgres 18.7. `DATABASE_URL` is in `server/.env` (never commit, never print).
+- Schemas: `auth` for identity/sessions; `public` for catalog and domain tables. `alembic_version` stays in `public`.
+- Primary keys use UUIDv7 (`app/core/ids.py`). Time uses `timestamptz`. Ingredient quantities use `Numeric(10,3)`.
+- Foreign keys use table objects (`ForeignKey(User.id)`), not string `auth.users.id`.
+- Alembic naming convention is in `app/core/db.py` (`ix_<table>_<column>`, `fk_<table>_<column>_<referred>`, etc.).
+- Models must be imported in `app/models/__init__.py` so Alembic can see them.
+- Migration flow: change model → `uv run alembic revision --autogenerate -m "..."` → review file → `uv run alembic upgrade head` → `uv run alembic check`.
+- Never edit a migration that has already been applied to a DB. Create a new migration.
+- Catalog seed runs separately from migrations with `uv run python -m app.seed`. Seed only fills shared data; accounts must be created via `/auth/register` and are never created by seed.
 
 ## Environment Variables
 
-Ada di `server/.env.example`; salin ke `server/.env`.
+Defined in `server/.env.example`; copy to `server/.env`.
 
-- `DATABASE_URL` — connection string Neon/PostgreSQL (wajib).
-- `DB_ECHO` — log SQL (default false).
-- `SESSION_EXPIRE_DAYS`, `SESSION_ABSOLUTE_DAYS`, `SESSION_UPDATE_AGE_HOURS` — kebijakan sesi.
+- `DATABASE_URL` — Neon/PostgreSQL connection string (required).
+- `DB_ECHO` — SQL logging (default false).
+- `SESSION_EXPIRE_DAYS`, `SESSION_ABSOLUTE_DAYS`, `SESSION_UPDATE_AGE_HOURS` — session policy.
 - `EMAIL_VERIFICATION_EXPIRE_MINUTES`, `MAGIC_LINK_EXPIRE_MINUTES`, `OTP_EXPIRE_MINUTES`, `OTP_MAX_ATTEMPTS`, `PASSWORD_RESET_EXPIRE_MINUTES`.
 - `EMAIL_BACKEND` (`console`/`resend`), `RESEND_API_KEY`, `EMAIL_FROM`.
 - `MOBILE_DEEP_LINK_BASE` — default `dapurkos://auth`.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`.
 
-Jangan pernah menampilkan isi `.env` di chat/log.
+Never show `.env` contents in chat/logs.
 
 ## Performance, Loading & Error States
 
-- Semua I/O database async; jangan memblokir event loop. Argon2 dijalankan via threadpool.
-- Query wajib dibatasi (pagination/limit) saat menyentuh data user.
-- Timeout pada panggilan keluar (`httpx`, 10 detik).
-- Error auth seragam: jangan membedakan "email tidak ada" dan "password salah".
-- Status: `400` token/kode invalid, `401` kredensial/sesi invalid, `409` email sudah terdaftar, `429` rate limit (+ `Retry-After`), `503` OAuth belum dikonfigurasi.
-- Endpoint domain server dan integrasi repository mobile sudah tersedia untuk pantry, resep/rekomendasi/favorit, meal plan, cooked log, dan profil.
-- Mobile wajib punya state loading/error/empty untuk request auth dan domain (loading bar + toast error overlay + empty state); jangan menampilkan spinner tanpa batas.
+- All DB I/O is async; do not block the event loop. Argon2 runs via threadpool.
+- Queries must be bounded (pagination/limit) when touching user data.
+- Outbound calls use timeouts (`httpx`, 10 seconds).
+- Auth errors are uniform: do not distinguish "email not found" vs "wrong password".
+- Status codes: `400` invalid token/code, `401` invalid credentials/session, `409` email already registered, `429` rate limit (+ `Retry-After`), `503` OAuth not configured.
+- Server domain endpoints and mobile repository integration are available for pantry, recipes/recommendations/favorites, meal plans, cooked logs, and profile.
+- Mobile must have loading/error/empty states for auth and domain requests (loading bar + error toast overlay + empty state); do not show an unbounded spinner.
 
-## Anti-Patterns (Strict Do / Don't)
+## Common Mistakes to Avoid
 
-Do:
+**Do:**
 
-- Baca `docs/`, plan, dan `git status` dulu sebelum mengubah apa pun.
-- Jaga perubahan tetap kecil dan sesuai struktur `api/routes` → `services` → `models`.
-- Pakai `AppError` untuk error domain; validasi input di Pydantic.
-- Hash semua token sebelum disimpan; bandingkan OTP dengan `hmac.compare_digest`.
-- Jalankan `uv run pytest` dan `alembic check` sebelum commit.
-- Hormati pekerjaan belum commit milik user; jangan hapus atau timpa.
+- Read `AGENTS.md`, relevant docs, and `git status` before changing anything.
+- Keep changes small and aligned with the `api/routes` → `services` → `models` structure.
+- Use `AppError` for domain errors; validate input in Pydantic.
+- Hash all tokens before storing; compare OTP with `hmac.compare_digest`.
+- Run `uv run pytest` and `uv run alembic check` before committing server changes.
+- Respect existing uncommitted user work; do not delete or overwrite it.
 
-Don't:
+**Don't:**
 
-- Jangan memutuskan sendiri pertanyaan produk/desain yang masih terbuka; tanya user.
-- Jangan menambah tabel/schema domain sebelum auth selesai (arahan user).
-- Jangan menulis docstring/komentar penjelas di file Python baru; boilerplate Alembic tetap.
-- Jangan menyimpan token/password plaintext di DB, log, atau URL log.
-- Jangan memakai JWT untuk sesi kita sendiri atau beralih ke scrypt/bcrypt.
-- Jangan memberi prefix `auth_` pada nama tabel di schema `auth`.
-- Jangan memakai `D:\` atau path lama; disk sekarang hanya `C:`.
-- Jangan meng-commit `.env`, `.venv`, atau artefak build.
+- Do not decide open product/design questions on your own; ask the user.
+- Do not add domain tables/schema before auth is finished (user direction).
+- Do not write docstrings/explanatory comments in new Python files; keep Alembic boilerplate.
+- Do not store plaintext tokens/passwords in DB, logs, or logged URLs.
+- Do not use JWT for our own sessions or switch to scrypt/bcrypt.
+- Do not add `auth_` prefix to table names in the `auth` schema.
+- Do not use `D:\` or old paths; current disk is `C:` only.
+- Do not commit `.env`, `.venv`, or build artifacts.
+- Do not promise "sync is always instant to server". The promise is: **instant UI (0ms), best-effort background sync, honest status**.
+- Do not add CRDT, event sourcing, E2EE, or heavy observability without a real need.
+- Do not add admin RBAC without an explicit user decision.

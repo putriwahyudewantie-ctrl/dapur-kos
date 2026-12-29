@@ -115,6 +115,7 @@ class ConfirmDialog extends StatelessWidget {
   final VoidCallback? onSecondary;
   final VoidCallback? onPrimary;
   final bool dangerPrimary;
+  final bool primaryAccent;
 
   const ConfirmDialog({
     super.key,
@@ -125,6 +126,7 @@ class ConfirmDialog extends StatelessWidget {
     this.onSecondary,
     this.onPrimary,
     this.dangerPrimary = false,
+    this.primaryAccent = false,
   });
 
   @override
@@ -168,7 +170,15 @@ class ConfirmDialog extends StatelessWidget {
                         children: [
                           Expanded(child: NeuButton(secondary, primary: false, height: 44, onTap: onSecondary ?? () => Navigator.of(context).pop())),
                           const SizedBox(width: 10),
-                          Expanded(child: NeuButton(primary, primary: false, height: 44, dangerText: dangerPrimary, onTap: onPrimary)),
+                          Expanded(
+                            child: NeuButton(
+                              primary,
+                              primary: primaryAccent,
+                              height: primaryAccent ? 48 : 44,
+                              dangerText: dangerPrimary,
+                              onTap: onPrimary,
+                            ),
+                          ),
                         ],
                       ),
                     ],
