@@ -185,6 +185,23 @@ class OutboxStore {
     );
   }
 
+  Future<void> replaceTempIds(String userId, String tempId, String serverId) async {
+    final db = await _db.open();
+    await db.transaction((txn) async {
+      await txn.rawUpdate(
+        'UPDATE outbox SET path = replace(path, ?, ?), '
+        'payload_json = replace(payload_json, ?, ?) '
+        'WHERE user_id = ? AND status = ?',
+        [tempId, serverId, tempId, serverId, userId, 'pending'],
+      );
+      await txn.rawUpdate(
+        'UPDATE user_snapshot SET payload_json = replace(payload_json, ?, ?) '
+        'WHERE user_id = ?',
+        [tempId, serverId, userId],
+      );
+    });
+  }
+
   Future<void> clearUser(String userId) async {
     final db = await _db.open();
     await db.delete(

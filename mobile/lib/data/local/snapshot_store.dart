@@ -152,6 +152,15 @@ class SnapshotStore {
     );
   }
 
+  Future<void> clearMeta(String key) async {
+    final db = await _db.open();
+    await db.delete(
+      LocalDatabase.tableMeta,
+      where: 'key = ?',
+      whereArgs: [key],
+    );
+  }
+
   Future<DateTime?> lastSyncedAt() async {
     final raw = await meta('last_synced_at');
     if (raw == null) return null;

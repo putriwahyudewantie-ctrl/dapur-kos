@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
@@ -18,30 +19,45 @@ class DapurKosApp extends StatefulWidget {
   State<DapurKosApp> createState() => _DapurKosAppState();
 }
 
-class _DapurKosAppState extends State<DapurKosApp> {
+class _DapurKosAppState extends State<DapurKosApp> with WidgetsBindingObserver {
   late final AppViewModel _viewModel = widget.viewModel ?? AppViewModel();
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final Completer<void> _ready = Completer<void>();
   late final AppLinks _appLinks;
   StreamSubscription<Uri>? _linkSubscription;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _appLinks = AppLinks();
     _linkSubscription = _appLinks.uriLinkStream.listen((uri) async {
       await _ready.future;
       await _handleAuthLink(uri);
     });
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((results) {
+      if (widget.viewModel == null && !results.contains(ConnectivityResult.none)) {
+        unawaited(_viewModel.syncNow());
+        unawaited(_viewModel.refreshCatalogSnapshot());
+      }
+    });
     _initialize();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.viewModel == null) {
+      unawaited(_viewModel.syncNow());
+      unawaited(_viewModel.refreshCatalogSnapshot());
+    }
   }
 
   Future<void> _initialize() async {
     _ready.complete();
     if (widget.viewModel == null) {
-      unawaited(
-        _viewModel.loadSnapshot().then((_) => _viewModel.refreshCatalogSnapshot()),
-      );
+      await _viewModel.loadSnapshot();
+      unawaited(_viewModel.refreshCatalogSnapshot());
     }
     if (await _viewModel.hasToken()) {
       unawaited(_viewModel.restoreSession());
@@ -67,7 +83,9 @@ class _DapurKosAppState extends State<DapurKosApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _linkSubscription?.cancel();
+    _connectivitySubscription?.cancel();
     super.dispose();
   }
 

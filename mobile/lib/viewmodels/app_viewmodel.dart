@@ -9,8 +9,10 @@ import '../data/auth_repository.dart';
 import '../data/catalog_snapshot_service.dart';
 import '../data/domain_repository.dart';
 import '../data/local/local_database.dart';
+import '../data/local/outbox_store.dart';
 import '../data/local/snapshot_store.dart';
 import '../data/models.dart';
+import '../data/sync_service.dart';
 
 class PantryGroup {
   final String key;
@@ -29,8 +31,11 @@ class AppViewModel extends ChangeNotifier {
   late final DomainRepository _domain;
   LocalDatabase? _localDatabase;
   SnapshotStore? _snapshotStore;
+  OutboxStore? _outboxStore;
   CatalogSnapshotService? _catalogSnapshotService;
+  SyncService? _syncService;
   bool _ownsLocalDatabase = false;
+  int _pendingSyncCount = 0;
 
   AppViewModel({
     AuthRepository? authRepository,
@@ -48,19 +53,25 @@ class AppViewModel extends ChangeNotifier {
     _authRepository.api.onUnauthorized = _handleUnauthorized;
   }
 
-  SnapshotStore get _snapshots {
-    if (_snapshotStore == null) {
-      if (_localDatabase == null) {
-        _localDatabase = LocalDatabase();
-        _ownsLocalDatabase = true;
-      }
-      _snapshotStore = SnapshotStore(_localDatabase!);
+  LocalDatabase get _localDb {
+    if (_localDatabase == null) {
+      _localDatabase = LocalDatabase();
+      _ownsLocalDatabase = true;
     }
-    return _snapshotStore!;
+    return _localDatabase!;
   }
+
+  SnapshotStore get _snapshots =>
+      _snapshotStore ??= SnapshotStore(_localDb);
+
+  OutboxStore get _outbox =>
+      _outboxStore ??= OutboxStore(_localDb, snapshotStore: _snapshots);
 
   CatalogSnapshotService get _catalogSnapshots =>
       _catalogSnapshotService ??= CatalogSnapshotService(_authRepository.api, _snapshots);
+
+  SyncService get _sync =>
+      _syncService ??= SyncService(_authRepository.api, _outbox, _snapshots);
 
   final Map<String, String> _draft = {};
   final Map<String, String> _errors = {};
@@ -178,6 +189,12 @@ class AppViewModel extends ChangeNotifier {
   bool get authBusy => _authBusy;
   bool get authRoutePending => _authRoutePending;
   bool get sessionRestorePending => _sessionRestorePending;
+  int get pendingSyncCount => _pendingSyncCount;
+  String? get syncStatusText {
+    if (_pendingSyncCount > 0) return '$_pendingSyncCount perubahan menunggu sinkron';
+    if (_sessionRestorePending) return 'Belum tersinkron';
+    return null;
+  }
   bool get domainLoading => _loadingCount > 0;
   String? get domainError => _domainError;
   bool get hasDomainRetry => _domainRetry != null;
@@ -370,12 +387,21 @@ class AppViewModel extends ChangeNotifier {
   Future<bool> _runExclusive(
     String key,
     Future<bool> Function() action, {
+    bool local = false,
     Future<void> Function()? retry,
   }) async {
     if (_busyActions.contains(key)) return false;
     _busyActions.add(key);
     notifyListeners();
     try {
+      if (local) {
+        try {
+          return await action();
+        } catch (_) {
+          _domainError = 'Perubahan belum tersimpan. Coba lagi.';
+          return false;
+        }
+      }
       return await runDomainAction(action, retry: retry);
     } finally {
       _busyActions.remove(key);
@@ -514,23 +540,163 @@ class AppViewModel extends ChangeNotifier {
     return updated;
   }
 
-  Future<bool> loadCatalog() => runDomainAction(() async {
-        final results = await Future.wait<dynamic>([
-          _domain.ingredients(),
-          _domain.recipes(),
-          _domain.recommendations(),
-          _domain.featuredRecipe(),
-        ]);
+  Future<void> loadUserSnapshot({String? userId}) async {
+    final target = userId ?? _currentUser?.id;
+    if (target == null) return;
+    try {
+      final pantry = await _snapshots.userList(target, SnapshotKind.pantry);
+      final plans = await _snapshots.userList(target, SnapshotKind.plans);
+      final cooked = await _snapshots.userList(target, SnapshotKind.cookedLogs);
+      final favorites = await _snapshots.userList(target, SnapshotKind.favorites);
+      final featured = await _snapshots.userMap(target, SnapshotKind.featured);
+      if (pantry != null) {
+        _pantry = pantry
+            .map((row) => PantryItem.fromJson(row as Map<String, dynamic>))
+            .toList();
+      }
+      if (plans != null) {
+        _plans = plans
+            .map((row) => MealPlan.fromJson(row as Map<String, dynamic>))
+            .toList();
+      }
+      if (cooked != null) {
+        _cookedLogs = cooked
+            .map((row) => CookedLog.fromJson(row as Map<String, dynamic>))
+            .toList();
+      }
+      if (favorites != null) {
+        _favoriteRecipes = favorites
+            .map((row) => RecipeSummary.fromJson(row as Map<String, dynamic>))
+            .toList();
+      }
+      if (featured != null) {
+        _featuredRecipe = RecipeSummary.fromJson(featured);
+      }
+      final active = _plans.where((p) => p.isActive).firstOrNull ?? _plans.firstOrNull;
+      if (active != null && _selectedPlanId == null) {
+        _selectedPlanId = active.id;
+        _editingPlanId = active.id;
+        _startDate = active.startDate;
+        _horizon = active.horizonDays;
+        _draftEntries = active.entries;
+        _simulation = active.simulation;
+      }
+      _selectedIngredientId ??= _pantry.firstOrNull?.id;
+      _selectedCookLogId ??= _cookedLogs.firstOrNull?.id;
+      _pendingSyncCount = await _outbox.countPending(target);
+      notifyListeners();
+    } catch (_) {}
+  }
 
-        _ingredients = results[0] as List<Ingredient>;
-        _recipes = results[1] as List<Recipe>;
-        _recommendations = results[2] as List<Recipe>;
-        _featuredRecipe = results[3] as RecipeSummary;
-        _simulation = const [];
-        _activeDay = null;
-        _selectedRecipeId ??= _recipes.firstOrNull?.id;
-        return true;
-      }, retry: loadCatalog);
+  Future<void> syncNow() async {
+    final userId = _currentUser?.id;
+    if (userId == null) return;
+    try {
+      await _sync.flush(userId, onUnauthorized: _handleSyncUnauthorized);
+      await loadUserSnapshot();
+    } catch (_) {}
+  }
+
+  void _handleSyncUnauthorized() {
+    final previousId = _currentUser?.id;
+    _authRepository.api.clearToken();
+    _currentUser = null;
+    _currentSession = null;
+    _sessionRestorePending = true;
+    _pendingWriteAction = () async {
+      await syncNow();
+      return true;
+    };
+    _authRoutePending = true;
+    _clearDomain();
+    if (previousId != null) {
+      unawaited(_outbox.countPending(previousId).then((count) {
+        _pendingSyncCount = count;
+        notifyListeners();
+      }).catchError((_) {}));
+    }
+    notifyListeners();
+  }
+
+  Future<List<dynamic>> _snapshotList(String kind) async {
+    final userId = _currentUser?.id;
+    if (userId == null) return const [];
+    return (await _snapshots.userList(userId, kind)) ?? const [];
+  }
+
+  Future<void> _commitLocal({
+    required Map<String, Object> snapshotWrites,
+    required OutboxEntry operation,
+  }) async {
+    final userId = _currentUser!.id;
+    await _outbox.commitWithSnapshot(
+      userId: userId,
+      snapshotWrites: snapshotWrites,
+      operation: operation,
+    );
+    await loadUserSnapshot();
+    notifyListeners();
+    unawaited(syncNow());
+  }
+
+  Map<String, dynamic> _optimisticPantry({
+    required String id,
+    required String name,
+    required String ingredientId,
+    required double quantity,
+    required String unit,
+    required String baseUnit,
+    required bool personal,
+  }) =>
+      {
+        'id': id,
+        'ingredient_id': ingredientId,
+        'name': name,
+        'quantity': quantity,
+        'unit': unit,
+        'quantity_base': quantity,
+        'base_unit': baseUnit,
+        'personal': personal,
+        'status': quantity <= 0 ? 'Habis' : 'Tersedia',
+      };
+
+  Map<String, dynamic> _summaryJson(RecipeSummary item) => {
+        'id': item.id,
+        'title': item.title,
+        'servings': item.servings,
+        'source_reference': item.sourceReference,
+        'favorite_count': item.favoriteCount,
+        'is_favorite': item.isFavorite,
+      };
+
+  Future<bool> _fetchCatalog() async {
+    final results = await Future.wait<dynamic>([
+      _domain.ingredients(),
+      _domain.recipes(),
+      _domain.recommendations(),
+      _domain.featuredRecipe(),
+    ]);
+
+    _ingredients = results[0] as List<Ingredient>;
+    _recipes = results[1] as List<Recipe>;
+    _recommendations = results[2] as List<Recipe>;
+    _featuredRecipe = results[3] as RecipeSummary;
+    _simulation = const [];
+    _activeDay = null;
+    _selectedRecipeId ??= _recipes.firstOrNull?.id;
+    return true;
+  }
+
+  Future<bool> loadCatalog() async {
+    if (_ingredients.isNotEmpty || _recipes.isNotEmpty) {
+      try {
+        return await _fetchCatalog();
+      } catch (_) {
+        return false;
+      }
+    }
+    return runDomainAction(_fetchCatalog, retry: loadCatalog);
+  }
 
   Future<void> restoreSession() async {
     try {
@@ -542,13 +708,18 @@ class AppViewModel extends ChangeNotifier {
       _currentUser = info.user;
       _currentSession = info.session;
       _sessionRestorePending = false;
+      unawaited(_snapshots.setMeta('user_id', info.user.id));
       if (!info.user.emailVerified) {
         _draft['email'] = info.user.email;
         _draft['otpPurpose'] = 'email-verification';
       }
       await loadDomain();
+      unawaited(syncNow());
     } on AuthFailure catch (failure) {
-      if (failure.code == null) _sessionRestorePending = true;
+      if (failure.code == null) {
+        _sessionRestorePending = true;
+        unawaited(loadUserSnapshot(userId: await _snapshots.meta('user_id')));
+      }
       if (failure.code != 'unauthorized' && failure.code != 'no_session') {
         _errors['startup'] = failure.message;
       }
@@ -629,11 +800,18 @@ class AppViewModel extends ChangeNotifier {
     _sessionRestorePending = false;
     _toast = '';
     try {
+      await _snapshots.setMeta('user_id', user.id);
+    } catch (_) {}
+    try {
       _currentSession = (await _authRepository.sessionInfo()).session;
     } catch (_) {
       _currentSession = null;
     }
-    await loadDomain();
+    try {
+      await loadDomain();
+    } catch (_) {}
+    await loadUserSnapshot();
+    unawaited(syncNow());
     notifyListeners();
   }
 
@@ -674,8 +852,16 @@ class AppViewModel extends ChangeNotifier {
         newPassword: draft('password'),
       );
       await _authRepository.clearToken();
+      final previousId = _currentUser?.id;
+      if (previousId != null) {
+        try {
+          await _snapshots.clearUser(previousId);
+          await _snapshots.clearMeta('user_id');
+        } catch (_) {}
+      }
       _currentUser = null;
       _currentSession = null;
+      _pendingSyncCount = 0;
       _clearDomain();
       unawaited(loadCatalog());
       _toast = 'Kata sandi diperbarui. Silakan masuk.';
@@ -832,8 +1018,16 @@ class AppViewModel extends ChangeNotifier {
       await _authRepository.revokeSession(id);
       if (id == _currentSession?.id) {
         await _authRepository.clearToken();
+        final previousId = _currentUser?.id;
+        if (previousId != null) {
+          try {
+            await _snapshots.clearUser(previousId);
+            await _snapshots.clearMeta('user_id');
+          } catch (_) {}
+        }
         _currentUser = null;
-        _clearDomain();
+        _pendingSyncCount = 0;
+          _clearDomain();
         unawaited(loadCatalog());
       }
       await loadSessions();
@@ -847,45 +1041,36 @@ class AppViewModel extends ChangeNotifier {
   }
 
   Future<void> logout({bool allSessions = false}) async {
+    final previousId = _currentUser?.id;
     try {
       await _authRepository.logout(allSessions: allSessions);
     } catch (_) {}
+    if (previousId != null) {
+      try {
+        await _snapshots.clearUser(previousId);
+        await _snapshots.clearMeta('user_id');
+      } catch (_) {}
+    }
     _currentUser = null;
     _currentSession = null;
     _sessions = const [];
     _sessionRestorePending = false;
+    _pendingSyncCount = 0;
     _clearDomain();
     unawaited(loadCatalog());
     notifyListeners();
   }
 
-  void _upsertPantry(PantryItem item) {
-    final index = _pantry.indexWhere((existing) => existing.id == item.id);
-    if (index == -1) {
-      _pantry = [..._pantry, item];
-    } else {
-      _pantry = [
-        for (var i = 0; i < _pantry.length; i++)
-          i == index ? item : _pantry[i],
-      ];
-    }
-  }
-
-  Future<void> _refreshDerivedDomain() async {
-    final results = await Future.wait<dynamic>([
-      _domain.recipes(),
-      _domain.recommendations(),
-      _domain.previewPlan(
+  Future<void> _tryPreview() async {
+    try {
+      _simulation = await _domain.previewPlan(
         MealPlanPreviewRequest(
           startDate: _startDate,
           horizonDays: _horizon,
           entries: _draftEntries,
         ),
-      ),
-    ]);
-    _recipes = results[0] as List<Recipe>;
-    _recommendations = results[1] as List<Recipe>;
-    _simulation = results[2] as List<PlanDay>;
+      );
+    } catch (_) {}
   }
 
   Future<bool> addPantryItem() {
@@ -898,20 +1083,52 @@ class AppViewModel extends ChangeNotifier {
           notifyListeners();
           return false;
         }
-        final created = await _domain.addPantry(
-          PantryCreate(
-            name: draft('name').trim(),
-            quantity: parsed,
-            unit: draft('unit').trim(),
-            personal: draft('personal') == 'true',
-          ),
+        final body = PantryCreate(
+          name: draft('name').trim(),
+          quantity: parsed,
+          unit: draft('unit').trim(),
+          personal: draft('personal') == 'true',
         );
-        _upsertPantry(created);
-        _selectedIngredientId = created.id;
-        if (!created.personal) await _refreshDerivedDomain();
-        _toast = 'Stok tersimpan · ${created.name} ${formatAmountUnit(created.quantity, created.unit)}';
+        final op = OutboxEntry.create(
+          userId: _currentUser!.id,
+          method: 'POST',
+          path: '/pantry',
+          payload: body.toJson(),
+        );
+        final selected = ingredientById(draft('addSelected'));
+        final ingredientId = body.personal
+            ? op.clientRequestId
+            : selected?.id ?? op.clientRequestId;
+        final baseUnit = selected?.baseUnit ?? body.unit;
+        final row = _optimisticPantry(
+          id: op.clientRequestId,
+          name: body.name,
+          ingredientId: ingredientId,
+          quantity: body.quantity,
+          unit: body.unit,
+          baseUnit: baseUnit,
+          personal: body.personal,
+        );
+        await _commitLocal(
+          snapshotWrites: {SnapshotKind.pantry: [...await _snapshotList(SnapshotKind.pantry), row]},
+          operation: op,
+        );
+        _selectedIngredientId = op.clientRequestId;
+        if (body.personal && !_ingredients.any((i) => i.id == ingredientId)) {
+          _ingredients = [
+            ..._ingredients,
+            Ingredient(
+              id: ingredientId,
+              name: body.name,
+              baseUnit: baseUnit,
+              personal: true,
+              availableUnits: [baseUnit],
+            ),
+          ];
+        }
+        _toast = 'Stok tersimpan · ${formatAmountUnit(body.quantity, body.unit)}';
         return true;
-      });
+      }, local: true);
   }
 
   Future<bool> addPersonalPantryItem({required String name, required String rawAmount}) {
@@ -934,31 +1151,35 @@ class AppViewModel extends ChangeNotifier {
           notifyListeners();
           return false;
         }
-        final created = await _domain.addPantry(
-          PantryCreate(
-            name: name.trim(),
-            quantity: parts.amount,
-            unit: parts.unit,
-            personal: true,
-          ),
+        final body = PantryCreate(
+          name: name.trim(),
+          quantity: parts.amount,
+          unit: parts.unit,
+          personal: true,
         );
-        _upsertPantry(created);
-        _selectedIngredientId = created.id;
-        if (created.personal && !_ingredients.any((i) => i.id == created.ingredientId)) {
-          _ingredients = [
-            ..._ingredients,
-            Ingredient(
-              id: created.ingredientId,
-              name: created.name,
-              baseUnit: created.baseUnit,
-              personal: true,
-              availableUnits: [created.baseUnit],
-            ),
-          ];
-        }
-        _toast = 'Stok tersimpan · ${created.name} ${formatAmountUnit(created.quantity, created.unit)}';
+        final op = OutboxEntry.create(
+          userId: _currentUser!.id,
+          method: 'POST',
+          path: '/pantry',
+          payload: body.toJson(),
+        );
+        final row = _optimisticPantry(
+          id: op.clientRequestId,
+          name: body.name,
+          ingredientId: op.clientRequestId,
+          quantity: body.quantity,
+          unit: body.unit,
+          baseUnit: body.unit,
+          personal: true,
+        );
+        await _commitLocal(
+          snapshotWrites: {SnapshotKind.pantry: [...await _snapshotList(SnapshotKind.pantry), row]},
+          operation: op,
+        );
+        _selectedIngredientId = op.clientRequestId;
+        _toast = 'Stok tersimpan · ${formatAmountUnit(body.quantity, body.unit)}';
         return true;
-      });
+      }, local: true);
   }
 
   Future<bool> updatePantryItem(
@@ -982,55 +1203,117 @@ class AppViewModel extends ChangeNotifier {
           notifyListeners();
           return false;
         }
-        final updated = await _domain.updatePantry(
-          itemId,
-          PantryUpdate(quantity: parsed, unit: effectiveUnit),
+        final body = PantryUpdate(quantity: parsed, unit: effectiveUnit);
+        final op = OutboxEntry.create(
+          userId: _currentUser!.id,
+          method: 'PATCH',
+          path: '/pantry/$itemId',
+          payload: body.toJson(),
         );
-        _upsertPantry(updated);
-        if (!updated.personal) await _refreshDerivedDomain();
-        _toast = 'Perubahan disimpan · ${updated.name} ${formatAmountUnit(updated.quantity, updated.unit)}';
+        final rows = await _snapshotList(SnapshotKind.pantry);
+        final updatedRows = [
+          for (final raw in rows)
+            (raw as Map<String, dynamic>)['id'] == itemId
+                ? {
+                    ...raw,
+                    'quantity': parsed,
+                    'unit': effectiveUnit,
+                    'quantity_base': parsed,
+                    'status': parsed <= 0 ? 'Habis' : 'Tersedia',
+                  }
+                : raw,
+        ];
+        await _commitLocal(
+          snapshotWrites: {SnapshotKind.pantry: updatedRows},
+          operation: op,
+        );
+        _toast = 'Perubahan disimpan · ${formatAmountUnit(parsed, effectiveUnit)}';
         return true;
-      });
+      }, local: true);
   }
 
   Future<bool> deletePantryItem(String itemId) {
     if (_shouldGate) return _gateWrite(() => deletePantryItem(itemId));
     return _runExclusive('deletePantry', () async {
-        final removed = _pantry.where((item) => item.id == itemId).firstOrNull;
-        await _domain.deletePantry(itemId);
-        _pantry = _pantry.where((item) => item.id != itemId).toList();
+        final rows = await _snapshotList(SnapshotKind.pantry);
+        final op = OutboxEntry.create(
+          userId: _currentUser!.id,
+          method: 'DELETE',
+          path: '/pantry/$itemId',
+        );
+        await _commitLocal(
+          snapshotWrites: {
+            SnapshotKind.pantry: rows
+                .where((raw) => (raw as Map<String, dynamic>)['id'] != itemId)
+                .toList(),
+          },
+          operation: op,
+        );
         if (_selectedIngredientId == itemId) {
           _selectedIngredientId = _pantry.firstOrNull?.id;
         }
-        if (removed != null && !removed.personal) await _refreshDerivedDomain();
         _toast = 'Bahan dihapus';
         return true;
-      });
+      }, local: true);
   }
 
   Future<bool> toggleFavorite(String recipeId) {
     if (_shouldGate) return _gateWrite(() => toggleFavorite(recipeId));
-    return runDomainAction(() async {
+    return _runExclusive('toggleFavorite', () async {
         final favorite = !isFavorite(recipeId);
-        final out = await _domain.setFavorite(recipeId, favorite: favorite);
+        final matched = recipeById(recipeId);
+        final summary = _favoriteRecipes.where((item) => item.id == recipeId).firstOrNull ??
+            _featuredRecipe;
+        final count = ((matched?.favoriteCount ?? summary?.favoriteCount ?? 0) +
+                (favorite ? 1 : -1))
+            .clamp(0, 1 << 30);
+        final optimistic = RecipeSummary(
+          id: recipeId,
+          title: matched?.title ?? summary?.title ?? titleForRecipe(recipeId),
+          servings: matched?.servings ?? summary?.servings ?? 1,
+          sourceReference: matched?.sourceReference ?? summary?.sourceReference,
+          favoriteCount: count,
+          isFavorite: favorite,
+        );
+        final op = OutboxEntry.create(
+          userId: _currentUser!.id,
+          method: favorite ? 'PUT' : 'DELETE',
+          path: '/recipes/$recipeId/favorite',
+        );
+        final favoriteRows = await _snapshotList(SnapshotKind.favorites);
+        final nextFavorites = favorite
+            ? [...favoriteRows.where((r) => (r as Map<String, dynamic>)['id'] != recipeId), _summaryJson(optimistic)]
+            : favoriteRows.where((r) => (r as Map<String, dynamic>)['id'] != recipeId).toList();
+        final featuredJson = _featuredRecipe == null
+            ? null
+            : _featuredRecipe!.id == recipeId
+                ? _summaryJson(optimistic)
+                : _summaryJson(_featuredRecipe!);
+        await _commitLocal(
+          snapshotWrites: {
+            SnapshotKind.favorites: nextFavorites,
+            SnapshotKind.featured: ?featuredJson,
+          },
+          operation: op,
+        );
         _recipes = [
           for (final item in _recipes)
             item.id == recipeId
-                ? item.copyWith(isFavorite: out.isFavorite, favoriteCount: out.favoriteCount)
+                ? item.copyWith(isFavorite: favorite, favoriteCount: count)
                 : item,
         ];
         _recommendations = [
           for (final item in _recommendations)
             item.id == recipeId
-                ? item.copyWith(isFavorite: out.isFavorite, favoriteCount: out.favoriteCount)
+                ? item.copyWith(isFavorite: favorite, favoriteCount: count)
                 : item,
         ];
         _favoriteRecipes = favorite
-            ? [..._favoriteRecipes.where((item) => item.id != recipeId), out]
+            ? [..._favoriteRecipes.where((item) => item.id != recipeId), optimistic]
             : _favoriteRecipes.where((item) => item.id != recipeId).toList();
-        if (_featuredRecipe?.id == recipeId) _featuredRecipe = out;
+        if (_featuredRecipe?.id == recipeId) _featuredRecipe = optimistic;
         return true;
-      });
+      }, local: true);
   }
 
   void selectIngredient(String id) {
@@ -1099,16 +1382,10 @@ class AppViewModel extends ChangeNotifier {
   Future<bool> refreshSimulation() {
     if (_shouldGate) return _gateWrite(refreshSimulation);
     _simDebounce?.cancel();
-    return runDomainAction(() async {
-      _simulation = await _domain.previewPlan(
-        MealPlanPreviewRequest(
-          startDate: _startDate,
-          horizonDays: _horizon,
-          entries: _draftEntries,
-        ),
-      );
+    return _runExclusive('refreshSimulation', () async {
+      await _tryPreview();
       return true;
-    });
+    }, local: true);
   }
 
   Future<bool> addMealToPlan(
@@ -1138,16 +1415,10 @@ class AppViewModel extends ChangeNotifier {
         _draftEntries = [..._draftEntries, entry];
         _activeDay = entryDate;
         _simDebounce?.cancel();
-        _simulation = await _domain.previewPlan(
-          MealPlanPreviewRequest(
-            startDate: _startDate,
-            horizonDays: _horizon,
-            entries: _draftEntries,
-          ),
-        );
+        await _tryPreview();
         _toast = 'Menu ditambahkan ke ${formatDayShort(entryDate)}';
         return true;
-      });
+      }, local: true);
   }
 
   Future<bool> removeMealFromPlan(DateTime entryDate, String recipeId) {
@@ -1160,16 +1431,10 @@ class AppViewModel extends ChangeNotifier {
                 entry.recipeId == recipeId))
             .toList();
         _simDebounce?.cancel();
-        _simulation = await _domain.previewPlan(
-          MealPlanPreviewRequest(
-            startDate: _startDate,
-            horizonDays: _horizon,
-            entries: _draftEntries,
-          ),
-        );
+        await _tryPreview();
         _toast = 'Menu dihapus dari ${formatDayShort(entryDate)}';
         return true;
-      });
+      }, local: true);
   }
 
   Future<bool> updateMealPortions(
@@ -1216,27 +1481,52 @@ class AppViewModel extends ChangeNotifier {
     return _runExclusive('savePlan', () async {
         _simDebounce?.cancel();
         final resolvedId = targetPlanId ?? _editingPlanId;
-        final saved = await _domain.savePlan(
-          MealPlanSaveRequest(
-            startDate: _startDate,
-            horizonDays: _horizon,
-            entries: _draftEntries,
-            name: newName?.trim().isEmpty == true ? null : newName,
-            status: status,
-          ),
-          planId: resolvedId,
+        final body = MealPlanSaveRequest(
+          startDate: _startDate,
+          horizonDays: _horizon,
+          entries: _draftEntries,
+          name: newName?.trim().isEmpty == true ? null : newName,
+          status: status,
         );
-        _plans = [saved, ..._plans.where((item) => item.id != saved.id)];
-        _selectedPlanId = saved.id;
-        _editingPlanId = saved.id;
-        _startDate = saved.startDate;
-        _horizon = saved.horizonDays;
-        _draftEntries = saved.entries;
-        _simulation = saved.simulation;
+        final op = OutboxEntry.create(
+          userId: _currentUser!.id,
+          method: resolvedId == null ? 'POST' : 'PUT',
+          path: resolvedId == null ? '/meal-plans' : '/meal-plans/$resolvedId',
+          payload: body.toJson(),
+        );
+        final planId = resolvedId ?? op.clientRequestId;
+        final entriesJson = [
+          for (var i = 0; i < _draftEntries.length; i++)
+            {
+              ..._draftEntries[i].toJson(),
+              'id': _draftEntries[i].id.isEmpty ? '${op.clientRequestId}-$i' : _draftEntries[i].id,
+            },
+        ];
+        final row = {
+          'id': planId,
+          'name': body.name,
+          'start_date': body.toJson()['start_date'],
+          'horizon_days': _horizon,
+          'status': status,
+          'entries': entriesJson,
+          'simulation': const [],
+        };
+        final rows = await _snapshotList(SnapshotKind.plans);
+        final next = [
+          row,
+          ...rows.where((raw) => (raw as Map<String, dynamic>)['id'] != planId),
+        ];
+        await _commitLocal(
+          snapshotWrites: {SnapshotKind.plans: next},
+          operation: op,
+        );
+        _selectedPlanId = planId;
+        _editingPlanId = planId;
+        _simulation = const [];
         _toast = toastMessage ??
             (status == 'draft' ? 'Draf tersimpan' : 'Rencana tersimpan');
         return true;
-      });
+      }, local: true);
   }
 
   Future<bool> updatePlanMetadata({required String newName}) {
@@ -1259,8 +1549,20 @@ class AppViewModel extends ChangeNotifier {
         final targetId = planId ?? plan?.id;
         final existing = _plans.where((item) => item.id == targetId).firstOrNull;
         if (existing == null) return true;
-        await _domain.deletePlan(existing.id);
-        _plans = _plans.where((item) => item.id != existing.id).toList();
+        final rows = await _snapshotList(SnapshotKind.plans);
+        final op = OutboxEntry.create(
+          userId: _currentUser!.id,
+          method: 'DELETE',
+          path: '/meal-plans/${existing.id}',
+        );
+        await _commitLocal(
+          snapshotWrites: {
+            SnapshotKind.plans: rows
+                .where((raw) => (raw as Map<String, dynamic>)['id'] != existing.id)
+                .toList(),
+          },
+          operation: op,
+        );
         if (_editingPlanId == existing.id) {
           _editingPlanId = null;
           _draftEntries = const [];
@@ -1273,7 +1575,7 @@ class AppViewModel extends ChangeNotifier {
         }
         _toast = existing.isDraft ? 'Draf dihapus' : 'Rencana dihapus';
         return true;
-      });
+      }, local: true);
   }
 
   Future<void> setHorizon(String value) async {
@@ -1314,41 +1616,61 @@ class AppViewModel extends ChangeNotifier {
         if (recipe == null) return false;
         final entryId = mealEntryId ?? _selectedMealEntryId;
         if (entryId != null && isMealCooked(entryId)) return false;
-        final log = await _domain.markCooked(
-          CookedLogCreate(
-            recipeId: recipe.id,
-            mealPlanEntryId: entryId,
-            servings: (portionsOverride ?? _portions).clamp(1, 20),
-          ),
+        final body = CookedLogCreate(
+          recipeId: recipe.id,
+          mealPlanEntryId: entryId,
+          servings: (portionsOverride ?? _portions).clamp(1, 20),
         );
-        final results = await Future.wait<dynamic>([
-          _domain.cookedLogs(),
-          _domain.pantry(),
-        ]);
-        _cookedLogs = results[0] as List<CookedLog>;
-        _pantry = results[1] as List<PantryItem>;
-        await _refreshDerivedDomain();
-        _lastCookItems = log.items;
-        _selectedCookLogId = log.id;
+        final op = OutboxEntry.create(
+          userId: _currentUser!.id,
+          method: 'POST',
+          path: '/cooked-logs',
+          payload: body.toJson(),
+        );
+        final row = {
+          'id': op.clientRequestId,
+          'recipe_id': body.recipeId,
+          'meal_plan_entry_id': body.mealPlanEntryId,
+          'servings': body.servings,
+          'cooked_at': DateTime.now().toUtc().toIso8601String(),
+          'undone_at': null,
+          'items': const [],
+        };
+        await _commitLocal(
+          snapshotWrites: {
+            SnapshotKind.cookedLogs: [...await _snapshotList(SnapshotKind.cookedLogs), row],
+          },
+          operation: op,
+        );
+        _lastCookItems = const [];
+        _selectedCookLogId = op.clientRequestId;
         _toast = 'Stok sudah dipotong';
         return true;
-      });
+      }, local: true);
   }
 
   Future<bool> undoCook(String id) {
     if (_shouldGate) return _gateWrite(() => undoCook(id));
     return _runExclusive('undoCook', () async {
-        await _domain.undoCook(id);
-        final results = await Future.wait<dynamic>([
-          _domain.cookedLogs(),
-          _domain.pantry(),
-        ]);
-        _cookedLogs = results[0] as List<CookedLog>;
-        _pantry = results[1] as List<PantryItem>;
-        await _refreshDerivedDomain();
+        final rows = await _snapshotList(SnapshotKind.cookedLogs);
+        final op = OutboxEntry.create(
+          userId: _currentUser!.id,
+          method: 'POST',
+          path: '/cooked-logs/$id/undo',
+        );
+        final updated = [
+          for (final raw in rows)
+            (raw as Map<String, dynamic>)['id'] == id
+                ? {...raw, 'undone_at': DateTime.now().toUtc().toIso8601String()}
+                : raw,
+        ];
+        await _commitLocal(
+          snapshotWrites: {SnapshotKind.cookedLogs: updated},
+          operation: op,
+        );
         _toast = 'Catatan dibatalkan';
         return true;
-      });
+      }, local: true);
   }
 
   Future<bool> updateProfile({String? nameOverride, String? emailOverride}) async {

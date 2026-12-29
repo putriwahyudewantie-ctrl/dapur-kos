@@ -122,7 +122,7 @@
 
 ### Alur Beranda, Dapur, dan Rekomendasi
 
-Setelah login, pengguna masuk ke `Beranda` (tab pertama dari empat: `Beranda · Resep · Rencana · Profil`), bukan langsung ke daftar stok lengkap. `Beranda` menyapa pengguna, menampilkan 3 rekomendasi resep terdekat (urutan deterministik yang sama dengan rekomendasi, user story 8) beserta rasio bahan tersedia dan daftar bahan yang kurang (termasuk bila stok belum cukup 100%, agar pengguna langsung tahu berapa bahan lagi yang dibutuhkan), serta ringkasan `Sisa stokmu` maksimal 6 bahan dan tautan `Lihat semua stok ›`. Halaman `Dapur` (`Stok`) dibuka dari tautan tersebut dan menampilkan seluruh stok aktif tanpa batas jumlah, pencarian bahan, serta pintu tambah/ubah/hapus bahan.
+Aplikasi dibuka di `Splash` dengan tiga opsi: `Masuk`, `Daftar`, atau `Jelajahi dulu tanpa akun`. Opsi terakhir langsung membuka `Beranda` (tab pertama dari empat: `Beranda · Resep · Rencana · Profil`), bukan daftar stok lengkap; login diwajibkan hanya saat aksi tulis pertama (stok, rencana, favorit, catat masak) melalui **route `Masuk`**, lalu aksi yang tertahan dilanjutkan setelah sesi valid. Pengguna yang sudah login juga masuk ke `Beranda`, bukan langsung ke daftar stok lengkap. `Beranda` menyapa pengguna, menampilkan 3 rekomendasi resep terdekat (urutan deterministik yang sama dengan rekomendasi, user story 8) beserta rasio bahan tersedia dan daftar bahan yang kurang (termasuk bila stok belum cukup 100%, agar pengguna langsung tahu berapa bahan lagi yang dibutuhkan), serta ringkasan `Sisa stokmu` maksimal 6 bahan dan tautan `Lihat semua stok ›`. Halaman `Dapur` (`Stok`) dibuka dari tautan tersebut dan menampilkan seluruh stok aktif tanpa batas jumlah, pencarian bahan, serta pintu tambah/ubah/hapus bahan.
 
 Pemisahan ini hanya lapisan UI/navigasi mobile. Kontrak backend tidak berubah: rekomendasi tetap deterministik dari rasio bahan tersedia, stok tetap di-scoped per `user_id`, dan tidak ada endpoint atau tabel baru yang diperlukan. Pencarian bahan (dengan normalisasi alias) dan pengurutan sisa stok ASC/DESC dilakukan di klien atas data stok akun; form tambah bahan dibuka sebagai drawer dan memakai katalog bahan dari seed yang sudah ada, jadi API tidak butuh parameter baru.
 
@@ -137,6 +137,12 @@ Estimasi kedaluwarsa (tanggal beli, tanggal pasti, `shelf_life_days`, pengingat 
 - Halaman `Profil` berisi kartu akun (→ `Ubah profil`), `Riwayat masak`, `Akun & keamanan`, `Tentang normalisasi`, dan `Keluar`. Daftar `Resep favorit` dibuka dari tab `Resep`, stok lengkap dari `Beranda`; keduanya tidak diulang di `Profil`.
 - Nama bahan dikenali secara kanonik (huruf kecil tanpa spasi + alias), sehingga `Madu`, `madu`, dan `M adu` adalah satu bahan. Satuan yang belum punya konversi (mis. `botol`) dipertahankan apa adanya dan tidak dipaksa menjadi liter; stok dalam beberapa satuan asli tampil dalam satu kartu bahan berdampingan dengan nilai ternormalisasi.
 
+### Mode offline (29 Des 2026)
+
+- Server tetap *source of truth*. HP menyimpan **snapshot baca** (katalog + stok/rencana/riwayat/favorit terakhir per akun) dan **outbox tulis sementara** di SQLite privat aplikasi; perubahan offline langsung tampil di UI (0 ms) lalu di-replay ke server saat online dengan `X-Client-Request-Id` agar retry tidak memotong stok dua kali.
+- Status jujur satu baris **hanya saat dibutuhkan**: *"N perubahan menunggu sinkron"* bila ada antrean offline, *"Belum tersinkron"* bila sesi belum terverifikasi; kondisi normal tidak menampilkan baris status. Saat `Tandai & potong` offline, catatan masak langsung muncul; angka stok dan rekomendasi diperbarui setelah sinkron karena perhitungan tetap di server.
+- Jika sesi berakhir saat sinkron, pengguna diminta masuk lagi tanpa kehilangan antrean perubahan.
+
 ### Non-Goals
 
 - Fitur sosial: upload, berbagi, dan komentar resep antar pengguna. Pengecualian ringan: angka favorit global untuk "Resep unggulan" (user story 26) tidak membuka fitur sosial penuh, profil publik, atau komentar.
@@ -145,7 +151,7 @@ Estimasi kedaluwarsa (tanggal beli, tanggal pasti, `shelf_life_days`, pengingat 
 - Resep yang dibuat dan dipublikasikan oleh pengguna pada MVP.
 - Estimasi kalori, ringkasan gizi harian/mingguan, dan penyimpanan kalori per 100g.
 - Unggah gambar ke penyedia eksternal pada MVP — ditunda ke tahap 3; kolom `provider` dan `storage_key` sudah disiapkan di skema.
-- Sinkronisasi offline dan dukungan iOS pada MVP.
+- Dukungan iOS pada MVP (sinkronisasi offline Android sudah masuk cakupan implementasi 29 Des 2026).
 
 ## 3. AI System Requirements
 

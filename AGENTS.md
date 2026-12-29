@@ -130,6 +130,16 @@ Ditolak / ditunda (jangan dihidupkan lagi tanpa keputusan user):
 - Response list domain harus scoped per user; jangan pernah mengembalikan data akun lain.
 - Rate limiter menyimpan hitungan di memori proses dan dibatasi jumlah entri; jangan dijadikan satu-satunya kontrol produksi.
 
+## Offline Mode (SQLite Snapshot + Outbox)
+
+- Server tetap *source of truth*. SQLite di HP (`mobile/lib/data/local/` → `dapur_kos.db`, sandbox privat aplikasi) hanya **snapshot baca + antrean tulis sementara**, bukan arbiter data.
+- `SnapshotStore` menyimpan katalog (`catalog`) dan data user terakhir per `user_id` (`user_snapshot`) sebagai JSON mentah server; `CatalogSnapshotService` refresh `/ingredients` (global) + `/recipes` paginated saat online, gagal → salinan lama utuh. `meta` menyimpan `last_synced_at`, `user_id`, `schema_version`.
+- `OutboxStore.commitWithSnapshot()` menulis update snapshot + operasi delta (`client_request_id` UUID) dalam **satu transaksi SQLite** → UI berubah 0 ms. `SyncService` flush **FIFO single-flight**, kirim header `X-Client-Request-Id`, re-konsiliasi `tempId → serverId` via `replaceTempIds`, lalu **satu pull `server-wins`** di akhir.
+- 401 saat flush: token dibersihkan, outbox **tidak dihapus**, gate route `Masuk` dipakai ulang; setelah login antrean lanjut otomatis. Logout / reset password / ganti akun membersihkan snapshot user, bukan outbox.
+- Field turunan (`score`, `quantity_base`, `status`, `missing_ingredients`, `simulation`) dihitung server; **jangan porting logika normalisasi/pemotongan stok ke Dart**. `markCooked` offline langsung mencatat log, angka stok menyusul setelah flush/pull.
+- Status sinkron satu baris halus di `ScreenShell` **hanya saat ada yang perlu diketahui user**: *"N perubahan menunggu sinkron"* bila antrean pending, *"Belum tersinkron"* bila restore sesi tertunda; **tidak ada baris permanen saat kondisi normal**, tanpa chip/warna baru.
+- Splash menampilkan `Masuk`, `Daftar`, `Jelajahi dulu tanpa akun`; aksi tulis pertama mengarah ke **route `Masuk`** (bukan sheet). Tombol primary 48 / secondary 44, satu aksen kuning per layar.
+
 ## Database, ERD & Migrations
 
 - Database: Neon Postgres 18.7. `DATABASE_URL` di `server/.env` (jangan commit, jangan print).

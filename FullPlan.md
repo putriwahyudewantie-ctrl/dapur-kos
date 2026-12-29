@@ -1,6 +1,6 @@
 # FullPlan — Dapur Kos: Arah Produksi & Arsitektur
 
-> **Status: Keputusan final (29 Des 2026); progres: Fase 1–3 selesai.** File ini adalah sumber kebenaran tunggal untuk arah produk & arsitektur, ditulis agar agentic baru (context window baru) langsung bisa bekerja tanpa interpretasi tambahan. Baca bersama `AGENTS.md`, `docs/prd/2026-12-19-dapur-kos-prd.md`, `docs/specs/2026-12-19-fondasi-data-spec.md`, dan `docs/specs/2026-12-27offline.md`. Bila ada kontradiksi, `FullPlan.md` mengikat dan dokumen lama diselaraskan mengikuti file ini.
+> **Status: Keputusan final (29 Des 2026); progres: Fase 1–4 selesai (implementasi; uji manual & merge menyusul).** File ini adalah sumber kebenaran tunggal untuk arah produk & arsitektur, ditulis agar agentic baru (context window baru) langsung bisa bekerja tanpa interpretasi tambahan. Baca bersama `AGENTS.md`, `docs/prd/2026-12-19-dapur-kos-prd.md`, `docs/specs/2026-12-19-fondasi-data-spec.md`, dan `docs/specs/2026-12-27offline.md`. Bila ada kontradiksi, `FullPlan.md` mengikat dan dokumen lama diselaraskan mengikuti file ini.
 
 ---
 
@@ -8,11 +8,11 @@
 
 Dapur Kos adalah **aplikasi server-authoritative**: FastAPI + Neon Postgres menjadi *source of truth* untuk katalog global, akun, dan data stok/rencana per pengguna. Dua hal yang ditingkatkan dari kondisi awal: **friksi login di awal** dan **delay saat memutasi stok**.
 
-- **Browse-first / delayed login:** aplikasi dibuka langsung ke `Beranda` tanpa akun. User menjelajah katalog bahan dasar, resep, dan rekomendasi. **Login diwajibkan hanya saat pertama kali mau menyimpan/menulis stok** (atau aksi domain lain: rencana, catat masak, favorit global).
+- **Splash + browse-first / delayed login:** Splash menampilkan `Masuk`, `Daftar`, `Jelajahi dulu tanpa akun`; opsi terakhir membuka `Beranda` tanpa akun. User menjelajah katalog bahan dasar, resep, dan rekomendasi. **Login diwajibkan hanya saat aksi tulis pertama** (stok, rencana, catat masak, favorit global) lewat route `Masuk`.
 - **SQLite di HP = snapshot baca + outbox tulis.** Tulis ke SQLite **instan (0ms)** dalam satu transaksi atomik bersama operasi outbox → UI langsung berubah tanpa spinner; **flush background ke server segera saat online**, tanpa memblokir user. Saat offline, snapshot tetap bisa dibaca dan tulisan aman di antrean, lalu di-replay saat online.
 - **Katalog global tumbuh terus** (bahan dasar lengkap, 100+ resep, alias, konversi, foto), dikelola admin `web/`, dibaca mobile lewat **endpoint yang sudah ada** (`GET /ingredients`, `GET /recipes`). **Tidak ada tabel katalog baru.** Stok tetap milik user per `user_id`.
 - **Satu user dengan multi-perangkat yang jarang overlap** → konflik diselesaikan dengan **`server-wins`**, tanpa CRDT / auto-merge. Kalibrasi yang disengaja untuk ukuran proyek ini.
-- **Branch kerja = `fix-local`** (bercabang dari `main`). Uji perubahan server memakai **branch Neon terpisah dari `production`**; `production` baru kena migrasi setelah merge.
+- **Branch kerja = `SerenaaaaRN/fix-offline`** (worktree `fix-offline`, bercabang dari `main`). Uji server memakai **branch Neon terpisah dari `production`** (sudah disiapkan user); `production` baru kena migrasi setelah merge.
 
 ---
 
@@ -28,8 +28,8 @@ Dapur Kos adalah **aplikasi server-authoritative**: FastAPI + Neon Postgres menj
 | D6 | **`server-wins` untuk konflik; tanpa CRDT / auto-merge** | Satu user, multi-perangkat jarang mengubah stok yang sama bersamaan (kasusnya biasanya ganti HP / restore). Tampilkan penanda halus saat snapshot lokal diselaraskan dari server. |
 | D7 | **"Resep unggulan" (favorit global) dipertahankan, minimal** | Satu tabel `recipe_favorites` dari akun yang login. **Tidak** memengaruhi urutan rekomendasi deterministik berbasis stok. |
 | D8 | **Katalog dibaca dari endpoint existing; snapshot di-refresh saat online** | `GET /ingredients` (nama, `base_unit`, `available_units`) + `GET /recipes` (judul, takaran, langkah, foto) sudah lengkap. Mobile menyimpannya ke `SnapshotStore` untuk baca instan & offline, refresh saat online. Tidak ada endpoint katalog baru, tidak ada tabel versi katalog. |
-| D9 | **UI instant, sinkronisasi best-effort, status jujur** | Yang dijanjikan ke user: *"Tersinkron"* / *"N perubahan menunggu sinkron"* / *"Data terakhir tersimpan"*, bukan "data selalu langsung aman di server". |
-| D10 | **Branch kerja `fix-local` dari `main`; uji di branch Neon terpisah** | `production` tetap aman; migrasi ke `production` dilakukan setelah `fix-local` terverifikasi dan di-merge ke `main`. |
+| D9 | **UI instant, sinkronisasi best-effort, status jujur** | Yang dijanjikan ke user: *"N perubahan menunggu sinkron"* / *"Belum tersinkron"* **hanya saat ada antrean atau sesi belum terverifikasi**; tidak ada baris status permanen saat kondisi normal, bukan "data selalu langsung aman di server". |
+| D10 | **Branch kerja `SerenaaaaRN/fix-offline` dari `main`; uji di branch Neon terpisah** | `production` tetap aman; migrasi ke `production` dilakukan setelah terverifikasi dan di-merge ke `main`. |
 | D11 | **Kalibrasi proporsional, bukan skala industri** | Pola server-authoritative + snapshot/outbox (setara **Room + WorkManager** di Android). Tidak membangun CRDT, event sourcing, E2EE, atau observability berat yang belum dibutuhkan. |
 
 ---
@@ -104,7 +104,7 @@ Lapisan `ui/`:
 
 - **`app.dart`:** `initialRoute: 'Splash'`; `_initialize()` **tidak await** `restoreSession()` sebelum UI tampil, `_ready.complete()` langsung, **tidak `_goTo(authDestination)`** saat start; restore sesi non-blocking di belakang hanya bila ada token. `SplashScreen` dipertahankan dengan tiga opsi: `Masuk`, `Daftar`, `Jelajahi dulu tanpa akun`.
 - **Browse-first:** `Jelajahi dulu tanpa akun` membuka `Beranda`; `Resep`, `Rekomendasi`, `Detail resep`, `Tentang normalisasi` terbuka tanpa akun. Saat aksi tulis pertama (`Tambah bahan`, ubah/hapus stok, simpan rencana, tandai masak, favorit) → diarahkan ke **route `Masuk`** (dengan pintu `Daftar`), bukan sheet/drawer; setelah login/register berhasil, kembali ke halaman asal dan aksi dilanjutkan.
-- **Status sinkron:** penanda halus *"Tersinkron"* / *"N perubahan menunggu sinkron"* / *"Data terakhir tersimpan"* / *"Perubahan diselaraskan dari server"*; catatan kecil bahwa "Resep unggulan" berasal dari akun yang login.
+- **Status sinkron:** penanda halus **hanya saat dibutuhkan** — *"N perubahan menunggu sinkron"* bila antrean pending, *"Belum tersinkron"* bila restore sesi tertunda; tanpa baris permanen saat kondisi normal. Catatan kecil bahwa "Resep unggulan" berasal dari akun yang login.
 - Aturan UI `AGENTS.md` tetap: kanvas `#FAF1E8`, aksi `#F2C96B`, terracotta `#A8442F` hanya peringatan, kartu radius 24px, satu aksi kuning per layar, tab `Beranda · Resep · Rencana · Profil`, `Dapur`/`Stok` bukan tab, aksi wajib pop-up in-page (`BottomDrawer` / `showAppPopup` + `Material(type: MaterialType.transparency)` + scrim), toast error/sukses global, guard anti klik ganda (`_runExclusive` + `NeuButton.busy`), tanpa status bar/home indicator digambar, tanpa chip filter/expiry, cari stok inline + urutan ASC/DESC berbasis satuan dasar, nama kanonik + alias, satuan tanpa konversi dipertahankan apa adanya.
 
 ### 3.3 Server (`server/`)
@@ -151,13 +151,10 @@ Semua endpoint per akun wajib memakai `AuthContext.user` dan tidak menerima `use
 
 ---
 
-## 5. Rencana Eksekusi Bertahap (branch `fix-local` → `main`)
+## 5. Rencana Eksekusi Bertahap (branch `SerenaaaaRN/fix-offline` → `main`)
 
-### Fase 0 — Baseline & Pengamanan
-1. Pastikan `fix-local` bercabang dari `main` dan working tree bersih; commit dokumen ini bila belum.
-2. Buat/pakai **branch Neon terpisah dari `production`** (*Branch data and schema*, auto-delete mis. 7 hari) untuk uji; arahkan `server/.env` ke branch itu (**jangan commit/print `.env`**).
-3. Snapshot/dump `production` sebelum migrasi. Baseline `uv run pytest` + `uv run alembic check` hijau.
-4. `production` belum disentuh sampai seluruh fase terverifikasi & di-merge.
+### Fase 0 — Dilewati (instruksi user)
+Branch Neon uji sudah dibuat user dan `server/.env` diarahkan ke sana (**jangan commit/print `.env`**). `production` belum disentuh sampai seluruh fase terverifikasi & di-merge.
 
 ### Fase 1 — Server: Idempotensi Outbox ✅ Selesai
 1. ✅ `client_request_id` unik per `(user_id, client_request_id)` via `X-Client-Request-Id` + partial unique index di `pantry_items`, `meal_plans`, `cooked_log` (migrasi `0afba4cf20dc`); validasi `AppError` 400, tanpa menerima `user_id` dari client. Replay via `begin_nested()`/`IntegrityError`; DELETE replay → `204`.
@@ -178,12 +175,13 @@ Semua endpoint per akun wajib memakai `AuthContext.user` dan tidak menerima `use
 - ✅ `OutboxStore`: `OutboxEntry` (UUID v4 untuk `client_request_id`), `pending()` urut `seq ASC`, `markDone`/`markFailed`/`countPending`/**`commitWithSnapshot`** — operasi delta + update snapshot lokal dalam **satu `Database.transaction`**. UI berubah setelah commit.
 - ✅ Gate: `flutter analyze` 0 error/warning (29 info depresiasi `material.dart` bawaan Flutter 3.47). Uji manual oleh user; tidak menambah/menjalankan test otomatis.
 
-### Fase 4 — SyncService, Verifikasi & Merge
-- `SyncService`: flush fire-and-forget segera setelah mutasi saat online; pemicu koneksi kembali / `resumed` / login berhasil / retry backoff; `server-wins` + penanda halus saat snapshot diselaraskan; 401 → minta login lagi tanpa menghapus outbox; batas retry + penanda "N perubahan menunggu sinkron".
-- **Test eksplisit:** transaksi atomik snapshot+outbox; **replay dua kali = stok berubah sekali**; offline→online→flush; konflik `server-wins`; 401 saat flush; refresh katalog tanpa rebuild APK.
-- **Uji end-to-end manual:** install baru offline → `Beranda` + katalog terisi + stok kosong → tap `Tambah bahan` → login → tambah/ubah/hapus stok instan → flush → offline baca & tulis masuk outbox → online replay → rekomendasi → favorit → "Resep unggulan" → rencana aktif/draf → tandai masak (stok berkurang sekali) → undo sekali → admin ubah katalog → HP refresh tanpa rebuild.
-- **Revisi dokumen:** `AGENTS.md`, `docs/prd/2026-12-19-dapur-kos-prd.md`, `docs/specs/2026-12-27offline.md`, `design/flow.md`; `docs/specs/2026-12-27-web-landing-admin-spec.md` tetap sah.
-- **Merge & deploy:** merge `fix-local` → `main`, jalankan migrasi ke `production`, cek `uv run alembic check`, `uv run pytest`, `flutter analyze`, `flutter test`.
+### Fase 4 — SyncService, Verifikasi & Merge ✅ Implementasi Selesai
+- ✅ `data/sync_service.dart`: flush **FIFO single-flight** per akun (tidak paralel karena `client_request_id` mutable hanya menyimpan id terakhir); header `X-Client-Request-Id`; re-konsiliasi `tempId → serverId` dari response create lewat satu SQL `replace()` di `OutboxStore.replaceTempIds`; **satu pull `server-wins` di akhir flush** (`/pantry` paginated, `/meal-plans`, `/cooked-logs`, `/recipes/favorites`, `/recipes/featured`); 401 → `clearToken()` + `authRoutePending` (gate `Masuk` Fase 2) **tanpa menghapus outbox**, setelah login antrean lanjut otomatis.
+- ✅ 8 mutasi `AppViewModel` lewat `commitWithSnapshot` (transaksi SQLite atomik → UI 0 ms → `syncNow()` fire-and-forget): `addPantryItem`, `addPersonalPantryItem`, `updatePantryItem`, `deletePantryItem`, `toggleFavorite`, `savePlan`, `deletePlan`, `markCooked`, `undoCook`. `tempId = clientRequestId`. `markCooked` offline: catatan langsung tampil, angka stok & rekomendasi menyusul setelah flush/pull (tanpa porting logika domain ke Dart). Pratinjau tetap simulasi lokal; gagal offline tidak memunculkan error toast. `loadUserSnapshot()` + `meta.user_id` membuat data user terakhir tetap terbaca saat startup offline; logout/reset/ganti akun membersihkan snapshot user, outbox dipertahankan.
+- ✅ Pemicu `app.dart`: `connectivity_plus` (koneksi kembali), `WidgetsBindingObserver.resumed`, login/`restoreSession`, setelah mutasi; tanpa backoff berjenjang. `ScreenShell` satu baris `metaText` **hanya saat pending > 0 atau restore tertunda** → *"N perubahan menunggu sinkron"* / *"Belum tersinkron"*; kondisi normal tidak menampilkan baris.
+- ✅ Gate: `flutter analyze` 0 error/warning (29 info depresiasi `material.dart` bawaan Flutter 3.47). **Tidak menambah/menjalankan test otomatis**; uji end-to-end manual oleh user (offline→online, replay sekali, `server-wins`, 401 saat flush, refresh katalog tanpa rebuild APK).
+- ✅ Revisi dokumen lama: `AGENTS.md`, `docs/prd/2026-12-19-dapur-kos-prd.md`, `docs/specs/2026-12-27offline.md`, `design/flow.md`; `docs/specs/2026-12-27-web-landing-admin-spec.md` tetap sah.
+- **Menunggu perintah user:** merge `SerenaaaaRN/fix-offline` → `main`, jalankan migrasi `0afba4cf20dc` ke `production`, cek `uv run alembic check` + `uv run pytest` + `flutter analyze`. Tidak dijalankan otomatis.
 
 ### Fase 5 — Ditunda (non-MVP)
 - **Resep buatan & publish/share user** — login diwajibkan hanya saat publish; tambah `author_id` & endpoint publish ke katalog; **tidak ada fitur sosial/komentar**.
@@ -195,7 +193,7 @@ Semua endpoint per akun wajib memakai `AuthContext.user` dan tidak menerima `use
 ## 6. Strategi Testing
 
 - **Seam server tetap utama untuk invariant domain:** `uv run pytest` + httpx mempertahankan seluruh test `test_domain_api.py` & `test_recipe.py`; tambah test idempotensi `client_request_id` (dua request identik → stok berubah sekali), isolasi `user_id`, dan featured anonim bila diaktifkan.
-- **Seam mobile = lapisan lokal + sinkronisasi:** unit/widget test `SnapshotStore`, `OutboxStore`, `CatalogSnapshotService`, `SyncService` dengan fake/in-memory store — transaksi atomik, offline→online, replay dua kali, `server-wins`, 401 saat flush, browse-first tanpa request, rollback katalog.
+- **Seam mobile = uji manual E2E di HP:** user menguji transaksi atomik, offline→online, replay sekali (stok tidak terpotong dua kali), `server-wins`, 401 saat flush, browse-first tanpa request sesi, rollback katalog. **Tidak menambah/menjalankan test otomatis mobile** atas instruksi user.
 
 ---
 

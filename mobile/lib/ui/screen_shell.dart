@@ -95,10 +95,10 @@ class ScreenShell extends StatelessWidget {
               )
             else
               const SizedBox(height: 76),
-            if (vm.sessionRestorePending)
+            if (vm.syncStatusText != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: inset),
-                child: metaText('Belum tersinkron', size: 11),
+                child: metaText(vm.syncStatusText!, size: 11),
               ),
             if (vm.domainLoading)
               const LinearProgressIndicator(
