@@ -75,7 +75,7 @@ class _DapurKosAppState extends State<DapurKosApp> {
         title: 'Dapur Kos',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.data,
-        initialRoute: 'Beranda',
+        initialRoute: 'Splash',
         routes: appRoutes,
         builder: (context, child) => Stack(
           children: [

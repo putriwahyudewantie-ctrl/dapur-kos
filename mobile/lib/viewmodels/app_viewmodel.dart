@@ -41,7 +41,7 @@ class AppViewModel extends ChangeNotifier {
   Timer? _simDebounce;
   bool _authInitializing = false;
   bool _authBusy = false;
-  bool _needsAuthGate = false;
+  bool _authRoutePending = false;
   bool _sessionRestorePending = false;
   Future<bool> Function()? _pendingWriteAction;
   int _loadingCount = 0;
@@ -148,7 +148,7 @@ class AppViewModel extends ChangeNotifier {
   String get authDestination => _currentUser?.emailVerified == true ? 'Beranda' : 'Verifikasi email';
   bool get authInitializing => _authInitializing;
   bool get authBusy => _authBusy;
-  bool get needsAuthGate => _needsAuthGate;
+  bool get authRoutePending => _authRoutePending;
   bool get sessionRestorePending => _sessionRestorePending;
   bool get domainLoading => _loadingCount > 0;
   String? get domainError => _domainError;
@@ -318,22 +318,22 @@ class AppViewModel extends ChangeNotifier {
 
   Future<bool> _gateWrite(Future<bool> Function() resume) async {
     _pendingWriteAction = resume;
-    _needsAuthGate = true;
+    _authRoutePending = true;
     notifyListeners();
     return false;
   }
 
-  void dismissAuthGate() {
-    if (!_needsAuthGate) return;
-    _needsAuthGate = false;
+  void cancelAuthRoute() {
+    if (!_authRoutePending) return;
+    _authRoutePending = false;
     _pendingWriteAction = null;
     notifyListeners();
   }
 
-  Future<void> _resumePendingWrite() async {
+  Future<void> resumePendingWrite() async {
     final pending = _pendingWriteAction;
     _pendingWriteAction = null;
-    _needsAuthGate = false;
+    _authRoutePending = false;
     notifyListeners();
     if (pending == null) return;
     await pending();
@@ -520,7 +520,6 @@ class AppViewModel extends ChangeNotifier {
         _draft['email'] = user.email;
         _draft['otpPurpose'] = 'email-verification';
       }
-      await _resumePendingWrite();
       return true;
     } on AuthFailure catch (failure) {
       _errors['auth'] = failure.message;
@@ -561,7 +560,6 @@ class AppViewModel extends ChangeNotifier {
       );
       _draft['otpPurpose'] = 'email-verification';
       _toast = 'Kode verifikasi dikirim ke emailmu.';
-      await _resumePendingWrite();
       return true;
     } on AuthFailure catch (failure) {
       _errors['auth'] = failure.message;
@@ -695,7 +693,7 @@ class AppViewModel extends ChangeNotifier {
         code: draft('otp').trim(),
       );
       _toast = 'Email berhasil diverifikasi.';
-      await _resumePendingWrite();
+      await resumePendingWrite();
       return true;
     } on AuthFailure catch (failure) {
       _errors['auth'] = failure.message;
@@ -746,7 +744,7 @@ class AppViewModel extends ChangeNotifier {
       }
       if (action == 'google' && code != null) {
         await _setAuthenticated(await _authRepository.exchangeGoogleCode(code));
-        await _resumePendingWrite();
+        await resumePendingWrite();
         return authDestination;
       }
     } on AuthFailure catch (failure) {

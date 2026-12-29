@@ -7,7 +7,6 @@ import 'package:dapur_kos_mobile/data/domain_repository.dart';
 import 'package:dapur_kos_mobile/data/models.dart';
 import 'package:dapur_kos_mobile/main.dart';
 import 'package:dapur_kos_mobile/ui/common.dart';
-import 'package:dapur_kos_mobile/ui/overlays/auth_gate.dart';
 import 'package:dapur_kos_mobile/ui/routes.dart';
 import 'package:dapur_kos_mobile/viewmodels/app_viewmodel.dart';
 
@@ -482,17 +481,25 @@ Future<void> _pumpOfflineApp(WidgetTester tester) async {
   await tester.pump();
 }
 
+Future<void> _pumpGuestApp(WidgetTester tester, {AppViewModel? viewModel}) async {
+  await tester.pumpWidget(_offlineApp(viewModel: viewModel));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Jelajahi dulu tanpa akun'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('Beranda tampil langsung tanpa akun dan tanpa request sesi', (WidgetTester tester) async {
+  testWidgets('Splash menampilkan opsi Masuk, Daftar, dan Jelajahi dulu tanpa akun', (WidgetTester tester) async {
     final auth = _OfflineAuthRepository();
     final vm = AppViewModel(authRepository: auth, domainRepository: _FakeDomainRepository());
     await tester.pumpWidget(_offlineApp(viewModel: vm));
     await tester.pumpAndSettle();
 
     expect(find.text('Dapur Kos'), findsWidgets);
-    expect(find.text('Mulai'), findsNothing);
-    expect(find.text('Masak hari ini'), findsOneWidget);
-    expect(find.byIcon(Icons.arrow_back), findsNothing);
+    expect(find.text('Masak dari yang kamu punya.'), findsOneWidget);
+    expect(find.text('Masuk'), findsOneWidget);
+    expect(find.text('Daftar'), findsOneWidget);
+    expect(find.text('Jelajahi dulu tanpa akun'), findsOneWidget);
     expect(vm.loggedIn, isFalse);
     expect(auth.sessionInfoCalls, 0);
   });
@@ -500,10 +507,7 @@ void main() {
   testWidgets('Tanpa token katalog dan rekomendasi anonim tampil dengan stok kosong', (WidgetTester tester) async {
     final auth = _OfflineAuthRepository();
     final vm = AppViewModel(authRepository: auth, domainRepository: _FakeDomainRepository());
-    await tester.pumpWidget(
-      _offlineApp(viewModel: vm),
-    );
-    await tester.pumpAndSettle();
+    await _pumpGuestApp(tester, viewModel: vm);
     await vm.loadCatalog();
     await tester.pumpAndSettle();
 
@@ -515,34 +519,31 @@ void main() {
     expect(auth.sessionInfoCalls, 0);
   });
 
-  testWidgets('Aksi tulis pertama membuka pop-up Masuk / Daftar in-page lalu melanjutkan aksi', (WidgetTester tester) async {
+  testWidgets('Aksi tulis pertama mengarah ke route Masuk lalu melanjutkan aksi', (WidgetTester tester) async {
     final auth = _LoginAuthRepository();
     final vm = AppViewModel(authRepository: auth, domainRepository: _FakeDomainRepository());
-    await tester.pumpWidget(_offlineApp(viewModel: vm));
-    await tester.pumpAndSettle();
+    await _pumpGuestApp(tester, viewModel: vm);
 
     await vm.toggleFavorite('r-dadar');
     await tester.pumpAndSettle();
 
-    expect(find.text('Masuk / Daftar'), findsOneWidget);
+    expect(find.text('Selamat datang'), findsOneWidget);
     expect(vm.loggedIn, isFalse);
 
-    vm.setDraft('email', 'koki@example.com');
-    vm.setDraft('password', 'rahasia123');
-    await tester.pump();
-    await tester.tap(find.descendant(of: find.byType(AuthGateSheet), matching: find.text('Masuk')));
+    await tester.enterText(find.byType(TextField).at(0), 'koki@example.com');
+    await tester.enterText(find.byType(TextField).at(1), 'rahasia123');
+    await tester.tap(find.text('Masuk').last);
     await tester.pumpAndSettle();
 
     expect(vm.loggedIn, isTrue);
-    expect(find.text('Masuk / Daftar'), findsNothing);
+    expect(find.text('Selamat datang'), findsNothing);
     expect(vm.isFavorite('r-dadar'), isTrue);
   });
 
-  testWidgets('Tambah bahan saat anonim memicu login gate', (WidgetTester tester) async {
+  testWidgets('Tambah bahan saat anonim mengarah ke route Masuk', (WidgetTester tester) async {
     final auth = _OfflineAuthRepository();
     final vm = AppViewModel(authRepository: auth, domainRepository: _FakeDomainRepository());
-    await tester.pumpWidget(_offlineApp(viewModel: vm));
-    await tester.pumpAndSettle();
+    await _pumpGuestApp(tester, viewModel: vm);
 
     await tester.ensureVisible(find.text('Tambah bahan pertama'));
     await tester.tap(find.text('Tambah bahan pertama'));
@@ -551,16 +552,14 @@ void main() {
     await tester.tap(find.text('Simpan ke stok'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Masuk / Daftar'), findsOneWidget);
+    expect(find.text('Selamat datang'), findsOneWidget);
     expect(vm.loggedIn, isFalse);
-    expect(find.text('Selamat datang'), findsNothing);
   });
 
-  testWidgets('Lupa kata sandi dari gate membuka toast terkirim', (WidgetTester tester) async {
+  testWidgets('Lupa kata sandi dari route Masuk membuka toast terkirim', (WidgetTester tester) async {
     final auth = _OfflineAuthRepository();
     final vm = AppViewModel(authRepository: auth, domainRepository: _FakeDomainRepository());
-    await tester.pumpWidget(_offlineApp(viewModel: vm));
-    await tester.pumpAndSettle();
+    await _pumpGuestApp(tester, viewModel: vm);
 
     await vm.toggleFavorite('r-dadar');
     await tester.pumpAndSettle();

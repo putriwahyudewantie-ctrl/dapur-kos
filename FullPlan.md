@@ -21,7 +21,7 @@ Dapur Kos adalah **aplikasi server-authoritative**: FastAPI + Neon Postgres menj
 | # | Keputusan | Alasan / Rincian |
 |---|---|---|
 | D1 | **Server = source of truth** (FastAPI + Postgres) | Katalog bersama tumbuh ke 100+ resep & banyak bahan dasar, ada akun, dan roadmap ada resep buatan/publish user. Server adalah arbiter tunggal yang paling sederhana & aman. |
-| D2 | **Browse-first; login wajib hanya saat aksi tulis pertama** | Baca katalog, resep, rekomendasi, detail tanpa akun. Saat user tap `Tambah bahan` / mutasi stok pertama → pop-up `Masuk / Daftar`; setelah sesi valid, mutasi berjalan. |
+| D2 | **Splash/intro + browse-first; login wajib hanya saat aksi tulis pertama** | Splash menampilkan tiga opsi: `Masuk`, `Daftar`, atau `Jelajahi dulu tanpa akun`. Baca katalog, resep, rekomendasi, detail tanpa akun. Saat aksi tulis pertama (stok, rencana, favorit, catat masak) → **route `Masuk`** (bukan sheet/drawer); setelah sesi valid, kembali ke halaman asal dan mutasi berjalan. |
 | D3 | **SQLite = snapshot baca + outbox tulis**, bukan source of truth dan bukan cache biasa | Tulis lokal instan & persisten, lalu sinkron ke server di belakang. Lebih kuat dari optimistic UI yang di-rollback saat gagal, dan benar-benar bisa dipakai saat offline. |
 | D4 | **Tulis lokal dulu, flush background segera saat online — bukan backup terjadwal** | Transaksi SQLite (update snapshot + insert outbox) commit dulu → UI 0ms → flush fire-and-forget segera saat online. Pemicu lain: koneksi kembali, app dibuka/resumed, login berhasil, retry backoff. |
 | D5 | **Outbox menyimpan operasi (delta), bukan angka akhir, + `client_request_id`** | Operasi seperti `+2 butir`, `potong 1 porsi`, `hapus item X` dengan ID idempoten unik. Mencegah stok terpotong dua kali saat retry dan timpa diam-diam. Ini **satu-satunya perubahan skema server** yang ditambahkan. |
@@ -102,8 +102,8 @@ Pola **MVVM tanpa package state** dipertahankan: `data/` → `viewmodels/` (`App
 
 Lapisan `ui/`:
 
-- **`app.dart`:** `initialRoute: 'Beranda'`; `_initialize()` **tidak await** `restoreSession()` sebelum UI tampil, `_ready.complete()` langsung, **tidak `_goTo(authDestination)`** saat start; restore sesi non-blocking di belakang hanya bila ada token. `SplashScreen` keluar dari alur awal (tombol `Mulai → Masuk` dihapus).
-- **Browse-first:** `Beranda`, `Resep`, `Rekomendasi`, `Detail resep`, `Tentang normalisasi` terbuka tanpa akun. Saat aksi tulis pertama (`Tambah bahan`, ubah/hapus stok, simpan rencana, tandai masak, favorit) → pop-up `Masuk / Daftar` in-page; setelah login, aksi dilanjutkan.
+- **`app.dart`:** `initialRoute: 'Splash'`; `_initialize()` **tidak await** `restoreSession()` sebelum UI tampil, `_ready.complete()` langsung, **tidak `_goTo(authDestination)`** saat start; restore sesi non-blocking di belakang hanya bila ada token. `SplashScreen` dipertahankan dengan tiga opsi: `Masuk`, `Daftar`, `Jelajahi dulu tanpa akun`.
+- **Browse-first:** `Jelajahi dulu tanpa akun` membuka `Beranda`; `Resep`, `Rekomendasi`, `Detail resep`, `Tentang normalisasi` terbuka tanpa akun. Saat aksi tulis pertama (`Tambah bahan`, ubah/hapus stok, simpan rencana, tandai masak, favorit) → diarahkan ke **route `Masuk`** (dengan pintu `Daftar`), bukan sheet/drawer; setelah login/register berhasil, kembali ke halaman asal dan aksi dilanjutkan.
 - **Status sinkron:** penanda halus *"Tersinkron"* / *"N perubahan menunggu sinkron"* / *"Data terakhir tersimpan"* / *"Perubahan diselaraskan dari server"*; catatan kecil bahwa "Resep unggulan" berasal dari akun yang login.
 - Aturan UI `AGENTS.md` tetap: kanvas `#FAF1E8`, aksi `#F2C96B`, terracotta `#A8442F` hanya peringatan, kartu radius 24px, satu aksi kuning per layar, tab `Beranda · Resep · Rencana · Profil`, `Dapur`/`Stok` bukan tab, aksi wajib pop-up in-page (`BottomDrawer` / `showAppPopup` + `Material(type: MaterialType.transparency)` + scrim), toast error/sukses global, guard anti klik ganda (`_runExclusive` + `NeuButton.busy`), tanpa status bar/home indicator digambar, tanpa chip filter/expiry, cari stok inline + urutan ASC/DESC berbasis satuan dasar, nama kanonik + alias, satuan tanpa konversi dipertahankan apa adanya.
 
@@ -164,12 +164,12 @@ Semua endpoint per akun wajib memakai `AuthContext.user` dan tidak menerima `use
 2. ✅ `get_optional_auth_context()` untuk `/recipes/featured` dan katalog baca (`/ingredients`, `/recipes`, `/recipes/recommendations`, `/recipes/{id}`); bearer invalid tetap 401.
 3. ✅ `alembic revision --autogenerate` → review → `upgrade head` → `alembic check` (*No new upgrade operations detected*) → `pytest` **41/41**; test baru `server/tests/test_idempotency.py` (replay pantry/patch/delete/cooked/undo/meal-plan, isolasi `user_id`, header invalid, katalog & featured anonim). Fixture `client` membersihkan `recipe_favorites` di dalam transaksi yang di-rollback agar baseline deterministik saat menguji branch Neon yang mewarisi data `production`.
 
-### Fase 2 — Browse-first & Login Gate ✅ Selesai
-- ✅ `app.dart`: `initialRoute: 'Beranda'`; `_initialize()` langsung `_ready.complete()`, tidak await `restoreSession()` & tidak `_goTo(authDestination)`; restore non-blocking hanya bila `hasToken()`. `SplashScreen` dan route `'Splash'` dihapus.
+### Fase 2 — Splash/Intro, Browse-first & Login Gate ✅ Selesai
+- ✅ `app.dart`: `initialRoute: 'Splash'`; `_initialize()` langsung `_ready.complete()`, tidak await `restoreSession()` & tidak `_goTo(authDestination)`; restore non-blocking hanya bila `hasToken()`. `SplashScreen` memuat tiga opsi: `Masuk`, `Daftar`, `Jelajahi dulu tanpa akun`.
 - ✅ `ApiClient.hasToken()` + `AuthRepository.sessionInfo()`: cek token secure storage dulu → kosong = anonim tanpa request jaringan; ada token tapi offline/timeout → tangkap `AuthFailure` tanpa menghapus token, set `sessionRestorePending` → penanda halus *"Belum tersinkron"* di `ScreenShell`.
-- ✅ `AppViewModel`: `loadCatalog()` memakai 4 endpoint optional-auth; `_gateWrite` + `_pendingWriteAction` menahan seluruh mutasi domain (stok, favorit, rencana/preview, tandai masak, undo) dan melanjutkannya setelah `login`/`register`/`verifyEmailOtp`/OAuth berhasil. Pop-up `Masuk / Daftar` in-page (`ui/overlays/auth_gate.dart`, `showAppPopup` + `SheetScaffold`) dipicu `AuthGateWatcher` di `ScreenShell`. `authGateEnabled` di konstruktor dipakai test lama agar tetap bisa menguji domain dengan fake auth.
+- ✅ `AppViewModel`: `loadCatalog()` memakai 4 endpoint optional-auth; `_gateWrite` + `_pendingWriteAction` + `authRoutePending` menahan seluruh mutasi domain (stok, favorit, rencana/preview, tandai masak, undo) dan mengarahkan ke **route `Masuk`/`Daftar`** lewat `AuthRouteWatcher` di `ScreenShell` (bukan sheet/drawer). Setelah `login`/`register` dari gate → `pop()` ke halaman asal lalu `resumePendingWrite()`. `authGateEnabled` di konstruktor dipakai test lama agar tetap bisa menguji domain dengan fake auth.
 - ✅ `Beranda` dengan stok kosong tetap menampilkan 3 rekomendasi (skor 0) + empty state `Sisa stokmu` + `Tambah bahan pertama`.
-- ✅ Gate: `flutter analyze` 0 error/warning (30 info depresiasi `material.dart` bawaan Flutter 3.47); `flutter test` **34/34**; test baru memverifikasi tanpa token → 0 request sesi & `Beranda` tampil, katalog/rekomendasi anonim, `Tambah bahan` memicu gate, dan login dari gate melanjutkan aksi tanpa pindah halaman.
+- ✅ Gate: `flutter analyze` 0 error/warning (29 info depresiasi `material.dart` bawaan Flutter 3.47). Pengujian fungsi dilakukan manual oleh user.
 
 ### Fase 3 — SnapshotStore & OutboxStore (SQLite)
 - Tambah `sqflite`, `path_provider`, `path`, `connectivity_plus` (dan `workmanager` bila perlu flush saat background); **tidak menambah porting logika domain ke Dart**.
@@ -200,7 +200,7 @@ Semua endpoint per akun wajib memakai `AuthContext.user` dan tidak menerima `use
 
 ## 7. Catatan Penting untuk Agent Berikutnya
 
-- **Jangan mewajibkan login di awal aplikasi.** `Beranda` langsung tampil; login hanya saat aksi tulis pertama.
+- **Jangan melewatkan Splash/intro atau langsung masuk ke `Beranda`.** Splash menampilkan `Masuk`, `Daftar`, dan `Jelajahi dulu tanpa akun`; login diwajibkan hanya saat aksi tulis pertama lewat route `Masuk`, bukan sheet/drawer.
 - **Jangan menghapus tabel domain server** (`pantry_items`, `meal_plans`, `meal_plan_entries`, `cooked_log`, `ingredients.owner_id`) — itu source of truth.
 - **Jangan menambah tabel katalog baru.** Katalog dibaca dari `GET /ingredients` dan `GET /recipes` yang sudah ada.
 - **Jangan menjanjikan "sync selalu instan ke server".** Yang dijanjikan: **UI instant (0ms), sinkronisasi best-effort di belakang, status yang jujur**.

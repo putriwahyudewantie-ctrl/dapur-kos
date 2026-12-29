@@ -8,6 +8,7 @@ import 'screens/profile_screens.dart';
 import 'screens/recipe_screens.dart';
 
 final Map<String, WidgetBuilder> appRoutes = <String, WidgetBuilder>{
+  'Splash': (_) => const SplashScreen(),
   'Masuk': (_) => const LoginScreen(),
   'Daftar': (_) => const RegisterScreen(),
   'Masuk — email belum terdaftar': (_) => const LoginEmailNotFoundScreen(),

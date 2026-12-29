@@ -10,6 +10,56 @@ String _d(BuildContext c, String key, String fallback) {
   return v.isEmpty ? fallback : v;
 }
 
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
+    final vm = AppScope.of(c);
+    final viewHeight = MediaQuery.sizeOf(c).height - 76;
+    final topGap = (viewHeight * 0.56).clamp(60.0, 478.0);
+    final midGap = (viewHeight * 0.08).clamp(20.0, 65.0);
+    return ScreenShell(
+      wallpaper: 'assets/images/splash_wallpaper.jpg',
+      children: [
+        gap(topGap),
+        const Center(
+          child: Text(
+            'Dapur Kos',
+            style: TextStyle(fontFamily: 'Georgia', fontSize: 26, color: cInk),
+          ),
+        ),
+        gap(8),
+        const Center(child: Text('Masak dari yang kamu punya.', style: AppTheme.sub)),
+        gap(midGap),
+        NeuButton(
+          'Masuk',
+          onTap: () => Navigator.of(c).pushNamed(vm.loggedIn ? 'Beranda' : 'Masuk'),
+        ),
+        gap(12),
+        NeuButton(
+          'Daftar',
+          primary: false,
+          height: 44,
+          onTap: () => Navigator.of(c).pushNamed('Daftar'),
+        ),
+        gap(8),
+        NeuLink(
+          'Jelajahi dulu tanpa akun',
+          color: cFaint,
+          onTap: () async {
+            if (!vm.loggedIn) await vm.loadCatalog();
+            if (c.mounted) {
+              Navigator.of(c).pushNamedAndRemoveUntil('Beranda', (_) => false);
+            }
+          },
+        ),
+        gap(24),
+      ],
+    );
+  }
+}
+
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 
@@ -49,8 +99,14 @@ class LoginScreen extends StatelessWidget {
           onTap: vm.authBusy
               ? null
               : () async {
+                  final fromGate = vm.authRoutePending;
                   if (await vm.login() && c.mounted) {
-                    Navigator.of(c).pushNamedAndRemoveUntil(vm.authDestination, (_) => false);
+                    if (fromGate) {
+                      Navigator.of(c).pop();
+                      await vm.resumePendingWrite();
+                    } else {
+                      Navigator.of(c).pushNamedAndRemoveUntil(vm.authDestination, (_) => false);
+                    }
                   }
                 },
         ),
@@ -140,8 +196,14 @@ class RegisterScreen extends StatelessWidget {
           onTap: vm.authBusy
               ? null
               : () async {
+                  final fromGate = vm.authRoutePending;
                   if (await vm.register() && c.mounted) {
-                    Navigator.of(c).pushNamedAndRemoveUntil(vm.authDestination, (_) => false);
+                    if (fromGate) {
+                      Navigator.of(c).pop();
+                      await vm.resumePendingWrite();
+                    } else {
+                      Navigator.of(c).pushNamedAndRemoveUntil(vm.authDestination, (_) => false);
+                    }
                   }
                 },
         ),

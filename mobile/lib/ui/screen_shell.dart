@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import 'common.dart';
-import 'overlays/auth_gate.dart';
+
 import '../viewmodels/scope.dart';
 
 class ScreenShell extends StatelessWidget {
@@ -126,21 +126,21 @@ class ScreenShell extends StatelessWidget {
           ],
         ),
         if (tabs) FloatingTabBar(active: activeTab ?? 'Beranda', rootContext: context),
-        const AuthGateWatcher(),
+        const AuthRouteWatcher(),
       ],
     );
   }
 
 }
 
-class AuthGateWatcher extends StatefulWidget {
-  const AuthGateWatcher({super.key});
+class AuthRouteWatcher extends StatefulWidget {
+  const AuthRouteWatcher({super.key});
 
   @override
-  State<AuthGateWatcher> createState() => _AuthGateWatcherState();
+  State<AuthRouteWatcher> createState() => _AuthRouteWatcherState();
 }
 
-class _AuthGateWatcherState extends State<AuthGateWatcher> {
+class _AuthRouteWatcherState extends State<AuthRouteWatcher> {
   bool _open = false;
 
   @override
@@ -149,14 +149,14 @@ class _AuthGateWatcherState extends State<AuthGateWatcher> {
     return ListenableBuilder(
       listenable: vm,
       builder: (context, _) {
-        if (vm.needsAuthGate && !_open) {
+        if (vm.authRoutePending && !_open) {
           _open = true;
           WidgetsBinding.instance.addPostFrameCallback((_) async {
             if (!mounted) return;
-            await showAuthGatePopup(context);
+            await Navigator.of(context).pushNamed('Masuk');
             if (!mounted) return;
             _open = false;
-            vm.dismissAuthGate();
+            vm.cancelAuthRoute();
           });
         }
         return const SizedBox.shrink();
