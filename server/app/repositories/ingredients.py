@@ -15,11 +15,17 @@ def _canonical_sql(column):
 
 
 async def list_visible(
-    session: AsyncSession, user_id: UUID, query: str | None = None, limit: int = 100
+    session: AsyncSession,
+    user_id: UUID | None,
+    query: str | None = None,
+    limit: int = 100,
 ) -> list[Ingredient]:
-    statement = select(Ingredient).where(
-        or_(Ingredient.owner_id.is_(None), Ingredient.owner_id == user_id)
+    visibility = (
+        Ingredient.owner_id.is_(None)
+        if user_id is None
+        else or_(Ingredient.owner_id.is_(None), Ingredient.owner_id == user_id)
     )
+    statement = select(Ingredient).where(visibility)
     if query:
         pattern = f"%{canonical_key(query)}%"
         alias_ingredient_ids = select(IngredientAlias.ingredient_id).where(

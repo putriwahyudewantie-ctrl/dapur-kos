@@ -5,7 +5,12 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
-from app.core.deps import AuthContext, get_auth_context
+from app.core.deps import (
+    AuthContext,
+    get_auth_context,
+    get_client_request_id,
+    get_optional_auth_context,
+)
 from app.schemas.domain import IngredientOut, PantryCreate, PantryOut, PantryUpdate
 from app.services import pantry as pantry_service
 
@@ -14,11 +19,13 @@ router = APIRouter(tags=["pantry"])
 
 @router.get("/ingredients", response_model=list[IngredientOut])
 async def list_ingredients(
-    auth: Annotated[AuthContext, Depends(get_auth_context)],
+    auth: Annotated[AuthContext | None, Depends(get_optional_auth_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
     q: str | None = Query(default=None, max_length=120),
 ) -> list[IngredientOut]:
-    return await pantry_service.list_ingredients(session, auth.user, q)
+    return await pantry_service.list_ingredients(
+        session, auth.user if auth is not None else None, q
+    )
 
 
 @router.get("/pantry", response_model=list[PantryOut])
@@ -41,8 +48,11 @@ async def add_pantry_item(
     body: PantryCreate,
     auth: Annotated[AuthContext, Depends(get_auth_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    request_id: Annotated[str | None, Depends(get_client_request_id)] = None,
 ) -> PantryOut:
-    return await pantry_service.add_pantry_item(session, auth.user, body)
+    return await pantry_service.add_pantry_item(
+        session, auth.user, body, request_id
+    )
 
 
 @router.patch("/pantry/{item_id}", response_model=PantryOut)
@@ -51,9 +61,10 @@ async def update_pantry_item(
     body: PantryUpdate,
     auth: Annotated[AuthContext, Depends(get_auth_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    request_id: Annotated[str | None, Depends(get_client_request_id)] = None,
 ) -> PantryOut:
     return await pantry_service.update_pantry_item(
-        session, auth.user, item_id, body
+        session, auth.user, item_id, body, request_id
     )
 
 
@@ -62,6 +73,9 @@ async def delete_pantry_item(
     item_id: UUID,
     auth: Annotated[AuthContext, Depends(get_auth_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    request_id: Annotated[str | None, Depends(get_client_request_id)] = None,
 ) -> Response:
-    await pantry_service.delete_pantry_item(session, auth.user, item_id)
+    await pantry_service.delete_pantry_item(
+        session, auth.user, item_id, request_id
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

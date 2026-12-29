@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
-from app.core.deps import AuthContext, get_auth_context
+from app.core.deps import AuthContext, get_auth_context, get_client_request_id
 from app.schemas.domain import (
     MealPlanOut,
     MealPlanPreviewRequest,
@@ -39,8 +39,11 @@ async def create_plan(
     body: MealPlanSaveRequest,
     auth: Annotated[AuthContext, Depends(get_auth_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    request_id: Annotated[str | None, Depends(get_client_request_id)] = None,
 ) -> MealPlanOut:
-    return await planner_service.save_plan(session, auth.user, body)
+    return await planner_service.save_plan(
+        session, auth.user, body, client_request_id=request_id
+    )
 
 
 @router.get("/{plan_id}", response_model=MealPlanOut)
@@ -58,8 +61,11 @@ async def update_plan(
     body: MealPlanSaveRequest,
     auth: Annotated[AuthContext, Depends(get_auth_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    request_id: Annotated[str | None, Depends(get_client_request_id)] = None,
 ) -> MealPlanOut:
-    return await planner_service.save_plan(session, auth.user, body, plan_id)
+    return await planner_service.save_plan(
+        session, auth.user, body, plan_id, client_request_id=request_id
+    )
 
 
 @router.delete("/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -67,6 +73,9 @@ async def delete_plan(
     plan_id: UUID,
     auth: Annotated[AuthContext, Depends(get_auth_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    request_id: Annotated[str | None, Depends(get_client_request_id)] = None,
 ) -> Response:
-    await planner_service.delete_plan(session, auth.user, plan_id)
+    await planner_service.delete_plan(
+        session, auth.user, plan_id, client_request_id=request_id
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

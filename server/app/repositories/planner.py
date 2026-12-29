@@ -29,6 +29,28 @@ async def get_plan_for_user(
     )
 
 
+async def get_plan_by_client_request(
+    session: AsyncSession, user_id: UUID, request_id: str
+) -> MealPlan | None:
+    return await session.scalar(
+        select(MealPlan).where(
+            MealPlan.user_id == user_id,
+            MealPlan.client_request_id == request_id,
+        )
+    )
+
+
+async def get_log_by_client_request(
+    session: AsyncSession, user_id: UUID, request_id: str
+) -> CookedLog | None:
+    return await session.scalar(
+        select(CookedLog).where(
+            CookedLog.user_id == user_id,
+            CookedLog.client_request_id == request_id,
+        )
+    )
+
+
 async def entries_for_plan(
     session: AsyncSession, plan_id: UUID
 ) -> list[MealPlanEntry]:

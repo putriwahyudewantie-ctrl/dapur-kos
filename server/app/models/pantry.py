@@ -5,10 +5,12 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Numeric,
     String,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -35,6 +37,13 @@ class PantryItem(Base, TimestampMixin):
             name="fk_pantry_items_ingredient_owner",
             ondelete="CASCADE",
         ),
+        Index(
+            "uq_pantry_items_user_client_request_id",
+            "user_id",
+            "client_request_id",
+            unique=True,
+            postgresql_where=text("client_request_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
@@ -46,3 +55,4 @@ class PantryItem(Base, TimestampMixin):
     quantity_original: Mapped[Decimal] = mapped_column(Numeric(10, 3))
     unit_original: Mapped[str] = mapped_column(String(16))
     quantity_base: Mapped[Decimal] = mapped_column(Numeric(10, 3))
+    client_request_id: Mapped[str | None] = mapped_column(String(64))

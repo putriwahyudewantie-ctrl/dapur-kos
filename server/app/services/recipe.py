@@ -45,8 +45,10 @@ async def _favorite_count(session: AsyncSession, recipe_id: uuid.UUID) -> int:
 
 
 async def _is_favorite(
-    session: AsyncSession, user_id: uuid.UUID, recipe_id: uuid.UUID
+    session: AsyncSession, user_id: uuid.UUID | None, recipe_id: uuid.UUID
 ) -> bool:
+    if user_id is None:
+        return False
     found = await session.scalar(
         select(
             exists().where(
@@ -59,7 +61,7 @@ async def _is_favorite(
 
 
 async def _view(
-    session: AsyncSession, user_id: uuid.UUID, recipe: Recipe
+    session: AsyncSession, user_id: uuid.UUID | None, recipe: Recipe
 ) -> FavoriteRecipeView:
     return FavoriteRecipeView(
         recipe=recipe,
@@ -107,7 +109,7 @@ async def list_favorites(
 
 
 async def featured_recipe(
-    session: AsyncSession, user: User
+    session: AsyncSession, user: User | None
 ) -> FavoriteRecipeView:
     count = func.count(RecipeFavorite.id).label("favorite_count")
     row = (
@@ -122,7 +124,7 @@ async def featured_recipe(
     if row is None:
         raise NotFoundError("Belum ada resep")
     recipe = row[0]
-    return await _view(session, user.id, recipe)
+    return await _view(session, user.id if user is not None else None, recipe)
 
 
 async def _recipe_card(
@@ -198,21 +200,30 @@ async def _recipe_card(
 
 async def list_catalog(
     session: AsyncSession,
-    user: User,
+    user: User | None,
     offset: int = 0,
     limit: int = 50,
     recommended: bool = False,
 ) -> list[RecipeCardOut]:
     recipes = await recipe_repository.list_recipes(session, offset, limit)
     ids = [recipe.id for recipe in recipes]
-    favorite_ids = await recipe_repository.favorite_ids(session, user.id, ids)
+    user_id = user.id if user is not None else None
+    favorite_ids = (
+        await recipe_repository.favorite_ids(session, user_id, ids)
+        if user_id is not None
+        else set()
+    )
     counts = await recipe_repository.favorite_counts(session, ids)
-    pantry_items = await pantry_repository.list_for_user(session, user.id, False)
+    pantry_items = (
+        await pantry_repository.list_for_user(session, user_id, False)
+        if user_id is not None
+        else []
+    )
     pantry = {item.ingredient_id: item for item in pantry_items}
     results = [
         await _recipe_card(
             session,
-            user.id,
+            user_id,
             recipe,
             pantry,
             favorite_ids,
@@ -226,16 +237,25 @@ async def list_catalog(
 
 
 async def get_recipe_card(
-    session: AsyncSession, user: User, recipe_id: uuid.UUID
+    session: AsyncSession, user: User | None, recipe_id: uuid.UUID
 ) -> RecipeCardOut:
     recipe = await _get_recipe(session, recipe_id)
-    favorite_ids = await recipe_repository.favorite_ids(session, user.id, [recipe_id])
+    user_id = user.id if user is not None else None
+    favorite_ids = (
+        await recipe_repository.favorite_ids(session, user_id, [recipe_id])
+        if user_id is not None
+        else set()
+    )
     counts = await recipe_repository.favorite_counts(session, [recipe_id])
-    pantry_items = await pantry_repository.list_for_user(session, user.id, False)
+    pantry_items = (
+        await pantry_repository.list_for_user(session, user_id, False)
+        if user_id is not None
+        else []
+    )
     pantry = {item.ingredient_id: item for item in pantry_items}
     return await _recipe_card(
         session,
-        user.id,
+        user_id,
         recipe,
         pantry,
         favorite_ids,

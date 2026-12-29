@@ -14,6 +14,7 @@ from app.repositories import planner as planner_repository
 from app.repositories import recipes as recipe_repository
 from app.schemas.domain import CookedLogItemOut, CookedLogOut, CookedLogCreate
 from app.services.domain_units import base_to_unit_factor, to_base_quantity
+from app.services.idempotency import run_once
 
 
 async def _log_out(session: AsyncSession, log: CookedLog) -> CookedLogOut:
@@ -64,9 +65,12 @@ async def _validated_entry(
         raise ConflictError("Menu ini sudah pernah dicatat sebagai selesai")
 
 
-async def create_log(
-    session: AsyncSession, user: User, data: CookedLogCreate
-) -> CookedLogOut:
+async def _apply_create_log(
+    session: AsyncSession,
+    user: User,
+    data: CookedLogCreate,
+    client_request_id: str | None,
+) -> CookedLog:
     await _validated_entry(session, user, data)
     recipe = await recipe_repository.get_recipe(session, data.recipe_id)
     if recipe is None:
@@ -127,6 +131,7 @@ async def create_log(
         recipe_id=recipe.id,
         servings=data.servings,
         cooked_at=now,
+        client_request_id=client_request_id,
     )
     session.add(log)
     await session.flush()
@@ -145,6 +150,28 @@ async def create_log(
                 quantity_base=needed_base,
             )
         )
+    await session.flush()
+    return log
+
+
+async def create_log(
+    session: AsyncSession,
+    user: User,
+    data: CookedLogCreate,
+    client_request_id: str | None = None,
+) -> CookedLogOut:
+    log = await run_once(
+        session,
+        client_request_id,
+        (
+            (lambda: planner_repository.get_log_by_client_request(
+                session, user.id, client_request_id
+            ))
+            if client_request_id is not None
+            else None
+        ),
+        lambda: _apply_create_log(session, user, data, client_request_id),
+    )
     await session.commit()
     await session.refresh(log)
     return await _log_out(session, log)
@@ -209,9 +236,12 @@ async def _restore_item(
     pantry_item.quantity_base += item.quantity_base
 
 
-async def undo_log(
-    session: AsyncSession, user: User, log_id: UUID
-) -> CookedLogOut:
+async def _apply_undo_log(
+    session: AsyncSession,
+    user: User,
+    log_id: UUID,
+    client_request_id: str | None,
+) -> CookedLog:
     log = await planner_repository.lock_log_for_user(session, user.id, log_id)
     if log is None or log.reversal_of_id is not None:
         raise NotFoundError("Catatan masak tidak ditemukan")
@@ -221,15 +251,42 @@ async def undo_log(
     for item in items:
         await _restore_item(session, user, item)
     log.undone_at = datetime.now(UTC)
-    session.add(
-        CookedLog(
-            user_id=user.id,
-            recipe_id=log.recipe_id,
-            servings=log.servings,
-            cooked_at=datetime.now(UTC),
-            reversal_of_id=log.id,
-        )
+    reversal = CookedLog(
+        user_id=user.id,
+        recipe_id=log.recipe_id,
+        servings=log.servings,
+        cooked_at=datetime.now(UTC),
+        reversal_of_id=log.id,
+        client_request_id=client_request_id,
+    )
+    session.add(reversal)
+    await session.flush()
+    return reversal
+
+
+async def undo_log(
+    session: AsyncSession,
+    user: User,
+    log_id: UUID,
+    client_request_id: str | None = None,
+) -> CookedLogOut:
+    reversal = await run_once(
+        session,
+        client_request_id,
+        (
+            (lambda: planner_repository.get_log_by_client_request(
+                session, user.id, client_request_id
+            ))
+            if client_request_id is not None
+            else None
+        ),
+        lambda: _apply_undo_log(session, user, log_id, client_request_id),
     )
     await session.commit()
-    await session.refresh(log)
-    return await _log_out(session, log)
+    original = (
+        await session.get(CookedLog, reversal.reversal_of_id)
+        if reversal.reversal_of_id is not None
+        else reversal
+    )
+    await session.refresh(original)
+    return await _log_out(session, original)
