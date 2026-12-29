@@ -119,13 +119,31 @@ class ApiClient {
         return response.data as Map<String, dynamic>;
       });
 
-  Future<Map<String, dynamic>> post(String path, {Object? data}) => request(() async {
-        final response = await dio.post(path, data: data);
+  Options? _requestOptions(String? clientRequestId) => clientRequestId == null
+      ? null
+      : Options(headers: {'X-Client-Request-Id': clientRequestId});
+
+  Future<Map<String, dynamic>> post(String path, {
+    Object? data,
+    String? clientRequestId,
+  }) => request(() async {
+        final response = await dio.post(
+          path,
+          data: data,
+          options: _requestOptions(clientRequestId),
+        );
         return response.data as Map<String, dynamic>;
       });
 
-  Future<Map<String, dynamic>> patch(String path, {Object? data}) => request(() async {
-        final response = await dio.patch(path, data: data);
+  Future<Map<String, dynamic>> patch(String path, {
+    Object? data,
+    String? clientRequestId,
+  }) => request(() async {
+        final response = await dio.patch(
+          path,
+          data: data,
+          options: _requestOptions(clientRequestId),
+        );
         return response.data as Map<String, dynamic>;
       });
 
@@ -134,12 +152,19 @@ class ApiClient {
         return response.data as List<dynamic>;
       });
 
-  Future<Map<String, dynamic>> put(String path, {Object? data}) => request(() async {
-        final response = await dio.put(path, data: data);
+  Future<Map<String, dynamic>> put(String path, {
+    Object? data,
+    String? clientRequestId,
+  }) => request(() async {
+        final response = await dio.put(
+          path,
+          data: data,
+          options: _requestOptions(clientRequestId),
+        );
         return response.data as Map<String, dynamic>;
       });
 
-  Future<void> delete(String path) => request(() async {
-        await dio.delete(path);
+  Future<void> delete(String path, {String? clientRequestId}) => request(() async {
+        await dio.delete(path, options: _requestOptions(clientRequestId));
       });
 }

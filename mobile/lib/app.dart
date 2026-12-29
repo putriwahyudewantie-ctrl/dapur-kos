@@ -38,6 +38,11 @@ class _DapurKosAppState extends State<DapurKosApp> {
 
   Future<void> _initialize() async {
     _ready.complete();
+    if (widget.viewModel == null) {
+      unawaited(
+        _viewModel.loadSnapshot().then((_) => _viewModel.refreshCatalogSnapshot()),
+      );
+    }
     if (await _viewModel.hasToken()) {
       unawaited(_viewModel.restoreSession());
     } else {

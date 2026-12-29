@@ -1,6 +1,6 @@
 # FullPlan — Dapur Kos: Arah Produksi & Arsitektur
 
-> **Status: Keputusan final (29 Des 2026); progres: Fase 1–2 selesai.** File ini adalah sumber kebenaran tunggal untuk arah produk & arsitektur, ditulis agar agentic baru (context window baru) langsung bisa bekerja tanpa interpretasi tambahan. Baca bersama `AGENTS.md`, `docs/prd/2026-12-19-dapur-kos-prd.md`, `docs/specs/2026-12-19-fondasi-data-spec.md`, dan `docs/specs/2026-12-27offline.md`. Bila ada kontradiksi, `FullPlan.md` mengikat dan dokumen lama diselaraskan mengikuti file ini.
+> **Status: Keputusan final (29 Des 2026); progres: Fase 1–3 selesai.** File ini adalah sumber kebenaran tunggal untuk arah produk & arsitektur, ditulis agar agentic baru (context window baru) langsung bisa bekerja tanpa interpretasi tambahan. Baca bersama `AGENTS.md`, `docs/prd/2026-12-19-dapur-kos-prd.md`, `docs/specs/2026-12-19-fondasi-data-spec.md`, dan `docs/specs/2026-12-27offline.md`. Bila ada kontradiksi, `FullPlan.md` mengikat dan dokumen lama diselaraskan mengikuti file ini.
 
 ---
 
@@ -171,11 +171,12 @@ Semua endpoint per akun wajib memakai `AuthContext.user` dan tidak menerima `use
 - ✅ `Beranda` dengan stok kosong tetap menampilkan 3 rekomendasi (skor 0) + empty state `Sisa stokmu` + `Tambah bahan pertama`.
 - ✅ Gate: `flutter analyze` 0 error/warning (29 info depresiasi `material.dart` bawaan Flutter 3.47). Pengujian fungsi dilakukan manual oleh user.
 
-### Fase 3 — SnapshotStore & OutboxStore (SQLite)
-- Tambah `sqflite`, `path_provider`, `path`, `connectivity_plus` (dan `workmanager` bila perlu flush saat background); **tidak menambah porting logika domain ke Dart**.
-- `SnapshotStore`: katalog (`ingredients`, `recipes` lengkap + langkah + foto URL) + `pantry_snapshot`, `plan_snapshot`, `cooked_snapshot`, `favorites_snapshot`, `meta` (`last_synced_at`, `user_id`); migrasi skema lokal berbasis `schema_version`. Logout / ganti `user_id` → bersihkan snapshot user.
-- `CatalogSnapshotService`: tarik `GET /ingredients` + `GET /recipes` (pagination), tulis ke `SnapshotStore`; gagal/invalid → pertahankan salinan lama (test rollback). Foto = URL + cache on-demand + fallback warna/ikon.
-- `OutboxStore`: operasi delta + `client_request_id`, ditulis **dalam transaksi SQLite yang sama** dengan update snapshot lokal; UI berubah setelah commit.
+### Fase 3 — SnapshotStore & OutboxStore (SQLite) ✅ Selesai
+- ✅ Tambah `sqflite`, `path_provider`, `path`, `connectivity_plus`; **tidak menambah porting logika domain ke Dart**. `ApiClient` menerima `clientRequestId` opsional → header `X-Client-Request-Id` (seam Fase 4).
+- ✅ `data/local/local_database.dart`: satu DB `dapur_kos.db` berbasis `schema_version` dengan tabel `meta`, `catalog`, `user_snapshot` (`user_id`, `kind`, `payload_json`), `outbox` (`seq` AUTOINCREMENT, `client_request_id` UNIQUE, `user_id`, `method`, `path`, `payload_json`, `created_at`, `attempts`, `status`, `last_error`, index `(user_id, seq)`). `SnapshotStore` membaca/menulis JSON mentah server via `dart:convert`, `clearUser(user_id)`, `last_synced_at`. Logout / ganti `user_id` → bersihkan snapshot user (dipanggil Fase 4).
+- ✅ `CatalogSnapshotService`: tarik `GET /ingredients` (hanya global, `personal != true`) + `GET /recipes` paginated (`limit=100`), validasi lewat `Ingredient.fromJson`/`Recipe.fromJson`, tulis atomik ke `SnapshotStore`; gagal/invalid → salinan lama utuh. `app.dart` memuat snapshot katalog lebih dulu (non-blocking) lalu refresh online; `widget.viewModel` yang di-injeksikan test tidak memicu SQLite/jaringan.
+- ✅ `OutboxStore`: `OutboxEntry` (UUID v4 untuk `client_request_id`), `pending()` urut `seq ASC`, `markDone`/`markFailed`/`countPending`/**`commitWithSnapshot`** — operasi delta + update snapshot lokal dalam **satu `Database.transaction`**. UI berubah setelah commit.
+- ✅ Gate: `flutter analyze` 0 error/warning (29 info depresiasi `material.dart` bawaan Flutter 3.47). Uji manual oleh user; tidak menambah/menjalankan test otomatis.
 
 ### Fase 4 — SyncService, Verifikasi & Merge
 - `SyncService`: flush fire-and-forget segera setelah mutasi saat online; pemicu koneksi kembali / `resumed` / login berhasil / retry backoff; `server-wins` + penanda halus saat snapshot diselaraskan; 401 → minta login lagi tanpa menghapus outbox; batas retry + penanda "N perubahan menunggu sinkron".

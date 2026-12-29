@@ -6,7 +6,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../utils/format.dart';
 import '../data/api_client.dart';
 import '../data/auth_repository.dart';
+import '../data/catalog_snapshot_service.dart';
 import '../data/domain_repository.dart';
+import '../data/local/local_database.dart';
+import '../data/local/snapshot_store.dart';
 import '../data/models.dart';
 
 class PantryGroup {
@@ -24,16 +27,40 @@ class AppViewModel extends ChangeNotifier {
   final AuthRepository _authRepository;
   final bool _authGateEnabled;
   late final DomainRepository _domain;
+  LocalDatabase? _localDatabase;
+  SnapshotStore? _snapshotStore;
+  CatalogSnapshotService? _catalogSnapshotService;
+  bool _ownsLocalDatabase = false;
 
   AppViewModel({
     AuthRepository? authRepository,
     DomainRepository? domainRepository,
     bool authGateEnabled = true,
+    LocalDatabase? localDatabase,
+    SnapshotStore? snapshotStore,
+    CatalogSnapshotService? catalogSnapshotService,
   })  : _authRepository = authRepository ?? AuthRepository(),
         _authGateEnabled = authGateEnabled {
+    _localDatabase = localDatabase;
+    _snapshotStore = snapshotStore;
+    _catalogSnapshotService = catalogSnapshotService;
     _domain = domainRepository ?? HttpDomainRepository(_authRepository.api);
     _authRepository.api.onUnauthorized = _handleUnauthorized;
   }
+
+  SnapshotStore get _snapshots {
+    if (_snapshotStore == null) {
+      if (_localDatabase == null) {
+        _localDatabase = LocalDatabase();
+        _ownsLocalDatabase = true;
+      }
+      _snapshotStore = SnapshotStore(_localDatabase!);
+    }
+    return _snapshotStore!;
+  }
+
+  CatalogSnapshotService get _catalogSnapshots =>
+      _catalogSnapshotService ??= CatalogSnapshotService(_authRepository.api, _snapshots);
 
   final Map<String, String> _draft = {};
   final Map<String, String> _errors = {};
@@ -80,6 +107,7 @@ class AppViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _simDebounce?.cancel();
+    if (_ownsLocalDatabase) _localDatabase?.close();
     super.dispose();
   }
 
@@ -459,6 +487,32 @@ class AppViewModel extends ChangeNotifier {
         _selectedCookLogId ??= cookedLogs.firstOrNull?.id;
         return true;
       }, retry: loadDomain);
+
+  Future<void> loadSnapshot() async {
+    try {
+      final ingredients = await _snapshots.catalogList(SnapshotKind.ingredients);
+      final recipes = await _snapshots.catalogList(SnapshotKind.recipes);
+      if (ingredients == null && recipes == null) return;
+      if (ingredients != null) {
+        _ingredients = ingredients
+            .map((row) => Ingredient.fromJson(row as Map<String, dynamic>))
+            .toList();
+      }
+      if (recipes != null) {
+        _recipes = recipes
+            .map((row) => Recipe.fromJson(row as Map<String, dynamic>))
+            .toList();
+      }
+      _selectedRecipeId ??= _recipes.firstOrNull?.id;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<bool> refreshCatalogSnapshot() async {
+    final updated = await _catalogSnapshots.refresh();
+    if (updated) await loadSnapshot();
+    return updated;
+  }
 
   Future<bool> loadCatalog() => runDomainAction(() async {
         final results = await Future.wait<dynamic>([
