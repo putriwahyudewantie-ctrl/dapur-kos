@@ -11,6 +11,7 @@ from app.repositories import ingredients as ingredient_repository
 from app.repositories import pantry as pantry_repository
 from app.schemas.domain import IngredientOut, PantryCreate, PantryOut, PantryUpdate
 from app.services.domain_units import normalize_unit, to_base_quantity
+from app.services.idempotency import run_once
 
 
 def _status(item: PantryItem) -> str:
@@ -32,9 +33,10 @@ def _pantry_out(item: PantryItem, ingredient: Ingredient) -> PantryOut:
 
 
 async def list_ingredients(
-    session: AsyncSession, user: User, query: str | None
+    session: AsyncSession, user: User | None, query: str | None
 ) -> list[IngredientOut]:
-    rows = await ingredient_repository.list_visible(session, user.id, query, 100)
+    user_id = user.id if user is not None else None
+    rows = await ingredient_repository.list_visible(session, user_id, query, 100)
     conversions = await ingredient_repository.list_conversions_for_ingredients(
         session, [row.id for row in rows]
     )
@@ -94,9 +96,12 @@ async def list_pantry(
     return [_pantry_out(row, ingredients[row.ingredient_id]) for row in rows]
 
 
-async def add_pantry_item(
-    session: AsyncSession, user: User, data: PantryCreate
-) -> PantryOut:
+async def _apply_add_pantry(
+    session: AsyncSession,
+    user: User,
+    data: PantryCreate,
+    client_request_id: str | None,
+) -> PantryItem:
     normalized_name = " ".join(data.name.strip().split())
     visible = await ingredient_repository.find_visible_by_name(
         session, user.id, normalized_name
@@ -140,6 +145,7 @@ async def add_pantry_item(
             quantity_original=data.quantity,
             unit_original=data.unit.strip(),
             quantity_base=base_quantity,
+            client_request_id=client_request_id,
         )
         session.add(item)
     else:
@@ -149,15 +155,43 @@ async def add_pantry_item(
             existing.quantity_original = existing.quantity_base + base_quantity
             existing.unit_original = ingredient.base_unit
         existing.quantity_base += base_quantity
+        existing.client_request_id = client_request_id
         item = existing
+    await session.flush()
+    return item
+
+
+async def add_pantry_item(
+    session: AsyncSession,
+    user: User,
+    data: PantryCreate,
+    client_request_id: str | None = None,
+) -> PantryOut:
+    item = await run_once(
+        session,
+        client_request_id,
+        (
+            (lambda: pantry_repository.get_by_client_request(
+                session, user.id, client_request_id
+            ))
+            if client_request_id is not None
+            else None
+        ),
+        lambda: _apply_add_pantry(session, user, data, client_request_id),
+    )
     await session.commit()
+    ingredient = await session.get(Ingredient, item.ingredient_id)
     await session.refresh(item)
     return _pantry_out(item, ingredient)
 
 
-async def update_pantry_item(
-    session: AsyncSession, user: User, item_id: UUID, data: PantryUpdate
-) -> PantryOut:
+async def _apply_update_pantry(
+    session: AsyncSession,
+    user: User,
+    item_id: UUID,
+    data: PantryUpdate,
+    client_request_id: str | None,
+) -> PantryItem:
     item = await pantry_repository.get_for_user(session, user.id, item_id)
     if item is None:
         raise NotFoundError("Bahan stok tidak ditemukan")
@@ -170,16 +204,48 @@ async def update_pantry_item(
     item.quantity_original = quantity
     item.unit_original = unit.strip()
     item.quantity_base = base_quantity
+    item.client_request_id = client_request_id
+    await session.flush()
+    return item
+
+
+async def update_pantry_item(
+    session: AsyncSession,
+    user: User,
+    item_id: UUID,
+    data: PantryUpdate,
+    client_request_id: str | None = None,
+) -> PantryOut:
+    item = await run_once(
+        session,
+        client_request_id,
+        (
+            (lambda: pantry_repository.get_by_client_request(
+                session, user.id, client_request_id
+            ))
+            if client_request_id is not None
+            else None
+        ),
+        lambda: _apply_update_pantry(
+            session, user, item_id, data, client_request_id
+        ),
+    )
     await session.commit()
+    ingredient = await session.get(Ingredient, item.ingredient_id)
     await session.refresh(item)
     return _pantry_out(item, ingredient)
 
 
 async def delete_pantry_item(
-    session: AsyncSession, user: User, item_id: UUID
+    session: AsyncSession,
+    user: User,
+    item_id: UUID,
+    client_request_id: str | None = None,
 ) -> None:
     item = await pantry_repository.get_for_user(session, user.id, item_id)
     if item is None:
+        if client_request_id is not None:
+            return
         raise NotFoundError("Bahan stok tidak ditemukan")
     await session.delete(item)
     await session.commit()

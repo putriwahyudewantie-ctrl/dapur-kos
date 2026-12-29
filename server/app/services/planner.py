@@ -21,6 +21,7 @@ from app.schemas.domain import (
     ShortageOut,
 )
 from app.services.domain_units import to_base_quantity
+from app.services.idempotency import run_once
 
 
 async def _simulate(
@@ -152,12 +153,13 @@ async def get_plan(
     return await _plan_out(session, user, plan)
 
 
-async def save_plan(
+async def _apply_save_plan(
     session: AsyncSession,
     user: User,
     data: MealPlanSaveRequest,
-    plan_id: UUID | None = None,
-) -> MealPlanOut:
+    plan_id: UUID | None,
+    client_request_id: str | None,
+) -> MealPlan:
     await _simulate(session, user, data.start_date, data.horizon_days, data.entries)
     plan = None
     if plan_id is not None:
@@ -171,6 +173,7 @@ async def save_plan(
             start_date=data.start_date,
             horizon_days=data.horizon_days,
             status=data.status,
+            client_request_id=client_request_id,
         )
         session.add(plan)
         await session.flush()
@@ -181,6 +184,7 @@ async def save_plan(
             plan.name = data.name
         if "status" in data.model_fields_set:
             plan.status = data.status
+        plan.client_request_id = client_request_id
 
     existing = await planner_repository.entries_for_plan(session, plan.id)
     keyed = {(entry.entry_date, entry.recipe_id): entry for entry in existing}
@@ -201,16 +205,44 @@ async def save_plan(
                     servings=requested_entry.servings,
                 )
             )
+    await session.flush()
+    return plan
+
+
+async def save_plan(
+    session: AsyncSession,
+    user: User,
+    data: MealPlanSaveRequest,
+    plan_id: UUID | None = None,
+    client_request_id: str | None = None,
+) -> MealPlanOut:
+    plan = await run_once(
+        session,
+        client_request_id,
+        (
+            (lambda: planner_repository.get_plan_by_client_request(
+                session, user.id, client_request_id
+            ))
+            if client_request_id is not None
+            else None
+        ),
+        lambda: _apply_save_plan(session, user, data, plan_id, client_request_id),
+    )
     await session.commit()
     await session.refresh(plan)
     return await _plan_out(session, user, plan)
 
 
 async def delete_plan(
-    session: AsyncSession, user: User, plan_id: UUID
+    session: AsyncSession,
+    user: User,
+    plan_id: UUID,
+    client_request_id: str | None = None,
 ) -> None:
     plan = await planner_repository.get_plan_for_user(session, user.id, plan_id)
     if plan is None:
+        if client_request_id is not None:
+            return
         raise NotFoundError("Rencana tidak ditemukan")
     await session.delete(plan)
     await session.commit()

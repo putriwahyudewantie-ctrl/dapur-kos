@@ -25,6 +25,15 @@ from app.models.user import User
 
 class MealPlan(Base, TimestampMixin):
     __tablename__ = "meal_plans"
+    __table_args__ = (
+        Index(
+            "uq_meal_plans_user_client_request_id",
+            "user_id",
+            "client_request_id",
+            unique=True,
+            postgresql_where=text("client_request_id IS NOT NULL"),
+        ),
+    )
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey(User.id, ondelete="CASCADE"))
     name: Mapped[str | None] = mapped_column(String(120))
@@ -33,6 +42,7 @@ class MealPlan(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(
         String(16), default="active", server_default="active"
     )
+    client_request_id: Mapped[str | None] = mapped_column(String(64))
 
 
 class MealPlanEntry(Base, TimestampMixin):
@@ -73,6 +83,7 @@ class CookedLog(Base, TimestampMixin):
     reversal_of_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("cooked_log.id", ondelete="SET NULL")
     )
+    client_request_id: Mapped[str | None] = mapped_column(String(64))
 
     __table_args__ = (
         Index(
@@ -80,6 +91,13 @@ class CookedLog(Base, TimestampMixin):
             "reversal_of_id",
             unique=True,
             postgresql_where=text("reversal_of_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_cooked_log_user_client_request_id",
+            "user_id",
+            "client_request_id",
+            unique=True,
+            postgresql_where=text("client_request_id IS NOT NULL"),
         ),
     )
 

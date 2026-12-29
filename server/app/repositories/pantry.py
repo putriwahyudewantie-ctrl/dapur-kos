@@ -55,6 +55,17 @@ async def get_for_ingredient(
     )
 
 
+async def get_by_client_request(
+    session: AsyncSession, user_id: UUID, request_id: str
+) -> PantryItem | None:
+    return await session.scalar(
+        select(PantryItem).where(
+            PantryItem.user_id == user_id,
+            PantryItem.client_request_id == request_id,
+        )
+    )
+
+
 async def lock_for_ingredients(
     session: AsyncSession, user_id: UUID, ingredient_ids: list[UUID]
 ) -> list[PantryItem]:

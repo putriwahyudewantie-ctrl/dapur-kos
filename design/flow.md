@@ -116,18 +116,23 @@ Setelah masak: Telur 6→4 butir, Kangkung 1→½ iket, Tahu 3→2 potong.
 
 #### Splash
 
-- **Tujuan:** menyiapkan sesi dan memberi pintu masuk ke Masuk.
-- **Blok:** wallpaper foto nasi goreng penuh 390×844; scrim linear krem `#FAF1E8` transparan mulai y≈300 dan penuh di y≈560; wordmark `Dapur Kos` serif 26px (y≈564); tagline `Masak dari yang kamu punya.` 14px (y≈600); tombol utama `Mulai` (y≈676); teks sekunder `Sudah punya akun? Masuk` (y≈760).
-- **Konten:** `Dapur Kos`, `Masak dari yang kamu punya.`, `Mulai`, `Sudah punya akun? Masuk`.
-- **Komponen:** wallpaper + scrim krem, display serif, lead, tombol utama, text link.
+- **Tujuan:** memberi tiga pintu masuk tanpa memaksa login di awal (keputusan 29 Des 2026).
+- **Blok:** wallpaper foto nasi goreng penuh 390×844; scrim linear krem `#FAF1E8` transparan mulai y≈300 dan penuh di y≈560; wordmark `Dapur Kos` serif 26px; tagline `Masak dari yang kamu punya.` 14px; tombol utama `Masuk` (primary 48 px, satu aksen kuning); tombol sekunder `Daftar` (secondary 44 px, `primary: false`); teks link `Jelajahi dulu tanpa akun`.
+- **Konten:** `Dapur Kos`, `Masak dari yang kamu punya.`, `Masuk`, `Daftar`, `Jelajahi dulu tanpa akun`.
+- **Komponen:** wallpaper + scrim krem, display serif, lead, tombol primary, tombol secondary, text link.
 - **Interaksi:**
 
 | Elemen | Trigger | Aksi | Tujuan |
 |---|---|---|---|
-| `Mulai` | onClick | navigate push | Masuk |
-| `Masuk` (teks) | onClick | navigate push | Masuk |
+| `Masuk` | onClick | navigate push | Masuk |
+| `Daftar` | onClick | navigate push | Daftar |
+| `Jelajahi dulu tanpa akun` | onClick | muat katalog anonim, reset stack | Beranda |
 
-- **Catatan:** di aplikasi nyata splash berlangsung ±1,5 detik lalu auto-navigate. Di prototype pakai tombol agar tetap bisa diklik. Ilustrasi panci dihapus; wallpaper memakai foto dari `https://images.unsplash.com/photo-1603133872878-684f208fb84b` (Unsplash License), disimpan sebagai `mobile/assets/images/splash_wallpaper.jpg` dan di-embed di `.figcraft`. User story 1.
+- **Catatan:** splash **tidak auto-navigate**, walau ada token tersimpan. Aksi tulis pertama saat anonim (stok, rencana, favorit, catat masak) mengarah ke **route `Masuk`** (bukan sheet/drawer); setelah login/register, kembali ke halaman asal dan aksi dilanjutkan. Wallpaper memakai foto dari `https://images.unsplash.com/photo-1603133872878-684f208fb84b` (Unsplash License), disimpan sebagai `mobile/assets/images/splash_wallpaper.jpg` dan di-embed di `.figcraft`. User story 1.
+
+### Status sinkron (29 Des 2026)
+
+Satu baris `metaText` 11 px di bawah header (`ScreenShell`), tanpa chip, ikon, atau warna baru, **hanya muncul saat ada yang perlu diketahui user**: *"N perubahan menunggu sinkron"* saat antrean offline belum terkirim; *"Belum tersinkron"* saat restore sesi tertunda. **Kondisi normal tidak menampilkan baris status.** Perubahan offline langsung tampil di UI; angka stok & rekomendasi menyusul dari server saat sinkron selesai.
 
 #### Masuk
 

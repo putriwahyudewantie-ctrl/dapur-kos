@@ -1,5 +1,6 @@
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -8,6 +9,7 @@ from app.core.db import get_session
 from app.core.email import get_email_sender
 from app.core.rate_limit import rate_limiter
 from app.main import app
+from app.models.recipe import RecipeFavorite
 
 
 class CapturingEmailSender:
@@ -50,6 +52,9 @@ async def sender() -> CapturingEmailSender:
 
 @pytest_asyncio.fixture
 async def client(db_session, sender):
+    await db_session.execute(delete(RecipeFavorite))
+    await db_session.flush()
+
     async def override_session():
         yield db_session
 

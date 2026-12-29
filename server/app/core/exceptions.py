@@ -63,3 +63,9 @@ class OAuthNotConfiguredError(AppError):
     status_code = 503
     code = "oauth_not_configured"
     message = "Login Google belum dikonfigurasi"
+
+
+class InvalidClientRequestIdError(AppError):
+    status_code = 400
+    code = "invalid_client_request_id"
+    message = "X-Client-Request-Id tidak valid"

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import 'common.dart';
+
 import '../viewmodels/scope.dart';
 
 class ScreenShell extends StatelessWidget {
@@ -94,6 +95,11 @@ class ScreenShell extends StatelessWidget {
               )
             else
               const SizedBox(height: 76),
+            if (vm.syncStatusText != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: inset),
+                child: metaText(vm.syncStatusText!, size: 11),
+              ),
             if (vm.domainLoading)
               const LinearProgressIndicator(
                 minHeight: 3,
@@ -120,8 +126,41 @@ class ScreenShell extends StatelessWidget {
           ],
         ),
         if (tabs) FloatingTabBar(active: activeTab ?? 'Beranda', rootContext: context),
+        const AuthRouteWatcher(),
       ],
     );
   }
 
+}
+
+class AuthRouteWatcher extends StatefulWidget {
+  const AuthRouteWatcher({super.key});
+
+  @override
+  State<AuthRouteWatcher> createState() => _AuthRouteWatcherState();
+}
+
+class _AuthRouteWatcherState extends State<AuthRouteWatcher> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = AppScope.of(context);
+    return ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) {
+        if (vm.authRoutePending && !_open) {
+          _open = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) async {
+            if (!mounted) return;
+            await Navigator.of(context).pushNamed('Masuk');
+            if (!mounted) return;
+            _open = false;
+            vm.cancelAuthRoute();
+          });
+        }
+        return const SizedBox.shrink();
+      },
+    );
+  }
 }
