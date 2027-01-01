@@ -75,7 +75,7 @@ class ScreenShell extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x00FAF1E8), cCanvas],
+                  colors: [Color(0x00FAF8F2), cCanvas],
                   stops: [0.355, 0.663],
                 ),
               ),
@@ -115,12 +115,19 @@ class ScreenShell extends StatelessWidget {
                   inset,
                   (tabs ? 100 : 24) + bottomInset,
                 ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: double.infinity),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: children,
-                  ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final contentWidth = constraints.maxWidth > 1120 ? 1120.0 : constraints.maxWidth;
+                    return Center(
+                      child: SizedBox(
+                        width: contentWidth,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: children,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),

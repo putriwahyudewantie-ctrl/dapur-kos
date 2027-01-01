@@ -725,7 +725,13 @@ void main() {
 
     await tester.tap(find.text('Pancake Pisang Madu'));
     await tester.pumpAndSettle();
-    expect(find.text('Langkah'), findsOneWidget);
+    expect(find.text('Bahan'), findsOneWidget);
+    expect(find.text('Cara masak'), findsOneWidget);
+
+    await tester.tap(find.text('Cara masak'));
+    await tester.pumpAndSettle();
+    expect(find.text('Semua langkah'), findsOneWidget);
+    expect(find.text('LANGKAH 1'), findsOneWidget);
   });
 
   testWidgets('Cari stok inline memfilter nama dan punya tombol hapus pencarian', (WidgetTester tester) async {

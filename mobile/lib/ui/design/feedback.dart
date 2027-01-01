@@ -14,7 +14,7 @@ class SoftBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = switch (kind) {
       SoftBannerKind.danger => cDangerSoft,
-      SoftBannerKind.sage => cSoft,
+      SoftBannerKind.sage => cSageSoft,
       SoftBannerKind.soft => cSoft,
     };
     final textColor = switch (kind) {

@@ -212,7 +212,7 @@ class IngredientDetailScreen extends StatelessWidget {
             child: Icon(
               !hasCatalog ? Icons.inventory_2_outlined : Icons.kitchen_outlined,
               size: 40,
-              color: cOnAccent.withValues(alpha: 0.78),
+              color: cBody,
             ),
           ),
         ),

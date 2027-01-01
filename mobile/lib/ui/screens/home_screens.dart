@@ -56,6 +56,115 @@ Widget _cookTodayEmpty(BuildContext c) => Container(
       ),
     );
 
+Widget _homeBanner({
+  required String title,
+  String? highlight,
+  required String subtitle,
+  VoidCallback? onTap,
+}) =>
+    LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth.isFinite ? constraints.maxWidth : 342.0;
+        final width = maxWidth > 840 ? 840.0 : maxWidth;
+        final compact = width < 560;
+        final imageWidth = compact ? width : (width * 0.36).clamp(240.0, 320.0).toDouble();
+        final bannerHeight = compact
+            ? (width * 0.82).clamp(230.0, 300.0).toDouble()
+            : imageWidth / 0.75;
+        final titleColor = cInk;
+        final highlightColor = cAccent;
+        final subtitleColor = cBody;
+        final copy = Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              RichText(
+                maxLines: compact ? 2 : 3,
+                overflow: TextOverflow.ellipsis,
+                text: TextSpan(
+                  style: AppTheme.display.copyWith(fontSize: compact ? 24 : 28, height: 1.15, color: titleColor),
+                  children: [
+                    TextSpan(text: title),
+                    if (highlight != null)
+                      TextSpan(
+                        text: highlight,
+                        style: AppTheme.displayAccent.copyWith(
+                          fontSize: compact ? 24 : 28,
+                          height: 1.15,
+                          color: highlightColor,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              gap(6),
+              Text(
+                subtitle,
+                style: AppTheme.sub.copyWith(color: subtitleColor),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (onTap != null) ...[
+                gap(10),
+                NeuLink('Lihat resep ›', color: cAccent, onTap: onTap),
+              ],
+            ],
+          ),
+        );
+        return Container(
+          width: width,
+          decoration: neuDecoration(radius: radiusCard, strong: true),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radiusCard),
+            child: compact
+                ? Column(
+                    children: [
+                      Container(
+                        width: width,
+                        height: bannerHeight,
+                        color: cBluePale,
+                        alignment: Alignment.center,
+                        child: Image.asset(
+                          'assets/images/home_banner.jpg',
+                          width: width,
+                          height: bannerHeight,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                      Container(
+                        width: width,
+                        color: cSurfaceMuted,
+                        alignment: Alignment.centerLeft,
+                        child: copy,
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Image.asset(
+                        'assets/images/home_banner.jpg',
+                        width: imageWidth,
+                        height: bannerHeight,
+                        fit: BoxFit.contain,
+                        alignment: Alignment.center,
+                      ),
+                      Expanded(
+                        child: Container(
+                          height: bannerHeight,
+                          color: cSurfaceMuted,
+                          alignment: Alignment.centerLeft,
+                          child: copy,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        );
+      },
+    );
+
 class BerandaScreen extends StatelessWidget {
   const BerandaScreen({super.key});
 
@@ -72,10 +181,12 @@ class BerandaScreen extends StatelessWidget {
       tabs: true,
       activeTab: 'Beranda',
       children: [
-          gap(20),
-          const Text('Dapur masih kosong.', style: TextStyle(fontFamily: 'Georgia', fontSize: 26, color: cInk)),
           gap(6),
-          metaText('Tambahkan bahan untuk mulai memasak.'),
+          _homeBanner(
+            title: 'Dapur masih kosong.',
+            subtitle: 'Tambahkan bahan untuk mulai memasak.',
+            onTap: () => Navigator.of(c).pushNamed('Resep'),
+          ),
           gap(20),
           if (top.isNotEmpty) _cookTodayList(c, top) else _cookTodayEmpty(c),
           gap(20),
@@ -84,7 +195,6 @@ class BerandaScreen extends StatelessWidget {
           metaText('Belum ada stok.'),
           gap(20),
           NeuButton('Tambah bahan pertama', onTap: () => showAddIngredientDrawer(c)),
-          NeuLink('Nanti saja', onTap: () => vm.notifyToast('Kamu bisa tambah bahan kapan saja dari Dapur.')),
         ],
       );
       }
@@ -95,18 +205,13 @@ class BerandaScreen extends StatelessWidget {
         tabs: true,
         activeTab: 'Beranda',
         children: [
-        RichText(
-          text: TextSpan(
-            style: AppTheme.display,
-            children: [
-              const TextSpan(text: 'Halo, '),
-              TextSpan(text: '${vm.displayName}.', style: AppTheme.displayAccent),
-            ],
-          ),
+        _homeBanner(
+          title: 'Halo, ',
+          highlight: '${vm.displayName}.',
+          subtitle: '${groups.length} bahan tersimpan',
+          onTap: () => Navigator.of(c).pushNamed('Resep'),
         ),
-        gap(6),
-        metaText('${groups.length} bahan tersimpan'),
-        gap(16),
+        gap(20),
         if (top.isNotEmpty) _cookTodayList(c, top) else _cookTodayEmpty(c),
         gap(20),
         Row(

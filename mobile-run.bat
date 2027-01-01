@@ -23,8 +23,25 @@ flutter run
 goto selesai
 
 :kabel
-set /p devid="Device id (cek: flutter devices): "
-adb reverse tcp:8000 tcp:8000
+set "ADB=adb"
+where adb >nul 2>nul
+if errorlevel 1 (
+  if exist "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe" (
+    set "ADB=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"
+  ) else (
+    echo [ERROR] adb tidak ditemukan di PATH maupun Android SDK platform-tools.
+    pause
+    exit /b 1
+  )
+)
+"%ADB%" devices
+set /p devid="Device id (lihat daftar di atas): "
+"%ADB%" -s "%devid%" reverse tcp:8000 tcp:8000
+if errorlevel 1 (
+  echo [ERROR] Gagal mengaktifkan adb reverse tcp:8000. Pastikan USB debugging aktif.
+  pause
+  exit /b 1
+)
 flutter run -d "%devid%" --dart-define=API_BASE_URL=http://localhost:8000
 goto selesai
 

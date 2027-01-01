@@ -1,20 +1,28 @@
 import 'package:flutter/material.dart';
 
-const cCanvas = Color(0xFFFAF1E8);
-const cSurface = Color(0xFFFAF1E8);
-const cSurfaceMuted = Color(0xFFF4EADE);
-const cScrim = Color(0xFFF4EADE);
-const cAccent = Color(0xFFF2C96B);
-const cAccentStrong = Color(0xFFE9B84E);
-const cOnAccent = Color(0xFF3B2C0E);
-const cInk = Color(0xFF2B2620);
-const cBody = Color(0xFF5F574B);
-const cMuted = Color(0xFF6F6556);
-const cFaint = Color(0xFF8B8577);
-const cDanger = Color(0xFFA8442F);
-const cDangerSoft = Color(0xFFF7E3DC);
-const cSage = Color(0xFF7E8B6F);
-const cSoft = Color(0xFFFBE7B6);
+const cCanvas = Color(0xFFFAF8F2);
+const cSurface = Color(0xFFFFFDF8);
+const cSurfaceMuted = Color(0xFFEEF3FA);
+const cBorder = Color(0xFFD3C399);
+const cScrim = Color(0xFFF2EDDF);
+const cAccent = Color(0xFF2961B1);
+const cAccentStrong = Color(0xFF204F93);
+const cAccentLime = Color(0xFFC7D42B);
+const cBlueLight = Color(0xFF64A8E5);
+const cBluePale = Color(0xFFBED7F4);
+const cBeige = Color(0xFFD3C399);
+const cBrown = Color(0xFF7A6142);
+const cOnAccent = Color(0xFFFFFDF8);
+const cInk = Color(0xFF2B2925);
+const cBody = Color(0xFF574F43);
+const cMuted = Color(0xFF706657);
+const cFaint = Color(0xFF8B8273);
+const cDanger = Color(0xFF7A6142);
+const cDangerSoft = Color(0xFFF1EBDD);
+const cSage = Color(0xFF2961B1);
+const cSageSoft = Color(0xFFBED7F4);
+const cSoft = Color(0xFFF3EDDF);
+const cLimeSoft = Color(0xFFF1F3C9);
 
 const double inset = 24;
 const double radiusCard = 24;
@@ -41,7 +49,7 @@ List<BoxShadow> neuShadow({bool strong = false, bool insetShadow = false}) {
 }
 
 BoxDecoration neuDecoration({
-  Color color = cCanvas,
+  Color color = cSurface,
   double radius = radiusCard,
   bool strong = false,
   bool insetShadow = false,
@@ -66,7 +74,7 @@ BoxDecoration neuDecoration({
     color: color,
     borderRadius: BorderRadius.circular(radius),
     boxShadow: neuShadow(strong: strong),
-    border: border == null ? null : Border.all(color: border, width: borderWidth),
+    border: Border.all(color: border ?? cBorder, width: borderWidth),
   );
 }
 

@@ -59,12 +59,12 @@ List<Widget> _addIngredientFields(BuildContext c) {
         ),
         child: Row(
           children: [
-            const Icon(Icons.check_circle, size: 18, color: cOnAccent),
+            const Icon(Icons.check_circle, size: 18, color: cSage),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 '${selected.name} (${selected.baseUnit}${selected.personal ? ' · pribadi' : ''})',
-                style: AppTheme.body.copyWith(color: cOnAccent, fontWeight: FontWeight.w600),
+                style: AppTheme.body.copyWith(color: cInk, fontWeight: FontWeight.w600),
               ),
             ),
             GestureDetector(
@@ -72,7 +72,7 @@ List<Widget> _addIngredientFields(BuildContext c) {
                 vm.setDraft('addSelected', '');
                 vm.setDraft('addUnit', '');
               },
-              child: metaText('Ganti', color: cOnAccent, size: 12),
+              child: metaText('Ganti', color: cAccent, size: 12),
             ),
           ],
         ),

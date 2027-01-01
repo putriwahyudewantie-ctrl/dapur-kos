@@ -125,7 +125,7 @@ This is one git repo for the whole app. Do not treat any folder as a separate re
 
 ### UI Rules
 
-- Follow `docs/design.md`: canvas `#FAF1E8`, honey action `#F2C96B`, terracotta `#A8442F` for warnings only, 24px card radius, one yellow primary action per screen.
+- Follow `docs/design.md`: warm cream canvas, primary blue `#2961B1`, lime `#C7D42B` as a small accent, beige/brown neutrals, 24px card radius, one blue primary action per screen.
 - Bottom nav has 4 items: `Beranda · Resep · Rencana · Profil`. `Beranda` is the first screen after login (greeting + 3 closest recipe recommendations + missing ingredients + `Sisa stokmu` summary, max 6 rows). `Dapur` (`Stok`) is not a tab; open it from `Beranda` for full stock list.
 - Stock search is inline and filters only the current account's stock; global catalog search is only in the `Tambah bahan` drawer. Stock sort ASC/DESC is inside the search field (comparison uses base unit).
 - Quick forms such as `Tambah bahan` open as a drawer (`BottomDrawer` in `ui/design/drawer.dart`), not a new route; long choices use `SelectBox` (`ui/design/select.dart`), not button groups.
@@ -184,7 +184,7 @@ This is one git repo for the whole app. Do not treat any folder as a separate re
 - On 401 during flush: clear token, **do not delete outbox**, reuse the `Masuk` route gate; after login, queue continues automatically. Logout/reset password/account switch clears user snapshot, not the outbox.
 - Derived fields (`score`, `quantity_base`, `status`, `missing_ingredients`, `simulation`) are computed by the server; **do not port normalization/stock-deduction logic to Dart**. Offline `markCooked` records the log immediately; stock numbers catch up after flush/pull.
 - Sync status is a subtle single line in `ScreenShell` **only when the user needs to know**: _"N perubahan menunggu sinkron"_ when there are pending outbox items, _"Belum tersinkron"_ when session restore is pending; **no permanent status line in normal condition**, no new chips/colors.
-- Splash shows `Masuk`, `Daftar`, `Jelajahi dulu tanpa akun`; the first write action goes to the `Masuk` route (not a sheet). Primary button 48 / secondary 44, one yellow accent per screen.
+- Splash shows `Masuk`, `Daftar`, `Jelajahi dulu tanpa akun`; the first write action goes to the `Masuk` route (not a sheet). Primary button 48 / secondary 44, one blue accent per screen.
 
 ## Database & Migrations
 

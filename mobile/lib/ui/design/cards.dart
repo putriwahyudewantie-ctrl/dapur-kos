@@ -56,7 +56,7 @@ class PantryRow extends StatelessWidget {
     super.key,
     required this.name,
     required this.meta,
-    this.thumb = cSoft,
+    this.thumb = cSurfaceMuted,
     this.leadingIcon,
     this.onTap,
   });
@@ -79,11 +79,11 @@ class PantryRow extends StatelessWidget {
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
-                    color: thumb,
+                    color: thumb == cSurfaceMuted ? _ingredientTileColor(name) : thumb,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   alignment: Alignment.center,
-                  child: Icon(leadingIcon ?? _ingredientIcon(name), size: 22, color: cOnAccent.withValues(alpha: 0.72)),
+                  child: Icon(leadingIcon ?? _ingredientIcon(name), size: 22, color: _ingredientIconColor(name)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -138,11 +138,11 @@ class PantryGroupRow extends StatelessWidget {
                     width: 56,
                     height: 56,
                     decoration: BoxDecoration(
-                      color: cSoft,
+                      color: _ingredientTileColor(name),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     alignment: Alignment.center,
-                    child: Icon(_ingredientIcon(name), size: 22, color: cOnAccent.withValues(alpha: 0.72)),
+                    child: Icon(_ingredientIcon(name), size: 22, color: _ingredientIconColor(name)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -176,6 +176,27 @@ IconData _ingredientIcon(String name) {
   return Icons.kitchen_outlined;
 }
 
+Color _ingredientIconColor(String name) {
+  final lower = name.toLowerCase();
+  if (lower.contains('kangkung') || lower.contains('cabe') || lower.contains('wortel')) {
+    return cAccent;
+  }
+  if (lower.contains('telur') || lower.contains('ayam') || lower.contains('madu')) {
+    return cBrown;
+  }
+  return cAccentStrong;
+}
+
+Color _ingredientTileColor(String name) {
+  final lower = name.toLowerCase();
+  if (lower.contains('kangkung') || lower.contains('cabe') || lower.contains('wortel')) {
+    return cLimeSoft;
+  }
+  if (lower.contains('telur') || lower.contains('ayam')) return cBluePale;
+  if (lower.contains('madu')) return cSoft;
+  return cBeige;
+}
+
 Widget recipeImage(
   String? url, {
   double? width,
@@ -189,7 +210,7 @@ Widget recipeImage(
       height: height,
       color: cSoft,
       alignment: Alignment.center,
-      child: Icon(fallbackIcon, size: 20, color: cOnAccent.withValues(alpha: 0.72)),
+      child: Icon(fallbackIcon, size: 20, color: cBody),
     );
   }
   return Image.network(
@@ -202,8 +223,40 @@ Widget recipeImage(
       height: height,
       color: cSoft,
       alignment: Alignment.center,
-      child: Icon(fallbackIcon, size: 20, color: cOnAccent.withValues(alpha: 0.72)),
+      child: Icon(fallbackIcon, size: 20, color: cBody),
     ),
+  );
+}
+
+String? _recipeAsset(String title) => switch (title.trim().toLowerCase()) {
+      'nasi goreng bawang' => 'assets/images/recipes/nasi_goreng_bawang.png',
+      'telur dadar sayur' => 'assets/images/recipes/telur_dadar_sayur.png',
+      'tumis tahu tomat' => 'assets/images/recipes/tumis_tahu_tomat.png',
+      'pancake pisang madu' => 'assets/images/recipes/pancake_pisang_madu.png',
+      _ => null,
+    };
+
+Widget recipeImageForTitle(
+  String title,
+  String? url, {
+  double? width,
+  double? height,
+  BoxFit fit = BoxFit.cover,
+  IconData fallbackIcon = Icons.menu_book_outlined,
+}) {
+  if (url != null && url.isNotEmpty) {
+    return recipeImage(url, width: width, height: height, fit: fit, fallbackIcon: fallbackIcon);
+  }
+  final asset = _recipeAsset(title);
+  if (asset == null) {
+    return recipeImage(null, width: width, height: height, fit: fit, fallbackIcon: fallbackIcon);
+  }
+  return Image.asset(
+    asset,
+    width: width,
+    height: height,
+    fit: fit,
+    errorBuilder: (_, _, _) => recipeImage(null, width: width, height: height, fit: fit, fallbackIcon: fallbackIcon),
   );
 }
 
@@ -250,22 +303,12 @@ class ListRow extends StatelessWidget {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: photoUrl != null && photoUrl!.isNotEmpty
-                      ? recipeImage(
+                  child: recipeImageForTitle(
+                          title,
                           photoUrl,
                           width: 52,
                           height: 52,
                           fallbackIcon: leadingIcon ?? Icons.menu_book_outlined,
-                        )
-                      : Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: cSoft,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          alignment: Alignment.center,
-                          child: Icon(leadingIcon ?? Icons.menu_book_outlined, size: 20, color: cOnAccent.withValues(alpha: 0.72)),
                         ),
                 ),
                 const SizedBox(width: 12),
@@ -498,7 +541,7 @@ class InfoCard extends StatelessWidget {
                     ),
                   ),
                   if (action != null)
-                    Text(action!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cOnAccent)),
+                    Text(action!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cAccent)),
                 ],
               ),
               if (progressLabel != null) ...[

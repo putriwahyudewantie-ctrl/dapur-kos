@@ -628,6 +628,9 @@ class PlanDetailScreen extends StatelessWidget {
                 } else if (titles.isNotEmpty) {
                   vm.selectRecipe(daySim!.recipeIds.first);
                   Navigator.of(c).pushNamed('Detail resep');
+                } else {
+                  vm.setActiveDay(day);
+                  showPickRecipePopup(c);
                 }
               },
               child: Container(
